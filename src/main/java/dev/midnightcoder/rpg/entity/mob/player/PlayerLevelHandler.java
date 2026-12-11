@@ -1,7 +1,6 @@
 package dev.midnightcoder.rpg.entity.mob.player;
 
 import dev.midnightcoder.rpg.entity.skill.SkillType;
-import dev.midnightcoder.rpg.save.SaveManager;
 
 /**
  * @author Glabay | Glabay-Studios
@@ -15,6 +14,7 @@ public class PlayerLevelHandler {
         if (skillType == SkillType.HITPOINTS) {
             player.getCombatStats().heal(newLevel - oldLevel, newLevel);
         }
-        SaveManager.getInstance().savePlayer(player);
+        player.sendMessage("Congratulations, your %s level is now %d.".formatted(skillType.getDisplayName(), newLevel));
+        player.getGameServices().saveManager().saveGame(player);
     }
 }
