@@ -1,8 +1,8 @@
 package dev.midnightcoder.rpg.content.bank;
 
+import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.util.AmountOption;
 import dev.midnightcoder.cache.model.ItemDefinition;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
 
 import java.util.List;
 import java.util.Locale;
@@ -24,19 +24,12 @@ public final class Banking {
         List.of("Deposit-1", "Deposit-5", "Deposit-10", "Deposit-X", "Deposit-All", "Examine");
     static final int ALL = AmountOption.ALL;
 
-    private final GameScreen gameScreen;
-
-    public Banking(GameScreen gameScreen) {
-        this.gameScreen = gameScreen;
-    }
-
     public static boolean isTransferOption(String option) {
         var lower = option.toLowerCase(Locale.ROOT);
         return lower.startsWith("withdraw-") || lower.startsWith("deposit-");
     }
 
-    public void withdraw(int bankSlot, String option) {
-        var player = gameScreen.getPlayer();
+    public void withdraw(Player player, int bankSlot, String option) {
         var stack = player.getBank().getItem(bankSlot);
         if (stack == null) {
             return;
@@ -46,11 +39,10 @@ public final class Banking {
             return;
         }
         var itemId = stack.getId();
-        withAmount(option, amount -> withdrawItem(itemId, amount));
+        withAmount(player, option, amount -> withdrawItem(player, itemId, amount));
     }
 
-    private void withdrawItem(int itemId, int requested) {
-        var player = gameScreen.getPlayer();
+    private void withdrawItem(Player player, int itemId, int requested) {
         var bank = player.getBank();
         var slot = bank.findSlot(itemId);
         if (slot < 0) {
@@ -62,25 +54,23 @@ public final class Banking {
         }
     }
 
-    public void deposit(int backpackSlot, String option) {
-        var item = gameScreen.getPlayer().getBackpack().getItemFromSlot(backpackSlot);
+    public void deposit(Player player, int backpackSlot, String option) {
+        var item = player.getBackpack().getItemFromSlot(backpackSlot);
         if (item == null) {
             return;
         }
         var definition = item.getDefinition();
-        withAmount(option, amount -> depositItem(definition, amount));
+        withAmount(player, option, amount -> depositItem(player, definition, amount));
     }
 
-    private void depositItem(ItemDefinition definition, int requested) {
-        var player = gameScreen.getPlayer();
+    private void depositItem(Player player, ItemDefinition definition, int requested) {
         var moved = player.getBank().depositFrom(player.getBackpack(), definition, requested);
         if (moved == 0 && player.getBackpack().count(definition.getId()) > 0) {
             player.sendMessage("Your bank is full.");
         }
     }
 
-    public void depositBackpack() {
-        var player = gameScreen.getPlayer();
+    public void depositBackpack(Player player) {
         var full = false;
         for (var item : player.getBackpack().getItems()) {
             if (item != null && player.getBank().depositFrom(player.getBackpack(), item.getDefinition(), ALL) == 0) {
@@ -92,7 +82,7 @@ public final class Banking {
         }
     }
 
-    private void withAmount(String option, IntConsumer transfer) {
-        AmountOption.parse(option).ifPresentOrElse(transfer, () -> gameScreen.getPlayer().getInterfaces().requestAmount(transfer));
+    private void withAmount(Player player, String option, IntConsumer transfer) {
+        AmountOption.parse(option).ifPresentOrElse(transfer, () -> player.getInterfaces().requestAmount(transfer));
     }
 }

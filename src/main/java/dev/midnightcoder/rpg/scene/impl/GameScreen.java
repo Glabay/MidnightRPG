@@ -33,6 +33,7 @@ import dev.midnightcoder.rpg.item.Item;
 import dev.midnightcoder.rpg.item.ItemOptionHandler;
 import dev.midnightcoder.rpg.save.SavedProfile;
 import dev.midnightcoder.rpg.scene.GameStartMode;
+import dev.midnightcoder.rpg.ui.TutorialOverlay;
 import dev.midnightcoder.rpg.ui.UIManager;
 import dev.midnightcoder.rpg.ui.interfaces.*;
 import dev.midnightcoder.rpg.util.GameTick;
@@ -90,6 +91,7 @@ public class GameScreen extends Scene {
     private DialogueInterface dialogueInterface;
     private BankHUD bankHUD;
     private Tutorial tutorial;
+    private TutorialOverlay tutorialOverlay;
     private SettingsHUD settingsHUD;
     private TutorialHUD tutorialHUD;
     private AmountPrompt amountPrompt;
@@ -121,8 +123,10 @@ public class GameScreen extends Scene {
         if (isNewGame) startNewGame();
         else loadExistingGame();
         groundItemManager.switchRegion(currentRegionId());
-        tutorial = new Tutorial(this);
-        player.setExtraStepRule(tutorial::allowsStep);
+        tutorial = new Tutorial(gameServices.cacheReader(), gameServices.dialogueManager(),
+            sailor -> travelTo(RegionId.HIGHMOOR, true));
+        tutorialOverlay = new TutorialOverlay(this);
+        player.setExtraStepRule((fromX, fromY, toX, toY) -> tutorial.allowsStep(player, fromX, fromY, toX, toY));
         player.setRespawnHandler(this::respawnPlayer);
 
         // next we load the Heads-up Displays
@@ -133,7 +137,7 @@ public class GameScreen extends Scene {
         if (isNewGame) {
             giveStarterPack();
         }
-        tutorial.announceStep();
+        tutorial.announceStep(player);
     }
 
     private void giveStarterPack() {
@@ -408,7 +412,7 @@ public class GameScreen extends Scene {
             return;
         }
         var from = player.getTile();
-        tutorial.blocksEntry(from.x(), from.y(), tile.x(), tile.y());
+        tutorial.blocksEntry(player, from.x(), from.y(), tile.x(), tile.y());
         player.walkHere(tile);
     }
 
@@ -516,7 +520,7 @@ public class GameScreen extends Scene {
         gameServices.projectileManager().render(renderer);
 
         // Tutorial arrow and locked areas
-        tutorial.render(renderer);
+        tutorialOverlay.render(renderer);
 
         // Particles
 
@@ -575,6 +579,7 @@ public class GameScreen extends Scene {
         world = null;
         pendingRegionChange = null;
         tutorial = null;
+        tutorialOverlay = null;
         settingsHUD = null;
         tutorialHUD = null;
         amountPrompt = null;
@@ -603,7 +608,7 @@ public class GameScreen extends Scene {
     private void loadHeadsUpDisplays() {
         // - TopBar  | Health: [===99/99===]          | CENTER HUD |              |
         topHUD = new TopHUD(player);
-        tutorialHUD = new TutorialHUD(tutorial);
+        tutorialHUD = new TutorialHUD(tutorial, player);
 
         // - Anything central | Equipment, bank/storage, settings
         var itemOptionHandler = new ItemOptionHandler(this);
@@ -611,9 +616,9 @@ public class GameScreen extends Scene {
         equipmentHUD = new EquipmentHUD(player, this, mouse, itemOptionHandler);
         var dialogues = gameServices.dialogueManager();
         dialogueInterface = new DialogueInterface(() -> dialogues.advance(player), index -> dialogues.choose(player, index));
-        banking = new Banking(this);
+        banking = new Banking();
         bankHUD = new BankHUD(player, this, mouse, banking);
-        shopTrading = new ShopTrading(this);
+        shopTrading = new ShopTrading();
         shopHUD = new ShopHUD(player, this, mouse, shopTrading);
         amountPrompt = new AmountPrompt(input,
             amount -> player.getInterfaces().submitAmount(amount), () -> player.getInterfaces().cancelAmount());
@@ -725,7 +730,7 @@ public class GameScreen extends Scene {
     public void openBank(NPC banker) {
         player.stopSkilling();
         player.getInterfaces().openBank(banker);
-        tutorial.onEvent(new TutorialEvent.BankOpened());
+        tutorial.onEvent(player, new TutorialEvent.BankOpened());
     }
 
     public void saveGame() {

@@ -116,12 +116,12 @@ public class InventoryHUD extends Inventory  {
 
     private static void onOption(GameScreen gameScreen, ItemOptionHandler optionHandler, int slot, String option) {
         if (isBanking(gameScreen) && Banking.isTransferOption(option)) {
-            gameScreen.getBanking().deposit(slot, option);
+            gameScreen.getBanking().deposit(gameScreen.getPlayer(), slot, option);
             return;
         }
         var shop = openShop(gameScreen);
         if (shop != null && ShopTrading.isTradeOption(option)) {
-            gameScreen.getShopTrading().onBackpackOption(shop, slot, option);
+            gameScreen.getShopTrading().onBackpackOption(gameScreen.getPlayer(), shop, slot, option);
             return;
         }
         optionHandler.handleBackpackOption(slot, option);

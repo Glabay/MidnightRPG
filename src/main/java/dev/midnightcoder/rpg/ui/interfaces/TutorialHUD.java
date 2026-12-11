@@ -5,6 +5,7 @@ import dev.midnightcoder.engine.renderer.ui.components.UIPanel;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.rpg.content.tutorial.Tutorial;
 import dev.midnightcoder.rpg.content.tutorial.TutorialStep;
+import dev.midnightcoder.rpg.entity.mob.player.Player;
 
 import java.awt.*;
 import java.util.ArrayList;
@@ -29,35 +30,37 @@ public class TutorialHUD extends UIPanel {
     private static final Color TIP = new Color(210, 210, 210);
 
     private final Tutorial tutorial;
+    private final Player player;
     private final Font titleFont = new Font("Verdana", Font.BOLD, 12);
     private final Font objectiveFont = new Font("Verdana", Font.BOLD, 12);
     private final Font tipFont = new Font("Verdana", Font.PLAIN, 11);
 
-    public TutorialHUD(Tutorial tutorial) {
+    public TutorialHUD(Tutorial tutorial, Player player) {
         super(new Vec2i(8, 40), new Vec2i(WIDTH, 60));
         this.tutorial = tutorial;
+        this.player = player;
         display();
     }
 
     @Override
     public void update() {
-        if (isVisible() && tutorial.getProgress().isComplete()) {
+        if (isVisible() && player.getTutorialProgress().isComplete()) {
             display();
         }
     }
 
     @Override
     public void render(Renderer renderer) {
-        var objective = tutorial.objective();
+        var objective = tutorial.objective(player);
         var g2d = renderer.getGraphics2D();
         if (!isVisible() || objective == null || g2d == null) {
             return;
         }
-        var step = tutorial.getProgress().getStep();
+        var step = player.getTutorialProgress().getStep();
         var heading = "Tutorial %d/%d: %s".formatted(step.number(), TutorialStep.values().length, step.getTitle());
         var textWidth = WIDTH - PADDING * 2;
         var objectiveLines = DialogueInterface.wrap(objective, textWidth, g2d.getFontMetrics(objectiveFont)::stringWidth);
-        var tip = tutorial.tip();
+        var tip = tutorial.tip(player);
         List<String> tipLines = tip == null ? new ArrayList<>() : DialogueInterface.wrap(tip, textWidth, g2d.getFontMetrics(tipFont)::stringWidth);
 
         var height = PADDING * 2 + LINE_HEIGHT * (1 + objectiveLines.size() + tipLines.size()) + (tipLines.isEmpty() ? 0 : 4);

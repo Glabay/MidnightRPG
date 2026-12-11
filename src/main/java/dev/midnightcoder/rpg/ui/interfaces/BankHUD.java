@@ -68,7 +68,7 @@ public class BankHUD extends UIPanel {
                 () -> player.getBank().getItem(page * PAGE_SIZE + cell),
                 _ -> Banking.WITHDRAW_OPTIONS,
                 _ -> Optional.of(Banking.WITHDRAW_OPTIONS.getFirst()),
-                option -> banking.withdraw(page * PAGE_SIZE + cell, option)
+                option -> banking.withdraw(player, page * PAGE_SIZE + cell, option)
             );
             slots.add(new Slot(new Vec2i(x, y), 40, binding, gameScreen, mouse));
         }
@@ -80,7 +80,7 @@ public class BankHUD extends UIPanel {
         var footer = position.getY() + GRID_TOP + ROWS * SLOT_PITCH + 6;
         buttons.add(new Rectangle(left, footer, 70, 24), "< Prev", () -> turnPage(-1));
         buttons.add(new Rectangle(right - 70, footer, 70, 24), "Next >", () -> turnPage(1));
-        buttons.add(new Rectangle(left, footer + 32, right - left, 24), "Deposit backpack", banking::depositBackpack);
+        buttons.add(new Rectangle(left, footer + 32, right - left, 24), "Deposit backpack", () -> banking.depositBackpack(player));
         buttons.add(new Rectangle(right - 22, position.getY() + 8, 22, 22), "X", () -> player.getInterfaces().closeWindow());
     }
 

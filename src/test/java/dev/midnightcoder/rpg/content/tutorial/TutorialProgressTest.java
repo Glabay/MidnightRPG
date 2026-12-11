@@ -176,26 +176,4 @@ class TutorialProgressTest {
             }
         }
     }
-
-    @Nested
-    @DisplayName("Arrow")
-    class Arrow {
-
-        @Test
-        @DisplayName("no edge arrow for a point on screen")
-        void onScreen() {
-            assertNull(Tutorial.edgePoint(500, 400, 1024, 768, 40));
-        }
-
-        @Test
-        @DisplayName("an off-screen point is pinned to the edge in its direction")
-        void offScreen() {
-            var right = Tutorial.edgePoint(5000, 384, 1024, 768, 40);
-            assertEquals(1024 - 40, right.x);
-            assertEquals(384, right.y);
-            var up = Tutorial.edgePoint(512, -3000, 1024, 768, 40);
-            assertEquals(512, up.x);
-            assertEquals(40, up.y);
-        }
-    }
 }

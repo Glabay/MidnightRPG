@@ -31,7 +31,7 @@ public abstract class SkillingAction {
      */
     protected void reportToTutorial(TutorialEvent event) {
         if (gameScreen != null && gameScreen.getTutorial() != null) {
-            gameScreen.getTutorial().onEvent(event);
+            gameScreen.getTutorial().onEvent(player, event);
         }
     }
 

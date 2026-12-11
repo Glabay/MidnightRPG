@@ -1,11 +1,11 @@
 package dev.midnightcoder.rpg.dialogue.action;
 
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
+import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
 
 import java.util.Map;
 import java.util.Set;
-import java.util.function.BiConsumer;
 
 /**
  * The game actions a dialogue's action frames may name. Add an entry here to let dialogues in the cache trigger it.
@@ -22,12 +22,17 @@ public final class DialogueActions {
     public static final String LEAVE_TUTORIAL = "leave_tutorial";
     public static final String OPEN_SHOP = "open_shop";
 
-    /** Each action gets the game screen and the NPC being talked to, which may be {@code null}. */
-    private static final Map<String, BiConsumer<GameScreen, NPC>> ACTIONS = Map.of(
-        OPEN_BANK, GameScreen::openBank,
-        TUTORIAL_BRIEFED, (gameScreen, npc) -> gameScreen.getTutorial().onBriefed(npc),
-        LEAVE_TUTORIAL, (gameScreen, npc) -> gameScreen.getTutorial().leaveIsland(),
-        OPEN_SHOP, (gameScreen, npc) -> {
+    /** What an action is run with: the player talking, and the NPC they are talking to, which may be {@code null}. */
+    @FunctionalInterface
+    private interface Action {
+        void run(GameScreen gameScreen, Player player, NPC npc);
+    }
+
+    private static final Map<String, Action> ACTIONS = Map.of(
+        OPEN_BANK, (gameScreen, _, npc) -> gameScreen.openBank(npc),
+        TUTORIAL_BRIEFED, (gameScreen, player, npc) -> gameScreen.getTutorial().onBriefed(player, npc),
+        LEAVE_TUTORIAL, (gameScreen, player, _) -> gameScreen.getTutorial().leaveIsland(player),
+        OPEN_SHOP, (gameScreen, _, npc) -> {
             if (npc != null) {
                 gameScreen.openShop(npc);
             }
@@ -48,11 +53,11 @@ public final class DialogueActions {
     /**
      * @throws IllegalArgumentException for a name no action has; dialogues are checked for this when they load
      */
-    public static void run(String name, GameScreen gameScreen, NPC npc) {
+    public static void run(String name, GameScreen gameScreen, Player player, NPC npc) {
         var action = ACTIONS.get(name.strip());
         if (action == null) {
             throw new IllegalArgumentException("Unknown dialogue action: '%s'".formatted(name));
         }
-        action.accept(gameScreen, npc);
+        action.run(gameScreen, player, npc);
     }
 }

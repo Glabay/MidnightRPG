@@ -38,8 +38,8 @@ public class TutorialGuide extends NPC {
                     gameScreen.getPlayer().getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
                     return;
                 }
-                if (!gameScreen.getTutorial().talkTo(this)) {
-                    gameScreen.getTutorial().remind(this);
+                if (!gameScreen.getTutorial().talkTo(gameScreen.getPlayer(), this)) {
+                    gameScreen.getTutorial().remind(gameScreen.getPlayer(), this);
                 }
             }
             case "examine" -> gameScreen.getPlayer().getInterfaces().showInfo(getDefinition().getName(), getDefinition().getDescription());

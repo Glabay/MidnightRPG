@@ -126,7 +126,7 @@ public class DialogueManager {
         var frame = session.getCurrentFrame();
         if (frame instanceof ActionFrame action) {
             interfaces.endDialogue();
-            DialogueActions.run(action.getAction(), gameScreen, session.getPartner());
+            DialogueActions.run(action.getAction(), gameScreen, player, session.getPartner());
             return;
         }
         if (frame == null || frame instanceof EndFrame) {

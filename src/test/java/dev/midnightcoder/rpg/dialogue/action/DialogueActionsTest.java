@@ -28,7 +28,7 @@ class DialogueActionsTest {
     @DisplayName("knows the shop action, which does nothing without a shopkeeper")
     void knowsOpenShop() {
         assertTrue(DialogueActions.exists("open_shop"));
-        assertDoesNotThrow(() -> DialogueActions.run("open_shop", null, null));
+        assertDoesNotThrow(() -> DialogueActions.run("open_shop", null, null, null));
     }
 
     @Test
@@ -36,6 +36,6 @@ class DialogueActionsTest {
     void unknown() {
         assertFalse(DialogueActions.exists("open_vault"));
         assertFalse(DialogueActions.exists(null));
-        assertThrows(IllegalArgumentException.class, () -> DialogueActions.run("open_vault", null, null));
+        assertThrows(IllegalArgumentException.class, () -> DialogueActions.run("open_vault", null, null, null));
     }
 }

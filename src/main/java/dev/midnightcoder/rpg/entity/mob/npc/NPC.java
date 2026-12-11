@@ -190,8 +190,8 @@ public class NPC extends Mob {
     }
 
     private void reportKill() {
-        if (lastAttacker instanceof Player && gameScreen != null && gameScreen.getTutorial() != null) {
-            gameScreen.getTutorial().onEvent(new TutorialEvent.Killed(id));
+        if (lastAttacker instanceof Player killer && gameScreen != null && gameScreen.getTutorial() != null) {
+            gameScreen.getTutorial().onEvent(killer, new TutorialEvent.Killed(id));
         }
     }
 
