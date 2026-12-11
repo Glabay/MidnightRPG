@@ -24,6 +24,7 @@ import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.object.GameObject;
 import dev.midnightcoder.rpg.item.ItemOptionHandler;
 import dev.midnightcoder.rpg.scene.GameStartMode;
+import dev.midnightcoder.rpg.ui.MobOverlays;
 import dev.midnightcoder.rpg.ui.TutorialOverlay;
 import dev.midnightcoder.rpg.ui.UIManager;
 import dev.midnightcoder.rpg.ui.interfaces.*;
@@ -72,6 +73,8 @@ public class GameScreen extends Scene {
     private DialogueInterface dialogueInterface;
     private BankHUD bankHUD;
     private TutorialOverlay tutorialOverlay;
+    private final MobOverlays mobOverlays = new MobOverlays();
+    private GameMap shownMap;
     private SettingsHUD settingsHUD;
     private TutorialHUD tutorialHUD;
     private AmountPrompt amountPrompt;
@@ -98,6 +101,7 @@ public class GameScreen extends Scene {
 
         gameWorld = new GameWorld(gameServices);
         gameServices.dialogueManager().setContext(gameWorld);
+        gameWorld.setRegionWatcher(mobOverlays::onEvent);
         player = gameWorld.start(startMode == GameStartMode.NEW_GAME);
         tutorialOverlay = new TutorialOverlay(this);
 
@@ -109,6 +113,11 @@ public class GameScreen extends Scene {
     @Override
     public void update(double delta) {
         gameWorld.update(delta);
+        if (getCurrentMap() != shownMap) {
+            shownMap = getCurrentMap();
+            mobOverlays.clear();
+        }
+        mobOverlays.update(delta);
 
         // UI
         uiManager.update();
@@ -286,8 +295,10 @@ public class GameScreen extends Scene {
         groundItemManager.render(renderer);
 
         // Entities - Player
-        if (Objects.nonNull(player))
+        if (Objects.nonNull(player)) {
             player.render(renderer);
+            mobOverlays.render(renderer, player);
+        }
 
         // Entities - NetworkPlayer
 
@@ -296,7 +307,10 @@ public class GameScreen extends Scene {
             getCurrentMap().getEntities()
                 .stream().map(NPC.class::cast)
                 .filter(npc -> !npc.isDespawned())
-                .forEach(entity -> entity.render(renderer));
+                .forEach(npc -> {
+                    npc.render(renderer);
+                    mobOverlays.render(renderer, npc);
+                });
 
         // Projectiles
         gameServices.projectileManager().render(renderer);

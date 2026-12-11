@@ -469,7 +469,7 @@ public class Player extends Mob {
         stopSkilling();
         sendMessage("Oh dear, you are dead!");
         setSelectedEntity(null);
-        clearHitsplats();
+        clearHits();
         if (combat != null) {
             combat.reset();
         }

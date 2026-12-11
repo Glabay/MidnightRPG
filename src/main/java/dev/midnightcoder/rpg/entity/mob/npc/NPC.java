@@ -76,7 +76,7 @@ public class NPC extends Mob {
         this.combatStats = new CombatStats(getMaxHealth());
     }
 
-    protected int getMaxHealth() {
+    public int getMaxHealth() {
         if (definition.getHealth() > 0) {
             return definition.getHealth();
         }
@@ -113,7 +113,6 @@ public class NPC extends Mob {
                 dropItems();
                 reportKill();
             }
-            updateHitsplats(delta);
             return;
         }
 
@@ -215,7 +214,7 @@ public class NPC extends Mob {
         lastAttacker = null;
         dying = false;
         despawned = false;
-        clearHitsplats();
+        clearHits();
         if (combat != null) {
             combat.reset();
         }

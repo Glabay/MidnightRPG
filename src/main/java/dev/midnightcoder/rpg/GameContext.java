@@ -6,6 +6,8 @@ import dev.midnightcoder.rpg.content.skills.firemaking.FireManager;
 import dev.midnightcoder.rpg.content.tutorial.Tutorial;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
+import dev.midnightcoder.rpg.world.Region;
+import dev.midnightcoder.rpg.world.RegionEvent;
 
 import java.util.List;
 
@@ -31,6 +33,9 @@ public interface GameContext {
 
     /** @return the players standing on the map, for NPCs that look for someone to attack */
     List<Player> getPlayersOn(GameMap map);
+
+    /** Something happened in a region; it goes to everyone who can see that region. */
+    void announce(Region region, RegionEvent event);
 
     void openBank(Player player, NPC banker);
 

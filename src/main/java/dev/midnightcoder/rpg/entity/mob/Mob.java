@@ -1,24 +1,19 @@
 package dev.midnightcoder.rpg.entity.mob;
 
-import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.rpg.entity.Entity;
 import dev.midnightcoder.rpg.entity.combat.Combat;
 import dev.midnightcoder.rpg.entity.combat.CombatBonuses;
 import dev.midnightcoder.rpg.entity.combat.CombatStats;
-import dev.midnightcoder.rpg.entity.combat.HealthBar;
-import dev.midnightcoder.rpg.entity.combat.Hitsplat;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
-import dev.midnightcoder.rpg.util.GameTick;
 import dev.midnightcoder.rpg.world.Region;
+import dev.midnightcoder.rpg.world.RegionEvent;
 import dev.midnightcoder.shared.world.PathFinder;
 import dev.midnightcoder.shared.world.StepRule;
 import dev.midnightcoder.shared.world.TilePoint;
 import dev.midnightcoder.shared.world.WalkGoal;
 
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * @author Glabay | Glabay-Studios
@@ -27,8 +22,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * @since 2026-05-01
  */
 public abstract class Mob extends Entity {
-    private static final int HEALTH_BAR_UPDATES = GameTick.toUpdates(10);
-
     /** Allows no step at all, for a mob that isn't in a region. */
     private static final StepRule NOWHERE = (fromX, fromY, toX, toY) -> false;
 
@@ -39,42 +32,22 @@ public abstract class Mob extends Entity {
     protected int deathDelay = 4;
     protected int deathTicks = 0;
     protected boolean dying = false;
-    protected final List<Hitsplat> hitsplats = new CopyOnWriteArrayList<>();
-    /** Updates left to show the health bar; every hit, even a miss, shows it again. */
-    private int healthBarUpdates;
 
     @Override
     public void update(double delta) {
         super.update(delta);
         if (combat != null)
             combat.tick();
-        updateHitsplats(delta);
     }
 
-    @Override
-    public void render(Renderer renderer) {
-        super.render(renderer);
-        renderHealthBar(renderer);
-        renderHitsplats(renderer);
-    }
-
-    private void renderHealthBar(Renderer renderer) {
-        var screen = getScreenPosition();
-        if (healthBarUpdates <= 0 || screen == null || renderer.getGraphics2D() == null) {
-            return;
-        }
-        var width = getWidth() > 0 ? getWidth() : 32;
-        HealthBar.render(renderer.getGraphics2D(), screen.getX() + width / 2, screen.getY() - 2, getCurrentHealth(), getMaxHealth());
-    }
-
-    protected int getMaxHealth() {
+    public int getMaxHealth() {
         return getSkillLevel(SkillType.HITPOINTS);
     }
 
     /**
      * @return where the mob's top-left corner is drawn on screen, or {@code null} when it isn't on a map with a camera
      */
-    protected Vec2i getScreenPosition() {
+    public Vec2i getScreenPosition() {
         var map = getCurrentMap();
         if (map == null || map.getCamera() == null) {
             return null;
@@ -85,8 +58,7 @@ public abstract class Mob extends Entity {
     public void applyHit(int damage) {
         if (combatStats != null)
             combatStats.damage(damage);
-        addHitsplat(new Hitsplat(damage));
-        healthBarUpdates = HEALTH_BAR_UPDATES;
+        announce(new RegionEvent.Hit(this, damage));
         if (isDead() && !dying)
             onDeath();
     }
@@ -104,59 +76,19 @@ public abstract class Mob extends Entity {
             combat.reset();
     }
 
-    public void addHitsplat(Hitsplat hitsplat) {
-        if (hitsplat != null)
-            hitsplats.add(hitsplat);
+    /** Ends any hits still showing on the mob, as when it dies or comes back. */
+    public void clearHits() {
+        announce(new RegionEvent.HitsCleared(this));
     }
 
-    public void clearHitsplats() {
-        hitsplats.clear();
-    }
-
-    public void updateHitsplats(double delta) {
-        for (Hitsplat hitsplat : hitsplats) {
-            hitsplat.update(delta);
-        }
-        hitsplats.removeIf(Hitsplat::isExpired);
-        if (healthBarUpdates > 0) {
-            healthBarUpdates--;
+    private void announce(RegionEvent event) {
+        if (getCurrentMap() instanceof Region region) {
+            region.announce(event);
         }
     }
 
     public GameMap getCurrentMap() {
         return null;
-    }
-
-    public void renderHitsplats(Renderer renderer) {
-        if (hitsplats.isEmpty() || renderer == null) {
-            return;
-        }
-        var screen = getScreenPosition();
-        if (screen == null || renderer.getGraphics2D() == null) {
-            return;
-        }
-        int screenX = screen.getX();
-        int screenY = screen.getY();
-        int entityWidth = getWidth() > 0 ? getWidth() : 32;
-        int entityHeight = getHeight() > 0 ? getHeight() : 32;
-
-        int centerX = screenX + (entityWidth / 2);
-        int centerY = screenY + (entityHeight / 2);
-
-        int count = hitsplats.size();
-        for (int i = 0; i < count; i++) {
-            Hitsplat hitsplat = hitsplats.get(i);
-            if (hitsplat == null || hitsplat.isExpired()) {
-                continue;
-            }
-            int offsetX = 0;
-            int offsetY = 0;
-            if (count > 1) {
-                offsetX = (i - (count - 1) / 2) * 14;
-                offsetY = (i % 2 == 0 ? -2 : 2);
-            }
-            hitsplat.render(renderer, centerX + offsetX, centerY + offsetY);
-        }
     }
 
     public Vec2i getPosition() {

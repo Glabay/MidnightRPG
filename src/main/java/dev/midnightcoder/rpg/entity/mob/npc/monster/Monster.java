@@ -87,7 +87,7 @@ public class Monster extends NPC {
     }
 
     @Override
-    protected int getMaxHealth() {
+    public int getMaxHealth() {
         // The skill set does not exist yet while the NPC constructor builds the initial health pool.
         return skillSet == null ? super.getMaxHealth() : skillSet.getSkill(SkillType.HITPOINTS).getLevel();
     }

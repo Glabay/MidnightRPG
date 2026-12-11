@@ -21,6 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The running game without a window: the regions and everything in them, the player, and the rules' shared state
@@ -48,6 +49,7 @@ public class GameWorld implements GameContext {
     private Player player;
     private World.Destination pendingRegionChange;
     private boolean saveAfterTravel;
+    private Consumer<RegionEvent> regionWatcher = _ -> { };
 
     public GameWorld(GameServices gameServices) {
         this.gameServices = gameServices;
@@ -256,10 +258,22 @@ public class GameWorld implements GameContext {
         if (player.getCombat() != null) {
             player.getCombat().reset();
         }
-        player.clearHitsplats();
+        player.clearHits();
         player.setSelectedEntity(null);
         clearRegionState();
         gameServices.groundItemManager().getGroundItems().clear();
+    }
+
+    /** @param regionWatcher gets what happens in the player's region: the screen, which draws it */
+    public void setRegionWatcher(Consumer<RegionEvent> regionWatcher) {
+        this.regionWatcher = regionWatcher;
+    }
+
+    @Override
+    public void announce(Region region, RegionEvent event) {
+        if (region == currentMap) {
+            regionWatcher.accept(event);
+        }
     }
 
     @Override

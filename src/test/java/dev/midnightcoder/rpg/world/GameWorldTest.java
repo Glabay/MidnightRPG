@@ -48,6 +48,7 @@ class GameWorldTest {
     private static final double DELTA = 1.0 / 60;
 
     private final List<ClientEvent> events = new ArrayList<>();
+    private final List<RegionEvent> regionEvents = new ArrayList<>();
     private CacheReader cache;
     private DialogueManager dialogues;
     private GameWorld world;
@@ -65,6 +66,7 @@ class GameWorldTest {
             new ProjectileManager());
         world = new GameWorld(services);
         dialogues.setContext(world);
+        world.setRegionWatcher(regionEvents::add);
         player = world.start(true);
         player.getInterfaces().setClient(events::add);
         region = (Region) world.getCurrentMap();
@@ -135,6 +137,14 @@ class GameWorldTest {
             .min(Comparator.comparingInt(object -> new TilePoint(object.getPosition().getX(), object.getPosition().getY())
                 .chebyshevDistance(player.getTile())))
             .orElseThrow();
+    }
+
+    @Test
+    @DisplayName("a hit in the player's region is announced to the screen")
+    void hitsAreAnnounced() {
+        var npc = (NPC) region.getEntities().getFirst();
+        npc.applyHit(0, player);
+        assertEquals(List.of(new RegionEvent.Hit(npc, 0)), regionEvents);
     }
 
     @Test

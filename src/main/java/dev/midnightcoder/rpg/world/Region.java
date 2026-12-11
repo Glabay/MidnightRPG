@@ -37,9 +37,11 @@ public class Region extends GameMap {
     private final List<NPC> npcs = new ArrayList<>();
     private final List<GameObject> gameObjects = new ArrayList<>();
     private final CollisionMap collisionMap;
+    private final GameContext context;
 
     public Region(RegionDefinition definition, GameContext context, GameServices gameServices) {
         this.definition = definition;
+        this.context = context;
         log.info("Loading region {} ({})", definition.getId(), definition.getName());
         var mapLoader = new PngMapLoader();
         tileMap = mapLoader.loadMapFile(definition.getLandscapeMapId());
@@ -90,6 +92,11 @@ public class Region extends GameMap {
         if (gameObjects.remove(object)) {
             collisionMap.removeObject(object.getPosition().getX(), object.getPosition().getY(), object.getDefinition().getSize());
         }
+    }
+
+    /** Tells whoever can see this region about something that happened in it. */
+    public void announce(RegionEvent event) {
+        context.announce(this, event);
     }
 
     public boolean isObjectAt(Vec2i tile) {
