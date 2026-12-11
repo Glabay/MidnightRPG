@@ -37,15 +37,9 @@ public class CombatBehavior extends WanderBehavior {
             return;
         }
 
-        int attackRange = 1;
-        if (npc instanceof Monster monster)
-            attackRange = monster.getAttackRange();
-        else if (npc.getCombat() != null)
-            attackRange = npc.getCombat().getAttackRange();
-
-        var distance = Vec2i.getDistance(npc.getPosition(), target.getPosition());
-        if (distance <= (attackRange << 5)) {
-            // Target is in attack range; combat tick handles executing the attack
+        // Stop on the same reach check the attack uses, or the NPC can halt just short of hitting a ranged attacker.
+        var combat = npc.getCombat();
+        if (combat != null && combat.isWithinAttackRange(target)) {
             return;
         }
         move(npc, delta, target.getPosition());
