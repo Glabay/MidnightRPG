@@ -90,14 +90,14 @@ public class InventoryHUD extends Inventory  {
      * While the bank is open the backpack's options turn into Deposit options.
      */
     private static boolean isBanking(GameScreen gameScreen) {
-        return gameScreen.getBankHUD() != null && gameScreen.getBankHUD().isVisible();
+        return gameScreen.getPlayer().getInterfaces().isBankOpen();
     }
 
     /**
      * @return the open shop, or {@code null}; while one is open the backpack's options turn into Sell options
      */
     private static Shop openShop(GameScreen gameScreen) {
-        return gameScreen.getShopHUD() != null ? gameScreen.getShopHUD().getShop() : null;
+        return gameScreen.getPlayer().getInterfaces().getOpenShop().orElse(null);
     }
 
     private static List<String> slotOptions(GameScreen gameScreen, Item item) {

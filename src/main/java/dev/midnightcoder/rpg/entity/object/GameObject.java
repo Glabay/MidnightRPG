@@ -70,8 +70,7 @@ public class GameObject extends Entity {
     @Override
     public void handleMenuOption(String option) {
         if (option.equalsIgnoreCase("examine")) {
-            gameScreen.getDialogueInterface()
-                .sendInfoInter(definition.getName(), definition.getDescription());
+            gameScreen.getPlayer().getInterfaces().showInfo(definition.getName(), definition.getDescription());
             return;
         }
         var player = gameScreen.getPlayer();

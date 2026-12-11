@@ -6,7 +6,6 @@ import dev.midnightcoder.engine.renderer.ui.components.UIPanel;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.rpg.content.shop.Shop;
 import dev.midnightcoder.rpg.content.shop.ShopTrading;
-import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.item.Item;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
@@ -21,7 +20,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The shop screen: what the shop has for sale. Closes when the player walks away from the shopkeeper.
+ * The shop screen: what the shop has for sale. The rules close it when the player walks away from the shopkeeper.
  *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
@@ -35,7 +34,6 @@ public class ShopHUD extends UIPanel {
     private static final int SLOT_PITCH = 44;
     private static final int GRID_LEFT = 14;
     private static final int GRID_TOP = 44;
-    private static final int STAY_DISTANCE = 3;
     private static final Color BACKGROUND = new Color(45, 38, 30, 240);
     private static final Color BORDER = new Color(200, 170, 90);
 
@@ -46,7 +44,6 @@ public class ShopHUD extends UIPanel {
     private final Font hintFont = new Font("Verdana", Font.PLAIN, 12);
 
     private Shop shop;
-    private NPC shopkeeper;
 
     public ShopHUD(Player player, GameScreen gameScreen, AWTMouseInputHandler mouse, ShopTrading trading) {
         super(new Vec2i(212, 120), new Vec2i(GRID_LEFT * 2 + COLUMNS * SLOT_PITCH - 4, GRID_TOP + ROWS * SLOT_PITCH + 34));
@@ -59,13 +56,13 @@ public class ShopHUD extends UIPanel {
                 () -> stockItem(cell),
                 _ -> ShopTrading.BUY_OPTIONS,
                 _ -> Optional.of(ShopTrading.BUY_OPTIONS.getFirst()),
-                option -> trading.onStockOption(shop, cell, option)
+                option -> player.getInterfaces().getOpenShop().ifPresent(open -> trading.onStockOption(open, cell, option))
             );
             slots.add(new Slot(new Vec2i(x, y), 40, binding, gameScreen, mouse));
         }
         buttons = new TextButtons(mouse);
         var right = position.getX() + size.getWidth() - GRID_LEFT;
-        buttons.add(new Rectangle(right - 22, position.getY() + 8, 22, 22), "X", this::close);
+        buttons.add(new Rectangle(right - 22, position.getY() + 8, 22, 22), "X", () -> player.getInterfaces().closeWindow());
     }
 
     private Item stockItem(int cell) {
@@ -76,27 +73,14 @@ public class ShopHUD extends UIPanel {
         return new Item(line.getDefinition(), line.getAmount());
     }
 
-    public void open(Shop shop, NPC shopkeeper) {
+    public void open(Shop shop) {
         this.shop = shop;
-        this.shopkeeper = shopkeeper;
-        if (!isVisible()) {
-            display();
-        }
+        visible = true;
     }
 
     public void close() {
         shop = null;
-        shopkeeper = null;
-        if (isVisible()) {
-            display();
-        }
-    }
-
-    /**
-     * @return the open shop, or {@code null} while the shop screen is closed
-     */
-    public Shop getShop() {
-        return isVisible() ? shop : null;
+        visible = false;
     }
 
     @Override
@@ -104,8 +88,7 @@ public class ShopHUD extends UIPanel {
         if (!isVisible()) {
             return;
         }
-        if (shop == null || (shopkeeper != null && !shopkeeper.entityWithinDist(shopkeeper, STAY_DISTANCE, player))) {
-            close();
+        if (shop == null) {
             return;
         }
         slots.forEach(slot -> slot.update(this));

@@ -35,9 +35,7 @@ public class OceanFaery extends NPC {
             case "attack" -> {
                 // if the user is too far, send a dialogue message
                 if (!entityWithinDist(this, getInteractionDistance(), player)) {
-                    getGameScreen()
-                        .getDialogueInterface()
-                        .sendInfoInter("Too far away", "You are too far away to interact with this.");
+                    getGameScreen().getPlayer().getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
                     return;
                 }
                 if (player != null) {
@@ -49,9 +47,7 @@ public class OceanFaery extends NPC {
                 }
             }
             case "examine" ->
-                getGameScreen()
-                    .getDialogueInterface()
-                    .sendInfoInter(getDefinition().getName(), getDefinition().getDescription());
+                getGameScreen().getPlayer().getInterfaces().showInfo(getDefinition().getName(), getDefinition().getDescription());
         }
     }
 }

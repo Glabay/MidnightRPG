@@ -93,9 +93,7 @@ public class GroundItem extends Entity {
         switch (option.toLowerCase()) {
             case "pick-up", "take" -> {
                 if (!entityWithinDist(this, 2, player)) {
-                    gameScreen
-                        .getDialogueInterface()
-                        .sendInfoInter("Too far away", "You are too far away to interact with this.");
+                    gameScreen.getPlayer().getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
                     return;
                 }
                 if (player.addItem(item)) {
@@ -106,9 +104,7 @@ public class GroundItem extends Entity {
                 }
             }
             case "examine" ->
-                gameScreen
-                    .getDialogueInterface()
-                    .sendInfoInter(getItem().getDefinition().getName(), getItem().getDefinition().getDescription());
+                gameScreen.getPlayer().getInterfaces().showInfo(getItem().getDefinition().getName(), getItem().getDefinition().getDescription());
         }
     }
 

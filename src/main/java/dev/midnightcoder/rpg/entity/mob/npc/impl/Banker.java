@@ -35,15 +35,15 @@ public class Banker extends NPC {
         var gameScreen = getGameScreen();
         var choice = option.toLowerCase(Locale.ROOT);
         if (choice.equals("examine")) {
-            gameScreen.getDialogueInterface().sendInfoInter(getDefinition().getName(), getDefinition().getDescription());
+            gameScreen.getPlayer().getInterfaces().showInfo(getDefinition().getName(), getDefinition().getDescription());
             return;
         }
         if (!entityWithinDist(this, getInteractionDistance(), gameScreen.getPlayer())) {
-            gameScreen.getDialogueInterface().sendInfoInter("Too far away", "You are too far away to interact with this.");
+            gameScreen.getPlayer().getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
             return;
         }
         switch (choice) {
-            case "talk-to" -> gameScreen.getGameServices().dialogueManager().start(DIALOGUE_ID, this);
+            case "talk-to" -> gameScreen.getGameServices().dialogueManager().start(gameScreen.getPlayer(), DIALOGUE_ID, this);
             case "bank" -> gameScreen.openBank(this);
             default -> gameScreen.getPlayer().sendMessage("Nothing interesting happens.");
         }

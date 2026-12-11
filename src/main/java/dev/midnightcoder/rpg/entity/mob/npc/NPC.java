@@ -326,9 +326,7 @@ public class NPC extends Mob {
             gameScreen.getPlayer().attack(this);
         }
         else if (option.equalsIgnoreCase("examine")) {
-            gameScreen
-                .getDialogueInterface()
-                .sendInfoInter(getDefinition().getName(), getDefinition().getDescription());
+            gameScreen.getPlayer().getInterfaces().showInfo(getDefinition().getName(), getDefinition().getDescription());
         }
     }
 }

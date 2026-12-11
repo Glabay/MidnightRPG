@@ -9,7 +9,7 @@ import dev.midnightcoder.rpg.scene.impl.GameScreen;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 /**
  * Side panel listing what the player can make at a station or from an item, a page at a time.
@@ -31,19 +31,23 @@ public class MakeMenuHUD extends SelectionListHUD {
 
     private String verb = "";
     private List<SkillRecipeDefinition> recipes = List.of();
-    private Consumer<SkillRecipeDefinition> onChoose = _ -> { };
+    private final IntConsumer onChoose;
     private int page;
 
-    public MakeMenuHUD(Player player, AWTMouseInputHandler mouse, GameScreen gameScreen, CacheReader cacheReader) {
+    /**
+     * @param onChoose gets the place, in the list offered, of what the player picks
+     */
+    public MakeMenuHUD(Player player, AWTMouseInputHandler mouse, GameScreen gameScreen, CacheReader cacheReader,
+                       IntConsumer onChoose) {
         super(player, mouse);
         this.gameScreen = gameScreen;
         this.cacheReader = cacheReader;
+        this.onChoose = onChoose;
     }
 
-    public void open(String verb, List<SkillRecipeDefinition> recipes, Consumer<SkillRecipeDefinition> onChoose) {
+    public void open(String verb, List<SkillRecipeDefinition> recipes) {
         this.verb = verb;
         this.recipes = List.copyOf(recipes);
-        this.onChoose = onChoose;
         this.page = 0;
         if (!isVisible()) {
             display();
@@ -98,7 +102,7 @@ public class MakeMenuHUD extends SelectionListHUD {
             return;
         }
         gameScreen.getInventoryHUD().display();
-        onChoose.accept(shown.get(index));
+        onChoose.accept(page * PAGE_SIZE + index);
     }
 
     @Override

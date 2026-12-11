@@ -36,7 +36,7 @@ public final class ProductionMenu {
             player.startSkilling(new ProductionAction(player, station, choices.getFirst(), verb, gameScreen));
             return;
         }
-        gameScreen.getMakeMenuHUD().open(verb, choices,
+        player.getInterfaces().offerMake(verb, choices,
             recipe -> player.startSkilling(new ProductionAction(player, station, recipe, verb, gameScreen)));
     }
 }

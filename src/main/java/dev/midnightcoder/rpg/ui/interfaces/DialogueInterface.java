@@ -7,15 +7,13 @@ import dev.midnightcoder.engine.util.DelayedTask;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.window.WindowConfig;
 import dev.midnightcoder.rpg.MidnightRPG;
-import dev.midnightcoder.rpg.dialogue.DialogueManager;
-import dev.midnightcoder.rpg.dialogue.DialogueSession;
-import dev.midnightcoder.rpg.dialogue.frame.impl.ChoiceFrame;
+import dev.midnightcoder.rpg.client.ClientEvent;
 
 import java.awt.*;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
+import java.util.function.IntConsumer;
 import java.util.function.ToIntFunction;
 
 /**
@@ -32,8 +30,15 @@ public class DialogueInterface extends UIPanel {
 
     private Rectangle c2c; // Click to continue box
 
+    private final Runnable onContinue;
+    private final IntConsumer onChoose;
+
     private String dialogueTitle;
     private String[] dialogueLines;
+    /** The options of the choice being shown; empty for a frame the player clicks through. */
+    private List<String> choices = List.of();
+    /** True while a short notice is shown rather than a conversation, which closes itself. */
+    private boolean showingInfo;
 
     private boolean inside = false;
     private boolean pressed = false;
@@ -44,24 +49,39 @@ public class DialogueInterface extends UIPanel {
     private final List<Rectangle> choiceBounds = new ArrayList<>();
     private int pressedChoice = -1;
 
-    public DialogueInterface() {
+    /**
+     * @param onContinue runs when the player clicks to continue
+     * @param onChoose   gets the place of the option the player picks
+     */
+    public DialogueInterface(Runnable onContinue, IntConsumer onChoose) {
         super(new Vec2i((WindowConfig.getWindowWidth() - 400) / 2, WindowConfig.getWindowHeight() - 175), new Vec2i(400, 145));
         background = TextureFactory.createFromImageFile("/ui/dialogue_background.png").image();
         this.font18 = new Font("Verdana", Font.PLAIN, 18);
         this.font14B = new Font("Verdana", Font.BOLD, 14);
         this.font12B = new Font("Verdana", Font.BOLD, 10);
+        this.onContinue = onContinue;
+        this.onChoose = onChoose;
     }
 
-    public DialogueInterface sendDialogue(String title, String... lines) {
-        var player = MidnightRPG.getInstance().getGameScreen().getPlayer();
-        var name = player.getProfile().getUsername();
-        this.dialogueTitle = title.replace("%PLAYER_NAME%", name);
-        this.dialogueLines = Arrays.stream(lines).map(line -> line.replace("%PLAYER_NAME%", name)).toArray(String[]::new);
-        return this;
+    /** Shows one frame of a conversation, replacing whatever the box showed. */
+    public void show(ClientEvent.DialogueShown frame) {
+        dialogueTitle = frame.speaker();
+        dialogueLines = new String[] {frame.text()};
+        choices = frame.choices();
+        choiceBounds.clear();
+        pressedChoice = -1;
+        showingInfo = false;
+        winOpen = false;
+        visible = true;
     }
 
-    public DialogueInterface sendDialogue(DialogueSession session, String... lines) {
-        return sendDialogue(session.getCurrentFrame().getSpeaker(), lines);
+    /** The conversation ended. */
+    public void hide() {
+        choices = List.of();
+        choiceBounds.clear();
+        if (!showingInfo) {
+            visible = false;
+        }
     }
 
     /**
@@ -87,14 +107,6 @@ public class DialogueInterface extends UIPanel {
         return lines;
     }
 
-    private ChoiceFrame currentChoice() {
-        var player = MidnightRPG.getInstance().getGameScreen().getPlayer();
-        if (player == null || player.getDialogueSession() == null) {
-            return null;
-        }
-        return DialogueManager.getInstance().getCurrentFrame() instanceof ChoiceFrame choice ? choice : null;
-    }
-
     private void updateChoiceClicks(Point mousePoint, int button) {
         var hovered = -1;
         for (var i = 0; i < choiceBounds.size(); i++) {
@@ -112,7 +124,7 @@ public class DialogueInterface extends UIPanel {
         pressedChoice = -1;
         if (chosen >= 0 && chosen == hovered) {
             choiceBounds.clear();
-            DialogueManager.getInstance().choose(chosen);
+            onChoose.accept(chosen);
         }
     }
 
@@ -134,12 +146,9 @@ public class DialogueInterface extends UIPanel {
                 else if (mouse.getButton() == MouseEvent.NOBUTTON) {
                     if (pressed) {
                         pressed = false;
-                        var activeSession = MidnightRPG.getInstance().getGameScreen()
-                            .getPlayer()
-                            .getDialogueSession();
-
-                        if (activeSession != null)
-                            DialogueManager.getInstance().advance();
+                        if (!showingInfo) {
+                            onContinue.run();
+                        }
                     }
                     ignorePressed = false;
                 }
@@ -168,9 +177,8 @@ public class DialogueInterface extends UIPanel {
             int titleX = getTextCentered(renderer, dialogueTitle);
             renderer.renderText(dialogueTitle, titleX, y + 14);
 
-            var choice = currentChoice();
-            if (choice != null) {
-                renderChoices(renderer, choice);
+            if (!choices.isEmpty()) {
+                renderChoices(renderer);
                 return;
             }
             choiceBounds.clear();
@@ -205,18 +213,18 @@ public class DialogueInterface extends UIPanel {
         }
     }
 
-    private void renderChoices(Renderer renderer, ChoiceFrame choice) {
+    private void renderChoices(Renderer renderer) {
         c2c = null;
+        var prompt = dialogueLines.length > 0 ? dialogueLines[0] : "";
         renderer.setFont(font12B);
         renderer.setColor(Color.BLACK);
-        renderer.renderText(choice.getText(), getTextCentered(renderer, choice.getText()), position.getY() + 34);
+        renderer.renderText(prompt, getTextCentered(renderer, prompt), position.getY() + 34);
         renderer.setFont(font14B);
         var metrics = renderer.getGraphics2D().getFontMetrics(font14B);
         var mouse = MidnightRPG.getInstance().getMouse();
         choiceBounds.clear();
-        var options = choice.getChoices();
-        for (var i = 0; i < options.size(); i++) {
-            var text = options.get(i).text();
+        for (var i = 0; i < choices.size(); i++) {
+            var text = choices.get(i);
             var x = getTextCentered(renderer, text);
             var y = position.getY() + 60 + i * 24;
             var bounds = new Rectangle(x - 4, y - 16, metrics.stringWidth(text) + 8, 22);
@@ -226,13 +234,24 @@ public class DialogueInterface extends UIPanel {
         }
     }
 
-    public void sendInfoInter(String title, String... info) {
-        if (winOpen) return;
+    /**
+     * Shows a short notice for two seconds, unless one is already up or a conversation is going on.
+     */
+    public void showInfo(ClientEvent.InfoShown info) {
+        if (winOpen || (visible && !showingInfo)) {
+            return;
+        }
         winOpen = true;
-        sendDialogue(title, info).display();
-        // after 2 seconds, close the window
+        showingInfo = true;
+        dialogueTitle = info.title();
+        dialogueLines = info.lines().toArray(String[]::new);
+        choices = List.of();
+        visible = true;
         DelayedTask.schedule(() -> {
-            display();
+            if (showingInfo) {
+                visible = false;
+                showingInfo = false;
+            }
             winOpen = false;
         }, 2000);
     }

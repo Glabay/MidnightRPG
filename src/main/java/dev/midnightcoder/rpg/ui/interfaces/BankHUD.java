@@ -6,7 +6,6 @@ import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.engine.renderer.ui.components.UIPanel;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.rpg.content.bank.Banking;
-import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.inventory.container.Bank;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
@@ -20,7 +19,7 @@ import java.util.Optional;
 
 /**
  * The bank screen: the player's banked items a page at a time, with page and Deposit backpack buttons.
- * Closes when the player walks away from the banker.
+ * The rules close it when the player walks away from the banker.
  *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
@@ -35,7 +34,6 @@ public class BankHUD extends UIPanel {
     private static final int SLOT_PITCH = 44;
     private static final int GRID_LEFT = 14;
     private static final int GRID_TOP = 44;
-    private static final int STAY_DISTANCE = 3;
     private static final Color BACKGROUND = new Color(45, 38, 30, 240);
     private static final Color BORDER = new Color(200, 170, 90);
 
@@ -46,7 +44,6 @@ public class BankHUD extends UIPanel {
     private final Font titleFont = new Font("Verdana", Font.BOLD, 16);
     private final Font buttonFont = new Font("Verdana", Font.PLAIN, 12);
 
-    private NPC banker;
     private int page;
 
     public BankHUD(Player player, GameScreen gameScreen, AWTMouseInputHandler mouse, Banking banking) {
@@ -84,22 +81,16 @@ public class BankHUD extends UIPanel {
         buttons.add(new Rectangle(left, footer, 70, 24), "< Prev", () -> turnPage(-1));
         buttons.add(new Rectangle(right - 70, footer, 70, 24), "Next >", () -> turnPage(1));
         buttons.add(new Rectangle(left, footer + 32, right - left, 24), "Deposit backpack", banking::depositBackpack);
-        buttons.add(new Rectangle(right - 22, position.getY() + 8, 22, 22), "X", this::close);
+        buttons.add(new Rectangle(right - 22, position.getY() + 8, 22, 22), "X", () -> player.getInterfaces().closeWindow());
     }
 
-    public void open(NPC banker) {
-        this.banker = banker;
-        this.page = 0;
-        if (!isVisible()) {
-            display();
-        }
+    public void open() {
+        page = 0;
+        visible = true;
     }
 
     public void close() {
-        banker = null;
-        if (isVisible()) {
-            display();
-        }
+        visible = false;
     }
 
     private void turnPage(int step) {
@@ -110,10 +101,6 @@ public class BankHUD extends UIPanel {
     @Override
     public void update() {
         if (!isVisible()) {
-            return;
-        }
-        if (banker != null && !banker.entityWithinDist(banker, STAY_DISTANCE, player)) {
-            close();
             return;
         }
         page = Math.min(page, pageCount(player.getBank().size()) - 1);

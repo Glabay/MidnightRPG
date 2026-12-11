@@ -63,7 +63,7 @@ public class Tutorial {
         if (!progress.needsBriefing() || npc.getId() != progress.getStep().getGuideNpcId()) {
             return false;
         }
-        gameScreen.getGameServices().dialogueManager().start(progress.getStep().getBriefingDialogueId(), npc);
+        gameScreen.getGameServices().dialogueManager().start(gameScreen.getPlayer(), progress.getStep().getBriefingDialogueId(), npc);
         return true;
     }
 
@@ -73,7 +73,7 @@ public class Tutorial {
     public void remind(NPC guide) {
         var progress = getProgress();
         var text = progress.isComplete() ? "You've finished the tutorial. Good luck out there!" : "Your task: " + objective();
-        gameScreen.getDialogueInterface().sendInfoInter(guide.getDefinition().getName(), text);
+        gameScreen.getPlayer().getInterfaces().showInfo(guide.getDefinition().getName(), text);
     }
 
     /** Run by the action at the end of a guide's briefing dialogue. */

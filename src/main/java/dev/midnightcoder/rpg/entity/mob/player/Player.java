@@ -11,7 +11,6 @@ import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.rpg.GameServices;
 import dev.midnightcoder.rpg.content.skills.SkillingAction;
 import dev.midnightcoder.rpg.content.skills.SkillingIndicator;
-import dev.midnightcoder.rpg.dialogue.DialogueSession;
 import dev.midnightcoder.rpg.entity.Entity;
 import dev.midnightcoder.rpg.entity.combat.CombatBonuses;
 import dev.midnightcoder.rpg.entity.combat.CombatStats;
@@ -69,7 +68,10 @@ public class Player extends Mob {
 
     private Entity selectedEntity;
     private Inventory currentInventoryView;
-    private DialogueSession dialogueSession;
+    /** How far, in tiles, the player can stray from a banker or shopkeeper before their window closes. */
+    private static final int WINDOW_STAY_DISTANCE = 3;
+
+    private final PlayerInterfaces interfaces = new PlayerInterfaces();
     private SkillingAction skillingAction;
     private StepRule extraStepRule = (fromX, fromY, toX, toY) -> true;
     private Interaction interaction;
@@ -120,6 +122,7 @@ public class Player extends Mob {
         super.update(delta);
         playerAvatar.updateHitbox();
         updateMovement(delta);
+        closeWindowIfLeft();
 
         // Camera follow
         var targetX = getX() + (getAvatar().getWidth() / 2f);
@@ -413,12 +416,15 @@ public class Player extends Mob {
         return new Vec2i(playerAvatar.getX(), playerAvatar.getY());
     }
 
-    public DialogueSession getDialogueSession() {
-        return dialogueSession;
+    public PlayerInterfaces getInterfaces() {
+        return interfaces;
     }
 
-    public void setDialogueSession(DialogueSession session) {
-        this.dialogueSession = session;
+    private void closeWindowIfLeft() {
+        var owner = interfaces.getWindow().flatMap(PlayerInterfaces.Window::owner);
+        if (owner.isPresent() && owner.get().getTile().chebyshevDistance(getTile()) > WINDOW_STAY_DISTANCE) {
+            interfaces.closeWindow();
+        }
     }
 
     @Override

@@ -1,0 +1,66 @@
+package dev.midnightcoder.rpg.client;
+
+import dev.midnightcoder.cache.model.SkillRecipeDefinition;
+import dev.midnightcoder.rpg.content.shop.Shop;
+
+import java.util.List;
+
+/**
+ * Something the game rules tell one player's screen to show. Rules never touch the screen directly: in
+ * single-player the events are applied to the HUDs straight away, and on a server they become packets.
+ *
+ * @author Glabay | The Midnight Coder
+ * @project MidnightRPG
+ * @social Discord: Glabay
+ * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
+ * @since 2026-12-11
+ */
+public sealed interface ClientEvent {
+
+    /** A short notice in the dialogue box, such as an examine text or "too far away". */
+    record InfoShown(String title, List<String> lines) implements ClientEvent {
+        public InfoShown {
+            lines = List.copyOf(lines);
+        }
+    }
+
+    /**
+     * One frame of a conversation.
+     *
+     * @param choices the options to pick from, or empty for a frame the player clicks through
+     */
+    record DialogueShown(String speaker, String text, List<String> choices) implements ClientEvent {
+        public DialogueShown {
+            choices = List.copyOf(choices);
+        }
+    }
+
+    record DialogueClosed() implements ClientEvent {
+    }
+
+    record BankOpened() implements ClientEvent {
+    }
+
+    /** The shop whose stock to show; a server will send the stock itself instead. */
+    record ShopOpened(Shop shop) implements ClientEvent {
+    }
+
+    /** The bank or shop closed, and with it any amount being asked for. */
+    record WindowClosed() implements ClientEvent {
+    }
+
+    /** Asks the player to type how many, for a "-X" option. */
+    record AmountRequested() implements ClientEvent {
+    }
+
+    /**
+     * Offers the things the player can make here.
+     *
+     * @param verb what making is called here, such as "Smith" or "Fletch"
+     */
+    record MakeMenuShown(String verb, List<SkillRecipeDefinition> recipes) implements ClientEvent {
+        public MakeMenuShown {
+            recipes = List.copyOf(recipes);
+        }
+    }
+}

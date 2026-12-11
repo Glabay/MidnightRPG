@@ -28,20 +28,28 @@ public class AmountPrompt extends UIPanel {
     private final Font titleFont = new Font("Verdana", Font.BOLD, 16);
     private final Font hintFont = new Font("Verdana", Font.PLAIN, 11);
 
+    private final IntConsumer onConfirm;
+    private final Runnable onCancel;
     private String digits = "";
-    private IntConsumer onConfirm = _ -> { };
 
-    public AmountPrompt(KeyboardInputManager keyboard) {
+    /**
+     * @param onConfirm gets the amount typed when the player presses Enter
+     * @param onCancel  runs when the player presses Escape, or Enter with nothing typed
+     */
+    public AmountPrompt(KeyboardInputManager keyboard, IntConsumer onConfirm, Runnable onCancel) {
         super(new Vec2i((WindowConfig.getWindowWidth() - 260) / 2, 300), new Vec2i(260, 90));
         this.keyboard = keyboard;
+        this.onConfirm = onConfirm;
+        this.onCancel = onCancel;
     }
 
-    public void open(IntConsumer onConfirm) {
-        this.onConfirm = onConfirm;
-        this.digits = "";
-        if (!isVisible()) {
-            display();
-        }
+    public void open() {
+        digits = "";
+        visible = true;
+    }
+
+    public void close() {
+        visible = false;
     }
 
     /**
@@ -68,11 +76,15 @@ public class AmountPrompt extends UIPanel {
             digits = digits.substring(0, digits.length() - 1);
         }
         if (keyboard.isKeyPressed(KeyEvent.VK_ESCAPE)) {
-            display();
+            close();
+            onCancel.run();
         }
         else if (keyboard.isKeyPressed(KeyEvent.VK_ENTER)) {
-            display();
-            if (!digits.isEmpty()) {
+            close();
+            if (digits.isEmpty()) {
+                onCancel.run();
+            }
+            else {
                 onConfirm.accept(Integer.parseInt(digits));
             }
         }

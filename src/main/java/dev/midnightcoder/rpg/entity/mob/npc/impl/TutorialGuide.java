@@ -35,14 +35,14 @@ public class TutorialGuide extends NPC {
         switch (option.toLowerCase(Locale.ROOT)) {
             case "talk-to" -> {
                 if (!entityWithinDist(this, getInteractionDistance(), gameScreen.getPlayer())) {
-                    gameScreen.getDialogueInterface().sendInfoInter("Too far away", "You are too far away to interact with this.");
+                    gameScreen.getPlayer().getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
                     return;
                 }
                 if (!gameScreen.getTutorial().talkTo(this)) {
                     gameScreen.getTutorial().remind(this);
                 }
             }
-            case "examine" -> gameScreen.getDialogueInterface().sendInfoInter(getDefinition().getName(), getDefinition().getDescription());
+            case "examine" -> gameScreen.getPlayer().getInterfaces().showInfo(getDefinition().getName(), getDefinition().getDescription());
             default -> gameScreen.getPlayer().sendMessage("Nothing interesting happens.");
         }
     }

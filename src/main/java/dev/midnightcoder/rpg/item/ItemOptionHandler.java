@@ -81,7 +81,6 @@ public final class ItemOptionHandler {
     }
 
     private void examine(Item item) {
-        gameScreen.getDialogueInterface()
-            .sendInfoInter(item.getDefinition().getName(), item.getItemDescription());
+        gameScreen.getPlayer().getInterfaces().showInfo(item.getDefinition().getName(), item.getItemDescription());
     }
 }

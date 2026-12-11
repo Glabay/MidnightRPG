@@ -1,15 +1,18 @@
 package dev.midnightcoder.rpg.dialogue;
 
 import dev.midnightcoder.cache.CacheReader;
+import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.dialogue.action.DialogueActions;
 import dev.midnightcoder.rpg.dialogue.choice.DialogueChoice;
 import dev.midnightcoder.rpg.dialogue.frame.DialogueFrame;
 import dev.midnightcoder.rpg.dialogue.frame.impl.*;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
+import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.item.Item;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
 
 import java.util.HashMap;
+import java.util.List;
 
 /**
  * @author Glabay | Glabay-Studios
@@ -18,27 +21,17 @@ import java.util.HashMap;
  * @since 2026-05-17
  */
 public class DialogueManager {
-    private static DialogueManager instance;
-
     private final DialogueRepository repository;
     private GameScreen gameScreen;
-
-    private DialogueSession session;
-    private NPC partner;
 
     public DialogueManager(CacheReader cacheReader) {
         this.repository = new DialogueRepository();
         loadDialogues(cacheReader);
-        instance = this;
-    }
-
-    public static DialogueManager getInstance() {
-        return instance;
     }
 
     /**
-     * Set the GameScreen reference after construction to break the circular dependency.
-     * Called by MidnightRPG after GameScreen is created.
+     * Set the GameScreen reference after construction to break the circular dependency; dialogue actions still
+     * need it. Called by MidnightRPG after GameScreen is created.
      */
     public void setGameScreen(GameScreen gameScreen) {
         this.gameScreen = gameScreen;
@@ -82,82 +75,75 @@ public class DialogueManager {
         return new ActionFrame(frameId, speaker, action.strip());
     }
 
-    public void start(String dialogueId) {
-        start(dialogueId, null);
-    }
-
     /**
      * @param npc who the player is talking to, passed to any action the dialogue runs; may be {@code null}
      */
-    public void start(String dialogueId, NPC npc) {
+    public void start(Player player, String dialogueId, NPC npc) {
         if (!repository.contains(dialogueId)) {
             throw new IllegalArgumentException("Dialogue with ID '" + dialogueId + "' does not exist");
         }
-        session = new DialogueSession(repository.get(dialogueId));
-        partner = npc;
-        gameScreen.getPlayer().setDialogueSession(session);
-        showCurrentFrame();
-    }
-
-    public void advance() {
-        if (!isActive())
-            return;
-        session.advance();
-        showCurrentFrame();
-    }
-
-    public void choose(int choiceIndex) {
-        if (!isActive())
-            return;
-        session.choose(choiceIndex);
-        showCurrentFrame();
+        player.getInterfaces().startDialogue(new DialogueSession(repository.get(dialogueId), npc));
+        showCurrentFrame(player);
     }
 
     /**
-     * Shows the frame the session is on, or closes the dialogue when it has ended or reached an action.
+     * The player clicked to continue. A message or item frame has nothing after it, so it ends the dialogue; a
+     * choice waits for {@link #choose}.
      */
-    private void showCurrentFrame() {
+    public void advance(Player player) {
+        var session = player.getInterfaces().getDialogue();
+        if (session.isEmpty()) {
+            return;
+        }
+        switch (session.get().getCurrentFrame()) {
+            case NpcFrame _, PlayerFrame _ -> {
+                session.get().advance();
+                showCurrentFrame(player);
+            }
+            case MessageFrame _, ItemFrame _ -> player.getInterfaces().endDialogue();
+            case null, default -> {
+            }
+        }
+    }
+
+    /** The player picked an option; ignored unless they are on a choice that has it. */
+    public void choose(Player player, int choiceIndex) {
+        player.getInterfaces().getDialogue()
+            .filter(session -> session.getCurrentFrame() instanceof ChoiceFrame choice
+                && choiceIndex >= 0 && choiceIndex < choice.getChoices().size())
+            .ifPresent(session -> {
+                session.choose(choiceIndex);
+                showCurrentFrame(player);
+            });
+    }
+
+    /**
+     * Shows the frame the player's session is on, or ends the dialogue when it has ended or reached an action.
+     */
+    private void showCurrentFrame(Player player) {
+        var interfaces = player.getInterfaces();
+        var session = interfaces.getDialogue().orElseThrow();
         var frame = session.getCurrentFrame();
         if (frame instanceof ActionFrame action) {
-            var npc = partner;
-            close();
-            DialogueActions.run(action.getAction(), gameScreen, npc);
+            interfaces.endDialogue();
+            DialogueActions.run(action.getAction(), gameScreen, session.getPartner());
             return;
         }
         if (frame == null || frame instanceof EndFrame) {
-            close();
+            interfaces.endDialogue();
             return;
         }
-        var dialogueInter = gameScreen.getDialogueInterface();
-        dialogueInter.sendDialogue(session, frame.getText());
-        if (!dialogueInter.isVisible())
-            dialogueInter.display();
+        interfaces.send(shown(frame, player.getProfile().getUsername()));
     }
 
-    private void close() {
-        var dialogueInter = gameScreen.getDialogueInterface();
-        if (dialogueInter.isVisible())
-            dialogueInter.display();
-        gameScreen.getPlayer().setDialogueSession(null);
-        end();
+    static ClientEvent.DialogueShown shown(DialogueFrame frame, String playerName) {
+        var choices = frame instanceof ChoiceFrame choice
+            ? choice.getChoices().stream().map(option -> named(option.text(), playerName)).toList()
+            : List.<String>of();
+        return new ClientEvent.DialogueShown(named(frame.getSpeaker(), playerName), named(frame.getText(), playerName), choices);
     }
 
-    public void end() {
-        session = null;
-        partner = null;
-    }
-
-    public boolean isActive() {
-        return session != null && session.isActive();
-    }
-
-    public DialogueSession getSession() {
-        return session;
-    }
-
-    public DialogueFrame getCurrentFrame() {
-        if (!isActive())
-            return null;
-        return session.getCurrentFrame();
+    private static String named(String text, String playerName) {
+        return text == null ? "" : text.replace("%PLAYER_NAME%", playerName);
     }
 }

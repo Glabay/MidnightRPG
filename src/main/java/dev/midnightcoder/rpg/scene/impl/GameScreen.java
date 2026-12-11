@@ -2,6 +2,7 @@ package dev.midnightcoder.rpg.scene.impl;
 
 import dev.midnightcoder.cache.model.ItemDefinition;
 import dev.midnightcoder.engine.world.tile.Tile;
+import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.content.shop.ShopManager;
 import dev.midnightcoder.rpg.content.shop.ShopTrading;
 import dev.midnightcoder.rpg.entity.combat.CombatTimer;
@@ -126,6 +127,7 @@ public class GameScreen extends Scene {
 
         // next we load the Heads-up Displays
         loadHeadsUpDisplays();
+        player.getInterfaces().setClient(this::show);
 
         // finally, one more check if this is a new game for a starter pack
         if (isNewGame) {
@@ -259,8 +261,7 @@ public class GameScreen extends Scene {
         player.stopSkilling();
         player.getCombat().reset();
         player.setSelectedEntity(null);
-        bankHUD.close();
-        shopHUD.close();
+        player.getInterfaces().closeAll();
         for (var npc : currentMap.getEntities()) {
             if (npc instanceof Monster monster) {
                 monster.setTarget(null);
@@ -539,9 +540,7 @@ public class GameScreen extends Scene {
         if (player != null) {
             player.stopSkilling();
 
-            if (player.getDialogueSession() != null &&
-                player.getDialogueSession().isActive()
-            ) player.setDialogueSession(null);
+            player.getInterfaces().closeAll();
 
             if (player.getCombat() != null)
                 player.getCombat().reset();
@@ -610,12 +609,14 @@ public class GameScreen extends Scene {
         var itemOptionHandler = new ItemOptionHandler(this);
         contextMenu = new ContextMenu(player);
         equipmentHUD = new EquipmentHUD(player, this, mouse, itemOptionHandler);
-        dialogueInterface = new DialogueInterface();
+        var dialogues = gameServices.dialogueManager();
+        dialogueInterface = new DialogueInterface(() -> dialogues.advance(player), index -> dialogues.choose(player, index));
         banking = new Banking(this);
         bankHUD = new BankHUD(player, this, mouse, banking);
         shopTrading = new ShopTrading(this);
         shopHUD = new ShopHUD(player, this, mouse, shopTrading);
-        amountPrompt = new AmountPrompt(input);
+        amountPrompt = new AmountPrompt(input,
+            amount -> player.getInterfaces().submitAmount(amount), () -> player.getInterfaces().cancelAmount());
         chatHUD = new ChatHUD(player);
 
         // - User Interactions | Inventory, combat, spellbook, settings, music, quest skill, equipment
@@ -625,7 +626,8 @@ public class GameScreen extends Scene {
         skillsHUD = new SkillsHUD(player);
         combatHUD = new CombatHUD(player, mouse);
         spellbookHUD = new SpellbookHUD(player, mouse, gameServices.cacheReader());
-        makeMenuHUD = new MakeMenuHUD(player, mouse, this, gameServices.cacheReader());
+        makeMenuHUD = new MakeMenuHUD(player, mouse, this, gameServices.cacheReader(),
+            index -> player.getInterfaces().chooseMake(index));
         audioHUD = new AudioHUD(player);
         settingsHUD = new SettingsHUD(player, mouse, this::saveGame, this::logout);
 
@@ -691,10 +693,6 @@ public class GameScreen extends Scene {
         gameServices.saveManager().loadTutorial(player.getTutorialProgress());
     }
 
-    public DialogueInterface getDialogueInterface() {
-        return dialogueInterface;
-    }
-
     public InventoryHUD getInventoryHUD() {
         return inventoryHUD;
     }
@@ -709,10 +707,6 @@ public class GameScreen extends Scene {
 
     public CombatHUD getCombatHUD() {
         return combatHUD;
-    }
-
-    public MakeMenuHUD getMakeMenuHUD() {
-        return makeMenuHUD;
     }
 
     public SpellbookHUD getSpellbookHUD() {
@@ -730,11 +724,7 @@ public class GameScreen extends Scene {
      */
     public void openBank(NPC banker) {
         player.stopSkilling();
-        shopHUD.close();
-        bankHUD.open(banker);
-        if (!inventoryHUD.isVisible()) {
-            inventoryHUD.display();
-        }
+        player.getInterfaces().openBank(banker);
         tutorial.onEvent(new TutorialEvent.BankOpened());
     }
 
@@ -770,15 +760,43 @@ public class GameScreen extends Scene {
             return;
         }
         player.stopSkilling();
-        bankHUD.close();
-        shopHUD.open(shop.get(), shopkeeper);
-        if (!inventoryHUD.isVisible()) {
-            inventoryHUD.display();
+        player.getInterfaces().openShop(shop.get(), shopkeeper);
+    }
+
+    /**
+     * Shows on screen what the rules told the player; on a server these events would arrive as packets.
+     */
+    private void show(ClientEvent event) {
+        switch (event) {
+            case ClientEvent.InfoShown info -> dialogueInterface.showInfo(info);
+            case ClientEvent.DialogueShown frame -> dialogueInterface.show(frame);
+            case ClientEvent.DialogueClosed _ -> dialogueInterface.hide();
+            case ClientEvent.BankOpened _ -> {
+                closeWindows();
+                bankHUD.open();
+                showBackpack();
+            }
+            case ClientEvent.ShopOpened(var shop) -> {
+                closeWindows();
+                shopHUD.open(shop);
+                showBackpack();
+            }
+            case ClientEvent.WindowClosed _ -> closeWindows();
+            case ClientEvent.AmountRequested _ -> amountPrompt.open();
+            case ClientEvent.MakeMenuShown(var verb, var recipes) -> makeMenuHUD.open(verb, recipes);
         }
     }
 
-    public ShopHUD getShopHUD() {
-        return shopHUD;
+    private void closeWindows() {
+        bankHUD.close();
+        shopHUD.close();
+        amountPrompt.close();
+    }
+
+    private void showBackpack() {
+        if (!inventoryHUD.isVisible()) {
+            inventoryHUD.display();
+        }
     }
 
     public ShopTrading getShopTrading() {
@@ -787,14 +805,6 @@ public class GameScreen extends Scene {
 
     public Tutorial getTutorial() {
         return tutorial;
-    }
-
-    public BankHUD getBankHUD() {
-        return bankHUD;
-    }
-
-    public AmountPrompt getAmountPrompt() {
-        return amountPrompt;
     }
 
     public Banking getBanking() {

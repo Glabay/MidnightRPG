@@ -93,6 +93,6 @@ public final class Banking {
     }
 
     private void withAmount(String option, IntConsumer transfer) {
-        AmountOption.parse(option).ifPresentOrElse(transfer, () -> gameScreen.getAmountPrompt().open(transfer));
+        AmountOption.parse(option).ifPresentOrElse(transfer, () -> gameScreen.getPlayer().getInterfaces().requestAmount(transfer));
     }
 }

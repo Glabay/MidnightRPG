@@ -36,11 +36,11 @@ public class TownNpc extends NPC {
         var gameScreen = getGameScreen();
         var choice = option.toLowerCase(Locale.ROOT);
         if (choice.equals("examine")) {
-            gameScreen.getDialogueInterface().sendInfoInter(getDefinition().getName(), getDefinition().getDescription());
+            gameScreen.getPlayer().getInterfaces().showInfo(getDefinition().getName(), getDefinition().getDescription());
             return;
         }
         if (!entityWithinDist(this, getInteractionDistance(), gameScreen.getPlayer())) {
-            gameScreen.getDialogueInterface().sendInfoInter("Too far away", "You are too far away to interact with this.");
+            gameScreen.getPlayer().getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
             return;
         }
         switch (choice) {
@@ -55,6 +55,6 @@ public class TownNpc extends NPC {
             gameScreen.getPlayer().sendMessage("They don't have time to chat.");
             return;
         }
-        gameScreen.getGameServices().dialogueManager().start(dialogueId, this);
+        gameScreen.getGameServices().dialogueManager().start(gameScreen.getPlayer(), dialogueId, this);
     }
 }

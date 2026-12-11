@@ -34,19 +34,15 @@ public class Pokey extends NPC {
         switch (option.toLowerCase()) {
             case "talk-to" -> {
                 if (!entityWithinDist(this, getInteractionDistance(), player)) {
-                    gs
-                        .getDialogueInterface()
-                        .sendInfoInter("Too far away", "You are too far away to interact with this.");
+                    gs.getPlayer().getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
                     return;
                 }
                 if (!gs.getTutorial().talkTo(this)) {
-                    gs.getGameServices().dialogueManager().start("pokey_greeting");
+                    gs.getGameServices().dialogueManager().start(player, "pokey_greeting", this);
                 }
             }
             case "examine" ->
-                gs
-                    .getDialogueInterface()
-                    .sendInfoInter(getDefinition().getName(), getDefinition().getDescription());
+                gs.getPlayer().getInterfaces().showInfo(getDefinition().getName(), getDefinition().getDescription());
         }
     }
 }

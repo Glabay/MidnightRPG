@@ -86,6 +86,6 @@ public final class ShopTrading {
     }
 
     private void withAmount(String option, IntConsumer trade) {
-        AmountOption.parse(option).ifPresentOrElse(trade, () -> gameScreen.getAmountPrompt().open(trade));
+        AmountOption.parse(option).ifPresentOrElse(trade, () -> gameScreen.getPlayer().getInterfaces().requestAmount(trade));
     }
 }
