@@ -1,0 +1,148 @@
+package dev.midnightcoder.rpg.world;
+
+import dev.midnightcoder.cache.CacheReader;
+import dev.midnightcoder.rpg.GameServices;
+import dev.midnightcoder.rpg.assets.AssetManager;
+import dev.midnightcoder.rpg.client.ClientEvent;
+import dev.midnightcoder.rpg.content.skills.gathering.GatheringAction;
+import dev.midnightcoder.rpg.content.tutorial.TutorialStep;
+import dev.midnightcoder.rpg.dialogue.DialogueManager;
+import dev.midnightcoder.rpg.drop.DropManager;
+import dev.midnightcoder.rpg.entity.combat.projectile.ProjectileManager;
+import dev.midnightcoder.rpg.entity.ground.GroundItemManager;
+import dev.midnightcoder.rpg.entity.mob.npc.NPC;
+import dev.midnightcoder.rpg.entity.mob.npc.NpcManager;
+import dev.midnightcoder.rpg.entity.mob.player.Player;
+import dev.midnightcoder.rpg.entity.object.GameObject;
+import dev.midnightcoder.rpg.item.ItemManager;
+import dev.midnightcoder.rpg.save.SaveManager;
+import dev.midnightcoder.rpg.util.GameTick;
+import dev.midnightcoder.rpg.util.NpcId;
+import dev.midnightcoder.shared.world.TilePoint;
+import dev.midnightcoder.shared.world.WalkGoal;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Runs the real game world from the cache with no window, as the server will: no game screen, HUDs or mouse, only
+ * rules and the events they send.
+ *
+ * <p>The save manager is never initialised, so nothing here can touch the saves folder.
+ *
+ * @author Glabay | The Midnight Coder
+ * @project MidnightRPG
+ * @social Discord: Glabay
+ * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
+ * @since 2026-12-11
+ */
+@DisplayName("GameWorld without a window")
+class GameWorldTest {
+    private static final double DELTA = 1.0 / 60;
+
+    private final List<ClientEvent> events = new ArrayList<>();
+    private CacheReader cache;
+    private DialogueManager dialogues;
+    private GameWorld world;
+    private Player player;
+    private Region region;
+
+    @BeforeEach
+    void setUp() {
+        AssetManager.getInstance().loadAssets();
+        cache = CacheReader.getInstance();
+        var groundItems = new GroundItemManager();
+        dialogues = new DialogueManager(cache);
+        var services = new GameServices(cache, new ItemManager(cache), new NpcManager(cache),
+            new DropManager(groundItems, cache.getNpcDrops()), groundItems, dialogues, new SaveManager(),
+            new ProjectileManager());
+        world = new GameWorld(services);
+        dialogues.setContext(world);
+        player = world.start(true);
+        player.getInterfaces().setClient(events::add);
+        region = (Region) world.getCurrentMap();
+    }
+
+    private void runTicks(int ticks) {
+        for (var i = 0; i < GameTick.toUpdates(ticks); i++) {
+            world.update(DELTA);
+        }
+    }
+
+    @Test
+    @DisplayName("walks one tile per game tick to where the player clicked")
+    void walks() {
+        var start = player.getTile();
+        var target = new TilePoint(start.x() + 5, start.y());
+        player.walkHere(target);
+        runTicks(4);
+        assertTrue(player.isWalking(), "five tiles take five ticks");
+        runTicks(2);
+        assertEquals(target, player.getTile());
+    }
+
+    @Test
+    @DisplayName("talking to Pokey runs his briefing and moves the tutorial on")
+    void talksToPokey() {
+        var pokey = region.getEntities().stream().map(NPC.class::cast)
+            .filter(npc -> npc.getId() == NpcId.POKEY).findFirst().orElseThrow();
+        player.interact(() -> WalkGoal.beside(pokey.getTile(), 1), () -> pokey.handleMenuOption(player, "Talk-to"));
+        runTicks(30);
+        assertTrue(player.getInterfaces().getDialogue().isPresent(), "the player reached Pokey and the talk began");
+        assertTrue(events.stream().anyMatch(event -> event instanceof ClientEvent.DialogueShown shown
+            && shown.text().contains(player.getProfile().getUsername())), "frames are sent with the name filled in");
+
+        for (var frames = 0; frames < 20 && player.getInterfaces().getDialogue().isPresent(); frames++) {
+            dialogues.advance(player);
+        }
+        assertInstanceOf(ClientEvent.DialogueClosed.class, events.getLast());
+        assertNotEquals(TutorialStep.MEET_POKEY, player.getTutorialProgress().getStep());
+    }
+
+    @Test
+    @DisplayName("a chopped tree becomes a stump in the region and waits to grow back")
+    void chopsTree() {
+        var tree = nearestTree();
+        var resource = cache.getSkillResource(tree.getDefinition().getId()).orElseThrow();
+        var treeTile = new TilePoint(tree.getPosition().getX(), tree.getPosition().getY());
+        player.interact(() -> WalkGoal.beside(treeTile, tree.getDefinition().getSize()),
+            () -> player.startSkilling(new GatheringAction(player, tree, resource, world)));
+
+        for (var ticks = 0; ticks < 200 && region.getGameObjects().contains(tree); ticks++) {
+            runTicks(1);
+        }
+        assertFalse(region.getGameObjects().contains(tree), "the tree was felled");
+        assertEquals(1, world.getResourceRespawns().size());
+        if (resource.getDepletedObjectId() >= 0) {
+            assertTrue(region.isObjectAt(tree.getPosition()), "a stump stands in its place");
+        }
+        world.getResourceRespawns().restoreAll();
+        assertTrue(region.getGameObjects().contains(tree), "the tree grows back");
+        assertFalse(region.getCollisionMap().isWalkable(treeTile.x(), treeTile.y()), "and blocks its tile again");
+    }
+
+    private GameObject nearestTree() {
+        return region.getGameObjects().stream()
+            .filter(object -> cache.getSkillResource(object.getDefinition().getId())
+                .map(resource -> resource.getSkill().equalsIgnoreCase("WOODCUTTING")).orElse(false))
+            .min(Comparator.comparingInt(object -> new TilePoint(object.getPosition().getX(), object.getPosition().getY())
+                .chebyshevDistance(player.getTile())))
+            .orElseThrow();
+    }
+
+    @Test
+    @DisplayName("NPCs wander on their own")
+    void npcsWander() {
+        var before = region.getEntities().stream().map(entity -> ((NPC) entity).getTile()).toList();
+        runTicks(50);
+        var after = region.getEntities().stream().map(entity -> ((NPC) entity).getTile()).toList();
+        assertNotEquals(before, after);
+    }
+}
