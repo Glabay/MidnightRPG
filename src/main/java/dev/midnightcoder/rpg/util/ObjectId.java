@@ -25,4 +25,10 @@ public class ObjectId {
     public static final int OAK_TREE = 15;
     public static final int MAPLE_TREE = 16;
     public static final int WILLOW_TREE = 17;
+    public static final int FISHING_SPOT = 18;
+    public static final int COOKING_FIRE = 19;
+    public static final int FURNACE = 20;
+    public static final int FIRE = 21;
+    public static final int ANVIL = 22;
+    public static final int SPINNING_WHEEL = 23;
 }
