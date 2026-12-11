@@ -61,7 +61,7 @@ public class NPC extends Mob {
 
         this.lastX = getAvatar().getX();
         this.lastY = getAvatar().getY();
-        this.deathDelay = definition.getDeathDelay() > 0 ? definition.getDeathDelay() : DEFAULT_DEATH_DELAY;
+        this.deathDelay = GameTick.toUpdates(definition.getDeathDelay() > 0 ? definition.getDeathDelay() : DEFAULT_DEATH_DELAY);
         this.combat = new NpcCombat(this);
         int health = 10;
         if (definition.getHealth() > 0) {
@@ -105,7 +105,12 @@ public class NPC extends Mob {
 
     @Override
     public void update(double delta) {
-        if (despawned) return;
+        if (despawned) {
+            if (respawnTimer > 0 && --respawnTimer == 0) {
+                respawn();
+            }
+            return;
+        }
 
         if (dying || isDead()) {
             if (!dying) onDeath();
@@ -115,6 +120,7 @@ public class NPC extends Mob {
             if (deathTicks <= 0) {
                 despawn();
                 dropItems();
+                reportKill();
             }
             updateHitsplats(delta);
             return;
@@ -143,6 +149,12 @@ public class NPC extends Mob {
         }
     }
 
+    private void reportKill() {
+        if (lastAttacker instanceof Player && gameScreen != null && gameScreen.getTutorial() != null) {
+            gameScreen.getTutorial().onEvent(new TutorialEvent.Killed(id));
+        }
+    }
+
     public List<GroundItem> dropItems() {
         Player killer = (lastAttacker instanceof Player p) ? p : null;
         return dropManager.dropItems(this, killer);
@@ -150,6 +162,26 @@ public class NPC extends Mob {
 
     public void despawn() {
         this.despawned = true;
+        this.respawnTimer = GameTick.toUpdates(definition.getRespawnTicks());
+    }
+
+    /**
+     * Brings the NPC back at full health where it first spawned. NPCs with no respawn time stay despawned.
+     */
+    protected void respawn() {
+        getAvatar().setX(spawnPosition.getX());
+        getAvatar().setY(spawnPosition.getY());
+        lastX = spawnPosition.getX();
+        lastY = spawnPosition.getY();
+        combatStats.setCurrentHealth(getMaxHealth());
+        lastAttacker = null;
+        dying = false;
+        despawned = false;
+        clearHitsplats();
+        if (combat != null) {
+            combat.reset();
+        }
+    }
     }
 
     public boolean isDespawned() {
