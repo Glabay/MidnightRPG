@@ -18,6 +18,8 @@ import java.util.List;
 public class ItemManager implements CacheDefinition {
     private static final Logger logger = LoggerFactory.getLogger(ItemManager.class);
 
+    private static ItemManager instance;
+
     private final List<ItemDefinition> itemDefinitions;
     private final CacheReader cacheReader;
 
@@ -28,6 +30,11 @@ public class ItemManager implements CacheDefinition {
         this.itemDefinitions = new ArrayList<>();
 
         loadDefinitions();
+        instance = this;
+    }
+
+    public static ItemManager getInstance() {
+        return instance;
     }
 
     public ItemDefinition getItemDefinition(int id) {
