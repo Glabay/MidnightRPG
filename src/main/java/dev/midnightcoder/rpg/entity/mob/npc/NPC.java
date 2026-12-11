@@ -1,5 +1,6 @@
 package dev.midnightcoder.rpg.entity.mob.npc;
 
+import dev.midnightcoder.rpg.content.tutorial.TutorialEvent;
 import dev.midnightcoder.cache.CacheReader;
 import dev.midnightcoder.cache.model.NPCDefinition;
 import dev.midnightcoder.engine.entity.Direction;
@@ -14,7 +15,9 @@ import dev.midnightcoder.rpg.entity.ground.GroundItem;
 import dev.midnightcoder.rpg.entity.mob.Mob;
 import dev.midnightcoder.rpg.entity.mob.NpcAvatar;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
+import dev.midnightcoder.rpg.entity.skill.SkillType;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.util.GameTick;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -41,6 +44,7 @@ public class NPC extends Mob {
     private final GameScreen gameScreen;
     private final DropManager dropManager;
     private boolean despawned = false;
+    private int respawnTimer;
     private NPCDropTable dropTable;
 
     public NPC(int id, Vec2i position, GameMap currentMap, NpcManager npcManager, GameScreen gameScreen, DropManager dropManager) {
@@ -63,14 +67,14 @@ public class NPC extends Mob {
         this.lastY = getAvatar().getY();
         this.deathDelay = GameTick.toUpdates(definition.getDeathDelay() > 0 ? definition.getDeathDelay() : DEFAULT_DEATH_DELAY);
         this.combat = new NpcCombat(this);
-        int health = 10;
+        this.combatStats = new CombatStats(getMaxHealth());
+    }
+
+    protected int getMaxHealth() {
         if (definition.getHealth() > 0) {
-            health = definition.getHealth();
+            return definition.getHealth();
         }
-        else if (definition.getCombatLevel() > 0) {
-            health = definition.getCombatLevel() * 2;
-        }
-        this.combatStats = new CombatStats(health);
+        return definition.getCombatLevel() > 0 ? definition.getCombatLevel() * 2 : 10;
     }
 
     private void loadAnimatedFrames() {
@@ -182,6 +186,19 @@ public class NPC extends Mob {
             combat.reset();
         }
     }
+
+    @Override
+    public int getSkillLevel(SkillType skillType) {
+        var level = switch (skillType) {
+            case ATTACK -> definition.getAttack();
+            case STRENGTH -> definition.getStrength();
+            case DEFENCE -> definition.getDefence();
+            case RANGED -> definition.getRanged();
+            case MAGIC -> definition.getMagic();
+            case HITPOINTS -> getMaxHealth();
+            default -> 1;
+        };
+        return Math.max(1, level);
     }
 
     public boolean isDespawned() {
@@ -275,20 +292,8 @@ public class NPC extends Mob {
             return;
         }
         if (option.equalsIgnoreCase("attack")) {
-            var player = gameScreen.getPlayer();
-            if (!entityWithinDist(this, getInteractionDistance(), player)) {
-                gameScreen
-                    .getDialogueInterface()
-                    .sendInfoInter("Too far away", "You are too far away to interact with this.");
-                return;
-            }
-            if (player != null) {
-                player.getCombat().setTarget(this);
-                player.getCombat().attack(this);
-                if (getCombat() != null) {
-                    getCombat().retaliate(player);
-                }
-            }
+            // The player closes the distance and swings on their own attack timer.
+            gameScreen.getPlayer().attack(this);
         }
         else if (option.equalsIgnoreCase("examine")) {
             gameScreen
