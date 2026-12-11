@@ -1,6 +1,5 @@
 package dev.midnightcoder.rpg.ui.interfaces;
 
-import dev.midnightcoder.cache.CacheReader;
 import dev.midnightcoder.engine.input.mouse.AWTMouseInputHandler;
 import dev.midnightcoder.engine.renderer.ui.components.UIAction;
 import dev.midnightcoder.engine.renderer.ui.components.UIButton;
@@ -9,6 +8,7 @@ import dev.midnightcoder.engine.renderer.ui.components.UIPanel;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.window.WindowConfig;
 import dev.midnightcoder.rpg.MidnightRPG;
+import dev.midnightcoder.rpg.assets.CacheImages;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 
 import javax.imageio.ImageIO;
@@ -44,7 +44,7 @@ public class BottomHUD extends UIPanel {
         }
 
         private BufferedImage getButtonImage(int spriteId) {
-            return CacheReader.getInstance().getTexture(spriteId).image();
+            return CacheImages.getInstance().getTexture(spriteId).image();
         }
 
         public int getSlotId() {

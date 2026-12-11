@@ -39,19 +39,19 @@ public class WanderBehavior implements Behavior {
         var roll = random.nextDouble();
         if (roll < 0.3) {
             npc.getAvatar().setDirection(Direction.NORTH);
-            npc.getAvatar().animatedSprite.setFrames(npc.getDefinition().getAnimatedFrames(Direction.NORTH));
+            npc.getAvatar().animatedSprite.setFrames(npc.getAnimatedFrames(Direction.NORTH));
         }
         else if (roll > 0.3 && roll < 0.6) {
             npc.getAvatar().setDirection(Direction.SOUTH);
-            npc.getAvatar().animatedSprite.setFrames(npc.getDefinition().getAnimatedFrames(Direction.SOUTH));
+            npc.getAvatar().animatedSprite.setFrames(npc.getAnimatedFrames(Direction.SOUTH));
         }
         else if (roll > 0.6 && roll < 0.9) {
             npc.getAvatar().setDirection(Direction.WEST);
-            npc.getAvatar().animatedSprite.setFrames(npc.getDefinition().getAnimatedFrames(Direction.WEST));
+            npc.getAvatar().animatedSprite.setFrames(npc.getAnimatedFrames(Direction.WEST));
         }
         else if (roll > 0.9) {
             npc.getAvatar().setDirection(Direction.EAST);
-            npc.getAvatar().animatedSprite.setFrames(npc.getDefinition().getAnimatedFrames(Direction.EAST));
+            npc.getAvatar().animatedSprite.setFrames(npc.getAnimatedFrames(Direction.EAST));
         }
     }
 

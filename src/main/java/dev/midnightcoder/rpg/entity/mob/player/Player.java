@@ -1,5 +1,6 @@
 package dev.midnightcoder.rpg.entity.mob.player;
 
+import dev.midnightcoder.rpg.assets.CacheImages;
 import dev.midnightcoder.rpg.entity.combat.CombatTimer;
 import dev.midnightcoder.rpg.content.tutorial.TutorialProgress;
 import dev.midnightcoder.engine.entity.Direction;
@@ -59,6 +60,7 @@ public class Player extends Mob {
     private final Bank bank = new Bank();
     private final CombatTimer combatTimer = new CombatTimer();
     private Runnable respawnHandler;
+    private static final int PLAYER_SPRITE_SHEET = 5;
     private final TutorialProgress tutorialProgress = new TutorialProgress();
     private final Equipment equipment;
     private final Vec2i spawnPosition;
@@ -208,24 +210,7 @@ public class Player extends Mob {
     }
 
     private void loadAnimatedFrames() {
-        // set the NPC AnimatedSprites
-        var cacheReader = gameServices.cacheReader();
-        var cacheMan = cacheReader.getCacheManager();
-        var spriteSheets = cacheMan.getSpriteSheets();
-        int SPRITESHEET_ID = 5;
-        var spriteSheet = spriteSheets.get(SPRITESHEET_ID);
-        var cachedSpriteIndex = spriteSheet.getSpriteId();
-        var cachedSprite = cacheReader.getTexture(cachedSpriteIndex);
-
-        for (int row = 0; row < spriteSheet.getRows(); row++) {
-            var animatedFrames = getAvatarImages(spriteSheet, cachedSprite, row);
-            switch (row) {
-                case 0 -> getAvatar().setAnimatedFrames(Direction.SOUTH, animatedFrames);
-                case 1 -> getAvatar().setAnimatedFrames(Direction.NORTH, animatedFrames);
-                case 2 -> getAvatar().setAnimatedFrames(Direction.WEST, animatedFrames);
-                default -> getAvatar().setAnimatedFrames(Direction.EAST, animatedFrames);
-            }
-        }
+        CacheImages.getInstance().walkingFrames(PLAYER_SPRITE_SHEET).forEach(getAvatar()::setAnimatedFrames);
     }
 
     private void loadPlayerSettings() {

@@ -1,8 +1,6 @@
 package dev.midnightcoder.rpg.entity.mob;
 
-import dev.midnightcoder.cache.model.SpriteSheet;
 import dev.midnightcoder.engine.renderer.Renderer;
-import dev.midnightcoder.engine.renderer.graphics.Texture;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.rpg.entity.Entity;
@@ -14,7 +12,6 @@ import dev.midnightcoder.rpg.entity.combat.Hitsplat;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
 import dev.midnightcoder.rpg.util.GameTick;
 
-import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -193,19 +190,5 @@ public abstract class Mob extends Entity {
 
     public int getDefenceStyleBoost() {
         return combat != null ? combat.getDefenceStyleBoost() : 0;
-    }
-
-    protected BufferedImage[] getAvatarImages(SpriteSheet spriteSheet, Texture cachedSprite, int row) {
-        var animatedFrames = new BufferedImage[spriteSheet.getCols()];
-        for (int col = 0; col < spriteSheet.getCols(); col++) {
-            var frame = cachedSprite.image().getSubimage(
-                col * spriteSheet.getFrameWidth(),
-                row * spriteSheet.getFrameHeight(),
-                spriteSheet.getFrameWidth(),
-                spriteSheet.getFrameHeight()
-            );
-            animatedFrames[col] = frame;
-        }
-        return animatedFrames;
     }
 }

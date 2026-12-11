@@ -1,7 +1,7 @@
 package dev.midnightcoder.rpg.entity.mob.npc;
 
+import dev.midnightcoder.rpg.assets.CacheImages;
 import dev.midnightcoder.rpg.content.tutorial.TutorialEvent;
-import dev.midnightcoder.cache.CacheReader;
 import dev.midnightcoder.cache.model.NPCDefinition;
 import dev.midnightcoder.engine.entity.Direction;
 import dev.midnightcoder.engine.renderer.Renderer;
@@ -21,8 +21,10 @@ import dev.midnightcoder.rpg.util.GameTick;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static dev.midnightcoder.rpg.entity.combat.Combat.DEFAULT_DEATH_DELAY;
 
@@ -40,6 +42,7 @@ public class NPC extends Mob {
     private final Vec2i spawnPosition;
     private final NPCDefinition definition;
     private final List<Behavior> behaviors = new ArrayList<>();
+    private final Map<Direction, BufferedImage[]> animatedFrames;
     private final int id;
     private final GameScreen gameScreen;
     private final DropManager dropManager;
@@ -56,8 +59,11 @@ public class NPC extends Mob {
         this.definition = npcManager.getDefinition(id);
         this.gameScreen = gameScreen;
         this.dropManager = dropManager;
-        loadAnimatedFrames();
-        var frames = definition.getAnimatedFrames(Direction.SOUTH);
+        this.animatedFrames = CacheImages.getInstance().walkingFrames(definition.getSpriteSheetId());
+        if (animatedFrames.isEmpty()) {
+            log.error("Invalid sprite sheet ID: {} for NPC {}", definition.getSpriteSheetId(), id);
+        }
+        var frames = getAnimatedFrames(Direction.SOUTH);
         if (frames != null && frames.length > 0) {
             getAvatar().animatedSprite.setFrames(frames);
             getAvatar().setAvatarTexture(getAvatar().animatedSprite.getCurrentFrame());
@@ -77,30 +83,11 @@ public class NPC extends Mob {
         return definition.getCombatLevel() > 0 ? definition.getCombatLevel() * 2 : 10;
     }
 
-    private void loadAnimatedFrames() {
-        // set the NPC AnimatedSprites
-        var cacheMan = CacheReader.getInstance().getCacheManager();
-        var spriteSheets = cacheMan.getSpriteSheets();
-        var sheetId = definition.getSpriteSheetId();
-
-        if (sheetId < 0 || sheetId >= spriteSheets.size()) {
-            log.error("Invalid sprite sheet ID: {} for NPC {}", sheetId, id);
-            return;
-        }
-
-        var spriteSheet = spriteSheets.get(sheetId);
-        var cachedSpriteIndex = spriteSheet.getSpriteId();
-        var cachedSprite = CacheReader.getInstance().getTexture(cachedSpriteIndex);
-
-        for (int row = 0; row < spriteSheet.getRows(); row++) {
-            var animatedFrames = getAvatarImages(spriteSheet, cachedSprite, row);
-            switch (row) {
-                case 0 -> definition.setAnimatedFrames(Direction.SOUTH, animatedFrames);
-                case 1 -> definition.setAnimatedFrames(Direction.NORTH, animatedFrames);
-                case 2 -> definition.setAnimatedFrames(Direction.WEST, animatedFrames);
-                default -> definition.setAnimatedFrames(Direction.EAST, animatedFrames);
-            }
-        }
+    /**
+     * @return this NPC's walking frames when facing that way, or {@code null} if its sprite sheet has none
+     */
+    public BufferedImage[] getAnimatedFrames(Direction direction) {
+        return animatedFrames.get(direction);
     }
 
     public int getWalkRadius() {

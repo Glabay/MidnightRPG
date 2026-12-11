@@ -5,6 +5,7 @@ import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.engine.world.tile.Tile;
+import dev.midnightcoder.rpg.assets.CacheImages;
 import dev.midnightcoder.rpg.content.skills.firemaking.AddLogsAction;
 import dev.midnightcoder.rpg.content.skills.gathering.GatheringAction;
 import dev.midnightcoder.rpg.content.skills.production.ProductionMenu;
@@ -39,7 +40,7 @@ public class GameObject extends Entity {
         var cacheReader = gameScreen.getGameServices().cacheReader();
         this.definition = cacheReader.getObjectDefinition(objectId)
             .orElseThrow(() -> new IllegalArgumentException("Object definition not found in cache: " + objectId));
-        this.image = cacheReader.getTextureImage(definition.getTextureId());
+        this.image = CacheImages.getInstance().getTextureImage(definition.getTextureId());
         this.currentMap = currentMap;
         this.position = position;
         this.gameScreen = gameScreen;

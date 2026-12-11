@@ -4,6 +4,7 @@ import dev.midnightcoder.cache.CacheReader;
 import dev.midnightcoder.cache.model.ItemDefinition;
 import dev.midnightcoder.engine.entity.item.GameItem;
 import dev.midnightcoder.engine.renderer.graphics.Texture;
+import dev.midnightcoder.rpg.assets.CacheImages;
 
 import java.util.Optional;
 
@@ -86,7 +87,7 @@ public class Item extends GameItem {
     }
 
     public Texture getIcon() {
-        return CacheReader.getInstance().getTexture(definition.getSpriteId());
+        return CacheImages.getInstance().getTexture(definition.getSpriteId());
     }
 
     public String getItemDescription() {

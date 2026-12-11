@@ -7,6 +7,7 @@ import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.world.tile.CollisionFlag;
 import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.engine.world.tile.TileType;
+import dev.midnightcoder.rpg.assets.CacheImages;
 import dev.midnightcoder.rpg.util.ObjectId;
 import dev.midnightcoder.rpg.world.tiles.GameObjectTile;
 import dev.midnightcoder.rpg.world.tiles.WorldTile;
@@ -47,8 +48,8 @@ public class TileLoader {
     public void loadTiles() {
         var tileSpriteSheet = CacheReader.getInstance().getCacheManager().getSpriteSheets().getFirst();
         var objectSpriteSheet = CacheReader.getInstance().getCacheManager().getSpriteSheets().get(1);
-        var groundTiles = CacheReader.getInstance().getTexture(tileSpriteSheet.getSpriteId()).image();
-        var objectSheet = CacheReader.getInstance().getTexture(objectSpriteSheet.getSpriteId()).image();
+        var groundTiles = CacheImages.getInstance().getTexture(tileSpriteSheet.getSpriteId()).image();
+        var objectSheet = CacheImages.getInstance().getTexture(objectSpriteSheet.getSpriteId()).image();
 
         var stoneRock = getTextureFromSpriteSheet(objectSheet, new Vec2i(1, 1));
         var ironRock = getTextureFromSpriteSheet(objectSheet, new Vec2i(2, 1));
