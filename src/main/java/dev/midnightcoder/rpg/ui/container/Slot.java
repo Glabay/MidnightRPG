@@ -8,15 +8,12 @@ import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.window.WindowConfig;
 import dev.midnightcoder.rpg.item.Item;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
-import dev.midnightcoder.rpg.ui.interfaces.EquipmentHUD;
-import dev.midnightcoder.rpg.ui.interfaces.InventoryHUD;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.awt.*;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
-import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 
 /**
  * @author Glabay | Glabay-Studios
@@ -25,130 +22,114 @@ import java.util.ArrayList;
  * @since 2026-05-06
  */
 public class Slot extends Rectangle {
-    private static final Logger log = LoggerFactory.getLogger(Slot.class);
-    private final int slotIndex;
+    /** For slots that never hold an item, such as skill entries. */
+    public static final SlotBinding EMPTY_BINDING = new SlotBinding(() -> null, _ -> List.of(), _ -> Optional.empty(), _ -> {});
+
     private final int size;
     private final GameScreen gameScreen;
     private final AWTMouseInputHandler mouse;
+    private final SlotBinding binding;
 
     private final BufferedImage blankSlot;
     private final Vec2i position;
     private final Font slotFont;
-    private final Color itemQuantityColor;
-
-    private BufferedImage icon;
-
-    private Item item;
 
     protected boolean inside = false;
     protected boolean ignorePressed = false;
 
-    public Slot(Vec2i position, int size, int id, GameScreen gameScreen, AWTMouseInputHandler mouse) {
+    public Slot(Vec2i position, int size, SlotBinding binding, GameScreen gameScreen, AWTMouseInputHandler mouse) {
         this.position = position;
         this.size = size;
-        this.slotIndex = id;
+        this.binding = binding;
         this.gameScreen = gameScreen;
         this.mouse = mouse;
         this.blankSlot = TextureFactory.createFromImageFile("/items/blankInvSlot.png").image();
         this.slotFont = new Font("Arial", Font.BOLD, 11);
-        this.itemQuantityColor = new Color(0, 150, 200);
 
         setBounds(position.getX(), position.getY(), 32, 32);
     }
 
     public void update(UIPanel panel) {
-        if (item != null)
-            icon = item.getIcon().image();
-
         var leftMouseButtonDown = mouse.getButton() == MouseEvent.BUTTON1;
         var rightMouseButtonDown = mouse.getButton() == MouseEvent.BUTTON3;
-        if (contains(new Point(mouse.getX(), mouse.getY()))) {
-            if (!inside)
-                ignorePressed = leftMouseButtonDown;
-            // The Mouse is inside the slot
-            panel.setSelectedItem(getItem());
-            this.inside = true;
-            if (getItem() != null) {
-                // Slot does have an item
-                if (rightMouseButtonDown && !panel.isMousePressed() && !ignorePressed) {
-                    if (panel instanceof InventoryHUD) {
-                        var defaultOptions = item.getDefinition().getBackpackActions();
-                        var menuOpts = new ArrayList<String>();
-                        for (var option : defaultOptions) {
-                            if (option == null || option.isBlank())
-                                continue;
-                            menuOpts.add(option);
-                        }
-
-                        // Open context menu
-                        var contextMenu = gameScreen.getContextMenu()
-                            .newMenu()
-                            .setPosition(new Vec2i(mouse.getX(), mouse.getY()))
-                            .withTitle("Choose")
-                            .withSelectedEntity(getItem())
-                            .withOptions(menuOpts.toArray(new String[0]));
-
-                        contextMenu.init();
-
-                        if (contextMenu.getPosition().getX() + contextMenu.getSize().getWidth() > WindowConfig.getWindowWidth()) {
-                            contextMenu.setPosition(new Vec2i(WindowConfig.getWindowWidth() - contextMenu.getSize().getWidth(), contextMenu.getPosition().getY()));
-                            // reload the menu
-                            contextMenu.init();
-                        }
-
-                        if (!contextMenu.isDisplayed())
-                            contextMenu.display();
-                    }
-                    panel.setMousePressed(false);
-                }
-                else if (leftMouseButtonDown && !panel.isMousePressed() && !ignorePressed) {
-                    // TODO: Handle Dragging items from one slot to another
-                    // System.out.println("Clicked Slot: " + slotID);
-                    panel.setMousePressed(true);
-                }
-                else if (!leftMouseButtonDown && panel.isMousePressed()) {
-                    // TODO: Handle Default left click action
-                    if (panel instanceof InventoryHUD) {
-                        item.handleDefaultOption(this, getItem().getItemDefaultAction());
-                    }
-                    if (panel instanceof EquipmentHUD) {
-                        item.removeItem(this, gameScreen);
-                    }
-                    panel.setMousePressed(false);
-                }
-            }
-        }
-        else {
+        if (!contains(new Point(mouse.getX(), mouse.getY()))) {
             if (inside) {
                 panel.setSelectedItem(null);
                 panel.setMousePressed(false);
             }
             inside = false;
+            return;
         }
+        if (!inside)
+            ignorePressed = leftMouseButtonDown;
+        inside = true;
+
+        var item = getItem();
+        panel.setSelectedItem(item);
+        if (item == null)
+            return;
+
+        if (rightMouseButtonDown && !panel.isMousePressed() && !ignorePressed) {
+            openContextMenu(item);
+            panel.setMousePressed(false);
+        }
+        else if (leftMouseButtonDown && !panel.isMousePressed() && !ignorePressed) {
+            panel.setMousePressed(true);
+        }
+        else if (!leftMouseButtonDown && panel.isMousePressed()) {
+            binding.defaultOption().apply(item).ifPresent(binding.onOption());
+            panel.setMousePressed(false);
+        }
+    }
+
+    private void openContextMenu(Item item) {
+        var contextMenu = gameScreen.getContextMenu()
+            .newMenu()
+            .setPosition(new Vec2i(mouse.getX(), mouse.getY()))
+            .withTitle("Choose")
+            .withSelectedEntity(option -> binding.onOption().accept(option))
+            .withOptions(binding.options().apply(item).toArray(new String[0]));
+
+        contextMenu.init();
+
+        if (contextMenu.getPosition().getX() + contextMenu.getSize().getWidth() > WindowConfig.getWindowWidth()) {
+            contextMenu.setPosition(new Vec2i(WindowConfig.getWindowWidth() - contextMenu.getSize().getWidth(), contextMenu.getPosition().getY()));
+            // reload the menu
+            contextMenu.init();
+        }
+
+        if (!contextMenu.isDisplayed())
+            contextMenu.display();
+    }
+
+    /**
+     * Shortens big stacks so the number fits the slot: 99,999 stays as is, then thousands (K), then millions (M).
+     */
+    public static String formatQuantity(int quantity) {
+        if (quantity < 100_000) {
+            return String.valueOf(quantity);
+        }
+        if (quantity < 10_000_000) {
+            return quantity / 1_000 + "K";
+        }
+        return quantity / 1_000_000 + "M";
     }
 
     public void render(Renderer renderer) {
         renderer.drawRectangle(position, size, size, Color.WHITE);
         renderer.setFont(slotFont);
+        var item = getItem();
         if (item != null) {
             renderer.renderImage(item.getIcon().image(), (int) getX() + 4, (int) getY() + 4);
             if (item.getQuantity() > 1) {
-                renderer.renderText(String.valueOf(item.getQuantity()), (int) getX() + 26, (int) getY() + 36);
+                renderer.renderText(formatQuantity(item.getQuantity()), (int) getX() + 26, (int) getY() + 36);
             }
         }
         else renderer.renderImage(blankSlot, (int) getX(), (int) getY());
     }
 
-    public void addItem(Item item) {
-        this.item = item;
-    }
-
     public Item getItem() {
-        return item;
-    }
-
-    public int getSlotId() {
-        return slotIndex -1;
+        return binding.item().get();
     }
 
     public int getSlotSize() {
@@ -161,19 +142,5 @@ public class Slot extends Rectangle {
 
     public Vec2i getPos() {
         return position;
-    }
-
-    public void setItem(Item item) {
-        this.item = item;
-        if (item == null) {
-            this.icon = blankSlot;
-        }
-        else {
-            this.icon = item.getIcon().image();
-        }
-    }
-
-    public void clear() {
-        new Slot(position, size, slotIndex);
     }
 }

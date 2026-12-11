@@ -10,6 +10,7 @@ import dev.midnightcoder.rpg.entity.Entity;
 import dev.midnightcoder.rpg.entity.ground.GroundItem;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
+import dev.midnightcoder.rpg.entity.skill.SkillType;
 
 import java.awt.*;
 
@@ -73,7 +74,8 @@ public class TopHUD extends UIPanel {
                         if (player.getSelectedEntity() instanceof NPC target) {
                             mobInfo.setColor(0xFF13FF);
                             mobInfo.updateText(((NPC) player.getSelectedEntity()).getDefinition().getName());
-                            mobInfo2.updateText("Level - " + target.getDefinition().getCombatLevel());
+                            mobInfo2.updateText("Level %d - Health %d/%d".formatted(
+                                target.getDefinition().getCombatLevel(), target.getCurrentHealth(), target.getSkillLevel(SkillType.HITPOINTS)));
                         }
                         if (player.getSelectedEntity() instanceof GroundItem target) {
                             mobInfo.setColor(0xFF13FF);

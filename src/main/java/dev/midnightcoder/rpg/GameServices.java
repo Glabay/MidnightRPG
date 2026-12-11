@@ -3,6 +3,7 @@ package dev.midnightcoder.rpg;
 import dev.midnightcoder.cache.CacheReader;
 import dev.midnightcoder.rpg.dialogue.DialogueManager;
 import dev.midnightcoder.rpg.drop.DropManager;
+import dev.midnightcoder.rpg.entity.combat.projectile.ProjectileManager;
 import dev.midnightcoder.rpg.entity.ground.GroundItemManager;
 import dev.midnightcoder.rpg.entity.mob.npc.NpcManager;
 import dev.midnightcoder.rpg.item.ItemManager;
@@ -20,6 +21,7 @@ public record GameServices(
         DropManager dropManager,
         GroundItemManager groundItemManager,
         DialogueManager dialogueManager,
-        SaveManager saveManager
+        SaveManager saveManager,
+        ProjectileManager projectileManager
 ) {
 }

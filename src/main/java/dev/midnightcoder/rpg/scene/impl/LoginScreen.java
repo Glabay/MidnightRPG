@@ -63,6 +63,7 @@ public class LoginScreen extends Scene {
     public void onUnload() {
         IO.println("Unloading login screen...");
         music.stop();
+        music.release();
     }
 
     @Override

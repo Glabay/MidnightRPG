@@ -28,9 +28,9 @@ public class BottomHUD extends UIPanel {
         SKILL		(2, 24, () -> MidnightRPG.getInstance().getGameScreen().getSkillsHUD().display()),
         QUEST		(3, 29, () -> IO.println("Quest Tab pressed.")),
         MUSIC		(4, 30, () -> MidnightRPG.getInstance().getGameScreen().getMusicHUD().display()),
-        SETTINGS	(5, 28, () -> IO.println("Settings Tab pressed.")),
-        SPELLBOOK	(6, 27, () -> IO.println("Spellbook Tab pressed")),
-        COMBAT		(7, 23, () -> IO.println("Combat Tab pressed")),
+        SETTINGS	(5, 28, () -> MidnightRPG.getInstance().getGameScreen().getSettingsHUD().display()),
+        SPELLBOOK	(6, 27, () -> MidnightRPG.getInstance().getGameScreen().getSpellbookHUD().display()),
+        COMBAT		(7, 23, () -> MidnightRPG.getInstance().getGameScreen().getCombatHUD().display()),
         INVENTORY	(8, 21, () -> MidnightRPG.getInstance().getGameScreen().getInventoryHUD().display());
 
         private final int slotId;

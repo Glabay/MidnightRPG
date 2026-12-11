@@ -1,38 +1,44 @@
 package dev.midnightcoder.rpg.ui.interfaces;
 
+import dev.midnightcoder.engine.input.mouse.AWTMouseInputHandler;
 import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.engine.renderer.graphics.TextureFactory;
 import dev.midnightcoder.engine.util.Vec2i;
+import dev.midnightcoder.rpg.content.bank.Banking;
+import dev.midnightcoder.rpg.content.shop.Shop;
+import dev.midnightcoder.rpg.content.shop.ShopTrading;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.inventory.container.Backpack;
 import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.rpg.item.ItemOptionHandler;
+import dev.midnightcoder.rpg.scene.impl.GameScreen;
 import dev.midnightcoder.rpg.ui.container.Slot;
+import dev.midnightcoder.rpg.ui.container.SlotBinding;
 
 import java.awt.*;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 /**
+ * Shows the player's backpack. The backpack is the source of truth; slots only display and act on it.
+ *
  * @author Glabay | Glabay-Studios
  * @project MidnightRPG
  * @social Discord: Glabay
  * @since 2026-05-06
  */
 public class InventoryHUD extends Inventory  {
-    private final Backpack backpack;
-    private final List<Slot> slots;
-    private final int rows;
-    private final int cols;
+    private static final int ROWS = 5;
+    private static final int COLS = 4;
 
-    public InventoryHUD(Player player) {
+    private final List<Slot> slots = new ArrayList<>();
+
+    public InventoryHUD(Player player, GameScreen gameScreen, AWTMouseInputHandler mouse, ItemOptionHandler optionHandler) {
         super(player);
-        slots = new ArrayList<>();
         font = new Font("Arial", Font.PLAIN, 18);
-        this.backpack = player.getBackpack();
-        rows = 4;
-        cols = 5;
-        generateSlots();
         background = TextureFactory.createFromImageFile("/ui/inventory.png").image();
+        generateSlots(gameScreen, mouse, optionHandler);
     }
 
     @Override
@@ -54,86 +60,76 @@ public class InventoryHUD extends Inventory  {
             slots.forEach(slot -> slot.render(renderer));
             renderer.setFont(font);
             renderer.setColor(Color.BLACK);
-            var string = getSelectedGameItem() == null ? "" :
-                ((Item) getSelectedGameItem()).getDefinition().getName();
+            var string = getSelectedGameItem() instanceof Item item ? item.getDefinition().getName() : "";
             renderer.renderText(string, getTextCentered(renderer, string), position.getY() + size.getHeight() - 20);
         }
     }
 
-    private void generateSlots() {
+    private void generateSlots(GameScreen gameScreen, AWTMouseInputHandler mouse, ItemOptionHandler optionHandler) {
+        var backpack = player.getBackpack();
         var padding = 8;
         var slotSize = 40;
         var spacing = slotSize + padding;
-        for (int col = 0; col < cols; col++) {
-            for (int row = 0; row < rows; row++) {
-                var x = position.getX() + padding + (spacing * row) + padding;
-                var y = position.getY() + padding + (spacing * col) + padding;
-                slots.add(new Slot(new Vec2i(x, y), slotSize, slots.size()));
+        for (int row = 0; row < ROWS; row++) {
+            for (int col = 0; col < COLS; col++) {
+                var index = slots.size();
+                var x = position.getX() + padding + (spacing * col) + padding;
+                var y = position.getY() + padding + (spacing * row) + padding;
+                var binding = new SlotBinding(
+                    () -> backpack.getItemFromSlot(index),
+                    item -> slotOptions(gameScreen, item),
+                    item -> defaultOption(gameScreen, item),
+                    option -> onOption(gameScreen, optionHandler, index, option)
+                );
+                slots.add(new Slot(new Vec2i(x, y), slotSize, binding, gameScreen, mouse));
             }
         }
     }
 
-    public boolean containsItem(Item item) {
-        return slots.stream().anyMatch(slot -> slot.getItem() == item);
+    /**
+     * While the bank is open the backpack's options turn into Deposit options.
+     */
+    private static boolean isBanking(GameScreen gameScreen) {
+        return gameScreen.getBankHUD() != null && gameScreen.getBankHUD().isVisible();
     }
 
-    public int getTotalFreeSlots() {
-        return Math.toIntExact(slots.stream()
-            .filter(slot -> slot.getItem() == null)
-            .count());
+    /**
+     * @return the open shop, or {@code null}; while one is open the backpack's options turn into Sell options
+     */
+    private static Shop openShop(GameScreen gameScreen) {
+        return gameScreen.getShopHUD() != null ? gameScreen.getShopHUD().getShop() : null;
     }
 
-    public void addItem(Item item) {
-        var addedToSlot = backpack.addNewItem(item);
-        // if we added the item to an existing slot, we're done
-        if (addedToSlot >= 0) {
-            log.debug("Found existing slot for item: {}", item);
-            addItemToSlot(item, addedToSlot);
+    private static List<String> slotOptions(GameScreen gameScreen, Item item) {
+        if (isBanking(gameScreen)) {
+            return Banking.DEPOSIT_OPTIONS;
+        }
+        return openShop(gameScreen) != null ? ShopTrading.SELL_OPTIONS : getBackpackOptions(item);
+    }
+
+    private static Optional<String> defaultOption(GameScreen gameScreen, Item item) {
+        if (isBanking(gameScreen)) {
+            return Optional.of(Banking.DEPOSIT_OPTIONS.getFirst());
+        }
+        return openShop(gameScreen) != null ? Optional.of(ShopTrading.SELL_OPTIONS.getFirst()) : item.getDefaultAction();
+    }
+
+    private static void onOption(GameScreen gameScreen, ItemOptionHandler optionHandler, int slot, String option) {
+        if (isBanking(gameScreen) && Banking.isTransferOption(option)) {
+            gameScreen.getBanking().deposit(slot, option);
             return;
         }
-        // find the first available slot
-        var slotIndex = backpack.getFirstAvailableSlot();
-        if (slotIndex >= 0) {
-            log.debug("Adding item to first available slot: {}", slotIndex);
-            addItemToSlot(item, slotIndex);
-        }
-    }
-
-    public void addItemToSlot(Item item, int slotIndex) {
-        if (slotIndex < 0 || slotIndex >= slots.size()) {
-            log.warn("Invalid slot index: {}", slotIndex);
+        var shop = openShop(gameScreen);
+        if (shop != null && ShopTrading.isTradeOption(option)) {
+            gameScreen.getShopTrading().onBackpackOption(shop, slot, option);
             return;
         }
-        var slot = slots.get(slotIndex);
-        if (slot.hasAnItem()) {
-            log.warn("Slot {} is already occupied", slotIndex);
-            return;
-        }
-        log.debug("Setting item {} in slot {}", item, slotIndex);
-        slot.setItem(item);
+        optionHandler.handleBackpackOption(slot, option);
     }
 
-    public void removeItem(int itemId, int amount) {
-        var optionalSlot = slots.stream()
-            .filter(Slot::hasAnItem)
-            .filter(slot -> slot.getItem().getDefinition().getId() == itemId)
-            .findFirst();
-        if (optionalSlot.isPresent()) {
-            var slot = optionalSlot.get();
-            if (slot.getItem().decrease(amount) <= 0) {
-                slot.setItem(null);
-            }
-        }
+    private static List<String> getBackpackOptions(Item item) {
+        return Arrays.stream(item.getDefinition().getBackpackActions())
+            .filter(option -> option != null && !option.isBlank())
+            .toList();
     }
-
-    public void removeItemFromSlot(Slot slot) {
-        if (!slot.hasAnItem()) {
-            log.debug("Attempting to remove item from empty slot");
-            return;
-        }
-        var item = slot.getItem();
-        slot.setItem(null);
-        log.debug("Removed item {} from slot", item.getDefinition().getName());
-    }
-
 }
