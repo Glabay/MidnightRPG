@@ -2,14 +2,16 @@ package dev.midnightcoder.rpg.entity.mob.npc.monster;
 
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.world.GameMap;
-import dev.midnightcoder.rpg.MidnightRPG;
+import dev.midnightcoder.rpg.drop.DropManager;
 import dev.midnightcoder.rpg.entity.combat.CombatStats;
 import dev.midnightcoder.rpg.entity.combat.NpcCombat;
 import dev.midnightcoder.rpg.entity.mob.Mob;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
+import dev.midnightcoder.rpg.entity.mob.npc.NpcManager;
 import dev.midnightcoder.rpg.entity.mob.npc.behaviors.CombatBehavior;
 import dev.midnightcoder.rpg.entity.skill.SkillSet;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
+import dev.midnightcoder.rpg.scene.impl.GameScreen;
 
 /**
  * @author Glabay | The Midnight Coder
@@ -23,8 +25,8 @@ public class Monster extends NPC {
 
     protected Mob target;
 
-    public Monster(int id, Vec2i position, GameMap currentMap) {
-        super(id, position, currentMap);
+    public Monster(int id, Vec2i position, GameMap currentMap, NpcManager npcManager, GameScreen gameScreen, DropManager dropManager) {
+        super(id, position, currentMap, npcManager, gameScreen, dropManager);
         this.skillSet = new SkillSet(this);
         var def = getDefinition();
         if (def != null) {
@@ -46,7 +48,6 @@ public class Monster extends NPC {
             if (def.getMagic() > 0) {
                 setLevel(SkillType.MAGIC, def.getMagic());
             }
-            int atkSpeed = def.getAttackSpeed() > 0 ? def.getAttackSpeed() : 4;
             this.combat = new NpcCombat(this);
         } else {
             this.combatStats = new CombatStats(skillSet.getSkill(SkillType.HITPOINTS).getLevel());
@@ -61,43 +62,8 @@ public class Monster extends NPC {
     }
 
     @Override
-    public void handleMenuOption(String option) {
-        if (isDespawned() || isDead()) return;
-
-        var player = MidnightRPG.getInstance().getGameScreen().getPlayer();
-        switch (option.toLowerCase()) {
-            case "attack" -> {
-                // if the user is too far, send a dialogue message
-                if (!entityWithinDist(this, getInteractionDistance())) {
-                    MidnightRPG.getInstance()
-                        .getGameScreen()
-                        .getDialogueInterface()
-                        .sendInfoInter("Too far away", "You are too far away to interact with this.");
-                    return;
-                }
-                if (player != null) {
-                    player.getCombat().setTarget(this);
-                    player.getCombat().attack(this);
-                    if (getCombat() != null) {
-                        getCombat().retaliate(player);
-                    }
-                }
-            }
-            case "examine" ->
-                MidnightRPG.getInstance()
-                    .getGameScreen()
-                    .getDialogueInterface()
-                    .sendInfoInter(getDefinition().getName(), getDefinition().getDescription());
-        }
-    }
-
-    @Override
     public int getWalkRadius() {
         return 4;
-    }
-
-    public int getAttackRange() {
-        return getInteractionDistance();
     }
 
     public Mob getTarget() {
@@ -113,6 +79,23 @@ public class Monster extends NPC {
 
     public SkillSet getSkillSet() {
         return skillSet;
+    }
+
+    @Override
+    public int getSkillLevel(SkillType skillType) {
+        return skillSet.getSkill(skillType).getLevel();
+    }
+
+    @Override
+    protected int getMaxHealth() {
+        // The skill set does not exist yet while the NPC constructor builds the initial health pool.
+        return skillSet == null ? super.getMaxHealth() : skillSet.getSkill(SkillType.HITPOINTS).getLevel();
+    }
+
+    @Override
+    protected void respawn() {
+        super.respawn();
+        target = null;
     }
 
     public void setLevel(SkillType skill, int level) {
