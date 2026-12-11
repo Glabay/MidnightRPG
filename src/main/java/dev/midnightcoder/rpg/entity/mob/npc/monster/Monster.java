@@ -11,7 +11,7 @@ import dev.midnightcoder.rpg.entity.mob.npc.NpcManager;
 import dev.midnightcoder.rpg.entity.mob.npc.behaviors.CombatBehavior;
 import dev.midnightcoder.rpg.entity.skill.SkillSet;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 
 /**
  * @author Glabay | The Midnight Coder
@@ -25,8 +25,8 @@ public class Monster extends NPC {
 
     protected Mob target;
 
-    public Monster(int id, Vec2i position, GameMap currentMap, NpcManager npcManager, GameScreen gameScreen, DropManager dropManager) {
-        super(id, position, currentMap, npcManager, gameScreen, dropManager);
+    public Monster(int id, Vec2i position, GameMap currentMap, NpcManager npcManager, GameContext context, DropManager dropManager) {
+        super(id, position, currentMap, npcManager, context, dropManager);
         this.skillSet = new SkillSet(this);
         var def = getDefinition();
         if (def != null) {

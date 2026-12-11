@@ -9,7 +9,7 @@ import dev.midnightcoder.rpg.dialogue.frame.impl.*;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.item.Item;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 
 import java.util.HashMap;
 import java.util.List;
@@ -22,7 +22,7 @@ import java.util.List;
  */
 public class DialogueManager {
     private final DialogueRepository repository;
-    private GameScreen gameScreen;
+    private GameContext context;
 
     public DialogueManager(CacheReader cacheReader) {
         this.repository = new DialogueRepository();
@@ -30,11 +30,11 @@ public class DialogueManager {
     }
 
     /**
-     * Set the GameScreen reference after construction to break the circular dependency; dialogue actions still
-     * need it. Called by MidnightRPG after GameScreen is created.
+     * Set the game context after construction to break the circular dependency; dialogue actions need it.
+     * Called by MidnightRPG after the game screen is created.
      */
-    public void setGameScreen(GameScreen gameScreen) {
-        this.gameScreen = gameScreen;
+    public void setContext(GameContext context) {
+        this.context = context;
     }
 
     private void loadDialogues(CacheReader cacheReader) {
@@ -126,7 +126,7 @@ public class DialogueManager {
         var frame = session.getCurrentFrame();
         if (frame instanceof ActionFrame action) {
             interfaces.endDialogue();
-            DialogueActions.run(action.getAction(), gameScreen, player, session.getPartner());
+            DialogueActions.run(action.getAction(), context, player, session.getPartner());
             return;
         }
         if (frame == null || frame instanceof EndFrame) {

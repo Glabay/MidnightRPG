@@ -2,7 +2,7 @@ package dev.midnightcoder.rpg.dialogue.action;
 
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 
 import java.util.Map;
 import java.util.Set;
@@ -25,16 +25,16 @@ public final class DialogueActions {
     /** What an action is run with: the player talking, and the NPC they are talking to, which may be {@code null}. */
     @FunctionalInterface
     private interface Action {
-        void run(GameScreen gameScreen, Player player, NPC npc);
+        void run(GameContext context, Player player, NPC npc);
     }
 
     private static final Map<String, Action> ACTIONS = Map.of(
-        OPEN_BANK, (gameScreen, player, npc) -> gameScreen.openBank(player, npc),
-        TUTORIAL_BRIEFED, (gameScreen, player, npc) -> gameScreen.getTutorial().onBriefed(player, npc),
-        LEAVE_TUTORIAL, (gameScreen, player, _) -> gameScreen.getTutorial().leaveIsland(player),
-        OPEN_SHOP, (gameScreen, player, npc) -> {
+        OPEN_BANK, (context, player, npc) -> context.openBank(player, npc),
+        TUTORIAL_BRIEFED, (context, player, npc) -> context.getTutorial().onBriefed(player, npc),
+        LEAVE_TUTORIAL, (context, player, _) -> context.getTutorial().leaveIsland(player),
+        OPEN_SHOP, (context, player, npc) -> {
             if (npc != null) {
-                gameScreen.openShop(player, npc);
+                context.openShop(player, npc);
             }
         }
     );
@@ -53,11 +53,11 @@ public final class DialogueActions {
     /**
      * @throws IllegalArgumentException for a name no action has; dialogues are checked for this when they load
      */
-    public static void run(String name, GameScreen gameScreen, Player player, NPC npc) {
+    public static void run(String name, GameContext context, Player player, NPC npc) {
         var action = ACTIONS.get(name.strip());
         if (action == null) {
             throw new IllegalArgumentException("Unknown dialogue action: '%s'".formatted(name));
         }
-        action.run(gameScreen, player, npc);
+        action.run(context, player, npc);
     }
 }

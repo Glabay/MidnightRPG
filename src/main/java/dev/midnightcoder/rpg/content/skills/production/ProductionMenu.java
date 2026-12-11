@@ -3,7 +3,7 @@ package dev.midnightcoder.rpg.content.skills.production;
 import dev.midnightcoder.cache.model.SkillRecipeDefinition;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.object.GameObject;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 
 import java.util.List;
 
@@ -26,17 +26,17 @@ public final class ProductionMenu {
      * @param station where the recipes are made, or {@code null} for recipes made anywhere
      * @param verb    the option the player chose, such as "Smith" or "Fletch"
      */
-    public static void open(Player player, GameObject station, List<SkillRecipeDefinition> recipes, String verb, GameScreen gameScreen) {
+    public static void open(Player player, GameObject station, List<SkillRecipeDefinition> recipes, String verb, GameContext context) {
         var choices = ProductionAction.offerable(recipes, player.getBackpack());
         if (choices.isEmpty()) {
             player.sendMessage("You have nothing to %s here.".formatted(verb.toLowerCase()));
             return;
         }
         if (choices.size() == 1) {
-            player.startSkilling(new ProductionAction(player, station, choices.getFirst(), verb, gameScreen));
+            player.startSkilling(new ProductionAction(player, station, choices.getFirst(), verb, context));
             return;
         }
         player.getInterfaces().offerMake(verb, choices,
-            recipe -> player.startSkilling(new ProductionAction(player, station, recipe, verb, gameScreen)));
+            recipe -> player.startSkilling(new ProductionAction(player, station, recipe, verb, context)));
     }
 }

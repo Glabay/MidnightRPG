@@ -8,7 +8,8 @@ import dev.midnightcoder.rpg.content.skills.SkillChecks;
 import dev.midnightcoder.rpg.content.skills.SkillingAction;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
+import dev.midnightcoder.rpg.world.Region;
 
 import java.util.List;
 import java.util.Optional;
@@ -31,10 +32,10 @@ public final class FiremakingAction extends SkillingAction {
     private final List<SkillToolDefinition> tools;
     private final Vec2i tile;
 
-    public FiremakingAction(Player player, FireLogDefinition log, GameScreen gameScreen) {
-        super(player, gameScreen);
+    public FiremakingAction(Player player, FireLogDefinition log, GameContext context) {
+        super(player, context);
         this.log = log;
-        this.tools = gameScreen.getGameServices().cacheReader().getSkillTools(SkillType.FIREMAKING.name());
+        this.tools = context.getGameServices().cacheReader().getSkillTools(SkillType.FIREMAKING.name());
         this.tile = player.getTilePosition();
     }
 
@@ -49,7 +50,7 @@ public final class FiremakingAction extends SkillingAction {
             player.sendMessage("You need something to light the logs with.");
             return false;
         }
-        if (gameScreen.isObjectAt(tile)) {
+        if (!(player.getCurrentMap() instanceof Region region) || region.isObjectAt(tile)) {
             player.sendMessage("You can't light a fire here.");
             return false;
         }
@@ -76,7 +77,7 @@ public final class FiremakingAction extends SkillingAction {
             return true;
         }
         player.getBackpack().remove(log.getItemId(), 1);
-        gameScreen.getFireManager().light(tile, log);
+        context.getFireManager().light((Region) player.getCurrentMap(), tile, log);
         player.getSkillSet().getSkill(SkillType.FIREMAKING).addExp(log.getExperience());
         player.sendMessage("The fire catches and the logs begin to burn.");
         reportToTutorial(new TutorialEvent.FireLit());

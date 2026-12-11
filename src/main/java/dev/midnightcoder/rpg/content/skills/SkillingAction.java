@@ -4,7 +4,7 @@ import dev.midnightcoder.rpg.content.tutorial.TutorialEvent;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.object.GameObject;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 import dev.midnightcoder.rpg.util.GameTick;
 
 /**
@@ -21,7 +21,7 @@ public abstract class SkillingAction {
     private static final int INTERACTION_DISTANCE = 2;
 
     protected final Player player;
-    protected final GameScreen gameScreen;
+    protected final GameContext context;
 
     private int delay;
     private int cycleUpdates = 1;
@@ -30,14 +30,14 @@ public abstract class SkillingAction {
      * Lets the tutorial know about something the player did, when a tutorial is running.
      */
     protected void reportToTutorial(TutorialEvent event) {
-        if (gameScreen != null && gameScreen.getTutorial() != null) {
-            gameScreen.getTutorial().onEvent(player, event);
+        if (context != null && context.getTutorial() != null) {
+            context.getTutorial().onEvent(player, event);
         }
     }
 
-    protected SkillingAction(Player player, GameScreen gameScreen) {
+    protected SkillingAction(Player player, GameContext context) {
         this.player = player;
-        this.gameScreen = gameScreen;
+        this.context = context;
     }
 
     /**
@@ -102,7 +102,7 @@ public abstract class SkillingAction {
     }
 
     protected String itemName(int itemId) {
-        return gameScreen.getGameServices().cacheReader()
+        return context.getGameServices().cacheReader()
             .getItemDefinition(itemId)
             .map(def -> def.getName().toLowerCase())
             .orElse("item");
@@ -113,6 +113,6 @@ public abstract class SkillingAction {
      */
     protected boolean isNear(GameObject object) {
         return object.entityWithinDist(object, INTERACTION_DISTANCE, player)
-            && gameScreen.getCurrentMap().getGameObjects().contains(object);
+            && player.getCurrentMap().getGameObjects().contains(object);
     }
 }

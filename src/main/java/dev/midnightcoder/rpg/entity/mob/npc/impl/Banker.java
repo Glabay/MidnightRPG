@@ -5,7 +5,7 @@ import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.npc.NpcManager;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 import dev.midnightcoder.rpg.util.NpcId;
 
 import java.util.Locale;
@@ -22,8 +22,8 @@ import java.util.Locale;
 public class Banker extends NPC {
     static final String DIALOGUE_ID = "banker_greeting";
 
-    public Banker(int tileX, int tileY, GameMap currentMap, NpcManager npcManager, GameScreen gameScreen) {
-        super(NpcId.BANKER, new Vec2i(tileX << 5, tileY << 5), currentMap, npcManager, gameScreen, gameScreen.getGameServices().dropManager());
+    public Banker(int tileX, int tileY, GameMap currentMap, NpcManager npcManager, GameContext context) {
+        super(NpcId.BANKER, new Vec2i(tileX << 5, tileY << 5), currentMap, npcManager, context, context.getGameServices().dropManager());
     }
 
     @Override
@@ -33,7 +33,7 @@ public class Banker extends NPC {
 
     @Override
     public void handleMenuOption(Player player, String option) {
-        var gameScreen = getGameScreen();
+        var context = getContext();
         var choice = option.toLowerCase(Locale.ROOT);
         if (choice.equals("examine")) {
             player.getInterfaces().showInfo(getDefinition().getName(), getDefinition().getDescription());
@@ -44,8 +44,8 @@ public class Banker extends NPC {
             return;
         }
         switch (choice) {
-            case "talk-to" -> gameScreen.getGameServices().dialogueManager().start(player, DIALOGUE_ID, this);
-            case "bank" -> gameScreen.openBank(player, this);
+            case "talk-to" -> context.getGameServices().dialogueManager().start(player, DIALOGUE_ID, this);
+            case "bank" -> context.openBank(player, this);
             default -> player.sendMessage("Nothing interesting happens.");
         }
     }

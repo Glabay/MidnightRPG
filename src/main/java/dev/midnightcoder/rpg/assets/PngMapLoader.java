@@ -9,7 +9,7 @@ import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.assets.tiles.TileColorRegistry;
 import dev.midnightcoder.rpg.entity.object.GameObject;
 import dev.midnightcoder.rpg.world.tiles.GameObjectTile;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -63,13 +63,13 @@ public class PngMapLoader extends MapLoader {
 
     @Override
     public void loadObjectMapFile(GameMap currentMap, String uuid) {
-        throw new UnsupportedOperationException("Use loadObjects(GameMap, String, GameScreen) instead");
+        throw new UnsupportedOperationException("Use loadObjects(GameMap, String, GameContext) instead");
     }
 
     /**
      * Creates a {@link GameObject} for every pixel whose colour is registered to a cache object.
      */
-    public List<GameObject> loadObjects(GameMap currentMap, String uuid, GameScreen gameScreen) {
+    public List<GameObject> loadObjects(GameMap currentMap, String uuid, GameContext context) {
         var image = readMapImage(uuid);
         var objects = new ArrayList<GameObject>();
         for (int x = 0; x < image.getWidth(); x++) {
@@ -77,7 +77,7 @@ public class PngMapLoader extends MapLoader {
                 var hexStr = String.format("0x%08X", image.getRGB(x, y));
                 if (TileColorRegistry.getInstance().getTileType(hexStr) instanceof GameObjectTile objectTile) {
                     log.debug("Creating object {} at ({}, {})", objectTile.getObjectId(), x, y);
-                    objects.add(new GameObject(objectTile.getObjectId(), currentMap, new Vec2i(x, y), gameScreen));
+                    objects.add(new GameObject(objectTile.getObjectId(), currentMap, new Vec2i(x, y), context));
                 }
             }
         }

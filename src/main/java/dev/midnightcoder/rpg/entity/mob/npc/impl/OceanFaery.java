@@ -8,7 +8,7 @@ import dev.midnightcoder.rpg.entity.mob.npc.NpcManager;
 import dev.midnightcoder.rpg.entity.mob.npc.behaviors.CombatBehavior;
 import dev.midnightcoder.rpg.entity.mob.npc.behaviors.WanderBehavior;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 import dev.midnightcoder.rpg.util.NpcId;
 
 /**
@@ -19,8 +19,8 @@ import dev.midnightcoder.rpg.util.NpcId;
  */
 public class OceanFaery extends NPC {
 
-    public OceanFaery(int tileX, int tileY, GameMap currentMap, NpcManager npcManager, GameScreen gameScreen, DropManager dropManager) {
-        super(NpcId.OCEANFAERY, new Vec2i(tileX << 5, tileY << 5), currentMap, npcManager, gameScreen, dropManager);
+    public OceanFaery(int tileX, int tileY, GameMap currentMap, NpcManager npcManager, GameContext context, DropManager dropManager) {
+        super(NpcId.OCEANFAERY, new Vec2i(tileX << 5, tileY << 5), currentMap, npcManager, context, dropManager);
         addBehavior(new WanderBehavior(this));
     }
 

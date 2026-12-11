@@ -7,7 +7,7 @@ import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.entity.Entity;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.item.Item;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 
 import java.util.Arrays;
 import java.util.Optional;

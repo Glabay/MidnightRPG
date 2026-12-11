@@ -7,7 +7,7 @@ import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.npc.NpcManager;
 import dev.midnightcoder.rpg.entity.mob.npc.behaviors.WanderBehavior;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 import dev.midnightcoder.rpg.util.NpcId;
 
 /**
@@ -18,8 +18,8 @@ import dev.midnightcoder.rpg.util.NpcId;
  */
 public class Pokey extends NPC {
 
-    public Pokey(int tileX, int tileY, GameMap currentMap, NpcManager npcManager, GameScreen gameScreen) {
-        super(NpcId.POKEY, new Vec2i(tileX << 5, tileY << 5), currentMap, npcManager, gameScreen, gameScreen.getGameServices().dropManager());
+    public Pokey(int tileX, int tileY, GameMap currentMap, NpcManager npcManager, GameContext context) {
+        super(NpcId.POKEY, new Vec2i(tileX << 5, tileY << 5), currentMap, npcManager, context, context.getGameServices().dropManager());
         addBehavior(new WanderBehavior(this));
     }
 
@@ -30,7 +30,7 @@ public class Pokey extends NPC {
 
     @Override
     public void handleMenuOption(Player player, String option) {
-        var gs = getGameScreen();
+        var gs = getContext();
         switch (option.toLowerCase()) {
             case "talk-to" -> {
                 if (!entityWithinDist(this, getInteractionDistance(), player)) {

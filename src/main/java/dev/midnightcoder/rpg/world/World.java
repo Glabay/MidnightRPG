@@ -3,7 +3,7 @@ package dev.midnightcoder.rpg.world;
 import dev.midnightcoder.cache.model.RegionDefinition;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.rpg.GameServices;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -24,19 +24,19 @@ public class World {
     public record Destination(int regionId, Vec2i tile) {
     }
 
-    private final GameScreen gameScreen;
+    private final GameContext context;
     private final GameServices gameServices;
     private final WorldGrid grid;
     private final Map<Integer, Region> loaded = new HashMap<>();
 
-    public World(GameScreen gameScreen, GameServices gameServices) {
-        this.gameScreen = gameScreen;
+    public World(GameContext context, GameServices gameServices) {
+        this.context = context;
         this.gameServices = gameServices;
         this.grid = new WorldGrid(gameServices.cacheReader().getRegions());
     }
 
     public Region region(int regionId) {
-        return loaded.computeIfAbsent(regionId, id -> new Region(definition(id), gameScreen, gameServices));
+        return loaded.computeIfAbsent(regionId, id -> new Region(definition(id), context, gameServices));
     }
 
     private RegionDefinition definition(int regionId) {

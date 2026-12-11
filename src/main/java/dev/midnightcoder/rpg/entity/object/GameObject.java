@@ -11,7 +11,7 @@ import dev.midnightcoder.rpg.content.skills.gathering.GatheringAction;
 import dev.midnightcoder.rpg.content.skills.production.ProductionMenu;
 import dev.midnightcoder.rpg.entity.Entity;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,18 +33,18 @@ public class GameObject extends Entity {
 
     private final Vec2i position;
     private final GameMap currentMap;
-    private final GameScreen gameScreen;
+    private final GameContext context;
     private final ObjectDefinition definition;
     private final BufferedImage image;
 
-    public GameObject(int objectId, GameMap currentMap, Vec2i position, GameScreen gameScreen) {
-        var cacheReader = gameScreen.getGameServices().cacheReader();
+    public GameObject(int objectId, GameMap currentMap, Vec2i position, GameContext context) {
+        var cacheReader = context.getGameServices().cacheReader();
         this.definition = cacheReader.getObjectDefinition(objectId)
             .orElseThrow(() -> new IllegalArgumentException("Object definition not found in cache: " + objectId));
         this.image = CacheImages.getInstance().getTextureImage(definition.getTextureId());
         this.currentMap = currentMap;
         this.position = position;
-        this.gameScreen = gameScreen;
+        this.context = context;
         this.width = definition.getSize() * Tile.TILE_SIZE;
         this.height = definition.getSize() * Tile.TILE_SIZE;
         this.worldX = position.getX() * Tile.TILE_SIZE;
@@ -82,22 +82,22 @@ public class GameObject extends Entity {
     }
 
     private void interact(Player player, String option) {
-        var cacheReader = gameScreen.getGameServices().cacheReader();
+        var cacheReader = context.getGameServices().cacheReader();
         if (option.equalsIgnoreCase(ADD_LOGS_OPTION)) {
-            gameScreen.getFireManager().find(this).ifPresentOrElse(
-                campfire -> player.startSkilling(new AddLogsAction(player, campfire, gameScreen)),
+            context.getFireManager().find(this).ifPresentOrElse(
+                campfire -> player.startSkilling(new AddLogsAction(player, campfire, context)),
                 () -> player.sendMessage("Nothing interesting happens.")
             );
             return;
         }
         var resource = cacheReader.getSkillResource(definition.getId());
         if (resource.isPresent()) {
-            player.startSkilling(new GatheringAction(player, this, resource.get(), gameScreen));
+            player.startSkilling(new GatheringAction(player, this, resource.get(), context));
             return;
         }
         var recipes = cacheReader.getSkillRecipesAt(definition.getId());
         if (!recipes.isEmpty()) {
-            ProductionMenu.open(player, this, recipes, option, gameScreen);
+            ProductionMenu.open(player, this, recipes, option, context);
             return;
         }
         log.debug("No skill data for object {} option '{}'", definition.getId(), option);

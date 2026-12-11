@@ -8,7 +8,7 @@ import dev.midnightcoder.rpg.entity.object.GameObject;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
 import dev.midnightcoder.rpg.inventory.Inventory;
 import dev.midnightcoder.rpg.item.Item;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 
 import java.util.List;
 import java.util.Optional;
@@ -34,8 +34,8 @@ public final class ProductionAction extends SkillingAction {
     private final SkillType skillType;
     private final String verb;
 
-    public ProductionAction(Player player, GameObject station, SkillRecipeDefinition recipe, String verb, GameScreen gameScreen) {
-        super(player, gameScreen);
+    public ProductionAction(Player player, GameObject station, SkillRecipeDefinition recipe, String verb, GameContext context) {
+        super(player, context);
         this.station = station;
         this.recipe = recipe;
         this.skillType = SkillType.fromCache(recipe.getSkill());

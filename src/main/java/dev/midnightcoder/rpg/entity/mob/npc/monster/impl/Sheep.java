@@ -5,7 +5,7 @@ import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.rpg.drop.DropManager;
 import dev.midnightcoder.rpg.entity.mob.npc.NpcManager;
 import dev.midnightcoder.rpg.entity.mob.npc.monster.Monster;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 import dev.midnightcoder.rpg.util.NpcId;
 
 /**
@@ -19,7 +19,7 @@ import dev.midnightcoder.rpg.util.NpcId;
  */
 public class Sheep extends Monster {
 
-    public Sheep(int tileX, int tileY, GameMap currentMap, NpcManager npcManager, GameScreen gameScreen, DropManager dropManager) {
-        super(NpcId.SHEEP, new Vec2i(tileX << 5, tileY << 5), currentMap, npcManager, gameScreen, dropManager);
+    public Sheep(int tileX, int tileY, GameMap currentMap, NpcManager npcManager, GameContext context, DropManager dropManager) {
+        super(NpcId.SHEEP, new Vec2i(tileX << 5, tileY << 5), currentMap, npcManager, context, dropManager);
     }
 }

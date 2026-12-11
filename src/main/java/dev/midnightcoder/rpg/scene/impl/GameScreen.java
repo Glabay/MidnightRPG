@@ -5,6 +5,7 @@ import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.content.shop.ShopManager;
 import dev.midnightcoder.rpg.content.shop.ShopTrading;
+import dev.midnightcoder.rpg.content.skills.ResourceRespawns;
 import dev.midnightcoder.rpg.entity.combat.CombatTimer;
 import dev.midnightcoder.rpg.MidnightRPG;
 import dev.midnightcoder.rpg.content.tutorial.TutorialEvent;
@@ -17,10 +18,10 @@ import dev.midnightcoder.engine.scene.Scene;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.cache.model.SkillResourceDefinition;
+import dev.midnightcoder.rpg.GameContext;
 import dev.midnightcoder.rpg.GameServices;
 import dev.midnightcoder.rpg.assets.audio.MusicTrack;
 import dev.midnightcoder.rpg.content.bank.Banking;
-import dev.midnightcoder.rpg.content.skills.DepletedResource;
 import dev.midnightcoder.rpg.content.skills.firemaking.FireManager;
 import dev.midnightcoder.rpg.entity.Entity;
 import dev.midnightcoder.rpg.entity.ground.GroundItem;
@@ -58,14 +59,14 @@ import java.util.function.Supplier;
  * @social Discord: Glabay
  * @since 2026-04-30
  */
-public class GameScreen extends Scene {
+public class GameScreen extends Scene implements GameContext {
     private final GameStartMode startMode;
     private final KeyboardInputManager input;
     private final AWTMouseInputHandler mouse;
     private final UIManager uiManager;
     private final MusicTrack music;
     private final GameServices gameServices;
-    private final List<DepletedResource> depletedResources = new ArrayList<>();
+    private final ResourceRespawns resourceRespawns = new ResourceRespawns(this);
     private final FireManager fireManager = new FireManager(this);
     private final GroundItemManager groundItemManager;
 
@@ -167,7 +168,7 @@ public class GameScreen extends Scene {
 
     @Override
     public void update(double delta) {
-        updateDepletedResources();
+        resourceRespawns.update();
         fireManager.update();
 
         // Object map
@@ -274,11 +275,7 @@ public class GameScreen extends Scene {
                 character.getCombat().reset();
             }
         }
-        for (var resource : List.copyOf(depletedResources)) {
-            removeObject(resource.getReplacement());
-            spawnObject(resource.getOriginal());
-        }
-        depletedResources.clear();
+        resourceRespawns.restoreAll();
         fireManager.clear();
         gameServices.projectileManager().clear();
     }
@@ -291,45 +288,6 @@ public class GameScreen extends Scene {
 
     private int currentRegionId() {
         return currentMap instanceof Region region ? region.getId() : RegionId.TUTORIAL_ISLAND;
-    }
-
-    private void updateDepletedResources() {
-        var respawned = depletedResources.stream()
-            .filter(DepletedResource::tick)
-            .toList();
-        for (var resource : respawned) {
-            removeObject(resource.getReplacement());
-            spawnObject(resource.getOriginal());
-            depletedResources.remove(resource);
-        }
-    }
-
-    /**
-     * Swaps a gathered-out resource for its depleted form (or removes it) until its respawn time passes.
-     */
-    public void depleteResource(GameObject resource, SkillResourceDefinition definition) {
-        removeObject(resource);
-        GameObject replacement = null;
-        if (definition.getDepletedObjectId() >= 0) {
-            replacement = new GameObject(definition.getDepletedObjectId(), currentMap, resource.getPosition(), this);
-            spawnObject(replacement);
-        }
-        depletedResources.add(new DepletedResource(resource, replacement, GameTick.toUpdates(definition.getRespawnTicks())));
-    }
-
-    public void spawnObject(GameObject object) {
-        currentRegion().addObject(object);
-    }
-
-    /**
-     * @param object the object to take out of the world; {@code null} is ignored
-     */
-    public void removeObject(GameObject object) {
-        currentRegion().removeObject(object);
-    }
-
-    public boolean isObjectAt(Vec2i tile) {
-        return currentRegion().getGameObjects().stream().anyMatch(object -> object.getPosition().equals(tile));
     }
 
     private Region currentRegion() {
@@ -550,7 +508,7 @@ public class GameScreen extends Scene {
             player.setSelectedEntity(null);
         }
 
-        depletedResources.clear();
+        resourceRespawns.restoreAll();
         fireManager.clear();
         gameServices.projectileManager().clear();
 
@@ -704,6 +662,17 @@ public class GameScreen extends Scene {
         return skillsHUD;
     }
 
+    @Override
+    public ResourceRespawns getResourceRespawns() {
+        return resourceRespawns;
+    }
+
+    @Override
+    public List<Player> getPlayersOn(GameMap map) {
+        return player != null && player.getCurrentMap() == map ? List.of(player) : List.of();
+    }
+
+    @Override
     public FireManager getFireManager() {
         return fireManager;
     }
@@ -725,6 +694,7 @@ public class GameScreen extends Scene {
      *
      * @param banker who opened it; the bank closes when the player walks away from them. May be {@code null}.
      */
+    @Override
     public void openBank(Player player, NPC banker) {
         player.stopSkilling();
         player.getInterfaces().openBank(banker);
@@ -756,6 +726,7 @@ public class GameScreen extends Scene {
     /**
      * Opens the shop the NPC runs, beside the backpack.
      */
+    @Override
     public void openShop(Player player, NPC shopkeeper) {
         var shop = shopManager.forNpc(shopkeeper.getId());
         if (shop.isEmpty()) {
@@ -806,6 +777,7 @@ public class GameScreen extends Scene {
         return shopTrading;
     }
 
+    @Override
     public Tutorial getTutorial() {
         return tutorial;
     }
@@ -848,6 +820,7 @@ public class GameScreen extends Scene {
         return currentMap;
     }
 
+    @Override
     public GameServices getGameServices() {
         return gameServices;
     }

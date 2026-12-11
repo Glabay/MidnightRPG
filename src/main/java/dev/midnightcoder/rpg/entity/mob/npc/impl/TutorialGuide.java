@@ -5,7 +5,7 @@ import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.npc.NpcManager;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 
 import java.util.Locale;
 
@@ -21,8 +21,8 @@ import java.util.Locale;
  */
 public class TutorialGuide extends NPC {
 
-    public TutorialGuide(int npcId, int tileX, int tileY, GameMap currentMap, NpcManager npcManager, GameScreen gameScreen) {
-        super(npcId, new Vec2i(tileX << 5, tileY << 5), currentMap, npcManager, gameScreen, gameScreen.getGameServices().dropManager());
+    public TutorialGuide(int npcId, int tileX, int tileY, GameMap currentMap, NpcManager npcManager, GameContext context) {
+        super(npcId, new Vec2i(tileX << 5, tileY << 5), currentMap, npcManager, context, context.getGameServices().dropManager());
     }
 
     @Override
@@ -32,15 +32,15 @@ public class TutorialGuide extends NPC {
 
     @Override
     public void handleMenuOption(Player player, String option) {
-        var gameScreen = getGameScreen();
+        var context = getContext();
         switch (option.toLowerCase(Locale.ROOT)) {
             case "talk-to" -> {
                 if (!entityWithinDist(this, getInteractionDistance(), player)) {
                     player.getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
                     return;
                 }
-                if (!gameScreen.getTutorial().talkTo(player, this)) {
-                    gameScreen.getTutorial().remind(player, this);
+                if (!context.getTutorial().talkTo(player, this)) {
+                    context.getTutorial().remind(player, this);
                 }
             }
             case "examine" -> player.getInterfaces().showInfo(getDefinition().getName(), getDefinition().getDescription());

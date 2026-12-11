@@ -1,8 +1,8 @@
 package dev.midnightcoder.rpg.world;
 
-import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.cache.model.RegionDefinition;
 import dev.midnightcoder.engine.renderer.camera.Camera2D;
+import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.window.WindowConfig;
 import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.engine.world.tile.CollisionFlag;
@@ -11,7 +11,7 @@ import dev.midnightcoder.rpg.GameServices;
 import dev.midnightcoder.rpg.assets.PngMapLoader;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.object.GameObject;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 import dev.midnightcoder.shared.world.CollisionMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,19 +38,19 @@ public class Region extends GameMap {
     private final List<GameObject> gameObjects = new ArrayList<>();
     private final CollisionMap collisionMap;
 
-    public Region(RegionDefinition definition, GameScreen gameScreen, GameServices gameServices) {
+    public Region(RegionDefinition definition, GameContext context, GameServices gameServices) {
         this.definition = definition;
         log.info("Loading region {} ({})", definition.getId(), definition.getName());
         var mapLoader = new PngMapLoader();
         tileMap = mapLoader.loadMapFile(definition.getLandscapeMapId());
-        gameObjects.addAll(mapLoader.loadObjects(this, definition.getObjectMapId(), gameScreen));
+        gameObjects.addAll(mapLoader.loadObjects(this, definition.getObjectMapId(), context));
         mapWidth = tileMap.width;
         mapHeight = tileMap.height;
         collisionMap = buildCollisionMap();
         camera = new Camera2D(WindowConfig.getWindowWidth(), WindowConfig.getWindowHeight(),
             mapWidth * Tile.TILE_SIZE, mapHeight * Tile.TILE_SIZE);
 
-        var factory = new NpcFactory(gameScreen, gameServices);
+        var factory = new NpcFactory(context, gameServices);
         for (var spawn : gameServices.cacheReader().getNpcSpawns(definition.getId())) {
             npcs.add(factory.create(spawn, this));
         }
@@ -90,6 +90,10 @@ public class Region extends GameMap {
         if (gameObjects.remove(object)) {
             collisionMap.removeObject(object.getPosition().getX(), object.getPosition().getY(), object.getDefinition().getSize());
         }
+    }
+
+    public boolean isObjectAt(Vec2i tile) {
+        return gameObjects.stream().anyMatch(object -> object.getPosition().equals(tile));
     }
 
     public CollisionMap getCollisionMap() {

@@ -1,11 +1,13 @@
 package dev.midnightcoder.rpg.entity.mob.npc.behaviors;
 
 import dev.midnightcoder.engine.util.Vec2i;
-import dev.midnightcoder.rpg.MidnightRPG;
 import dev.midnightcoder.rpg.entity.mob.Mob;
 import dev.midnightcoder.rpg.entity.mob.npc.Behavior;
+import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.npc.monster.Monster;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
+
+import java.util.Comparator;
 
 /**
  * @author Glabay | Glabay-Studios
@@ -45,12 +47,8 @@ public class AggressiveBehavior implements Behavior {
             else return;
         }
 
-        Player player = null;
-        if (MidnightRPG.getInstance() != null &&
-            MidnightRPG.getInstance().getGameScreen() != null
-        ) player = MidnightRPG.getInstance().getGameScreen().getPlayer();
-
-        if (player != null && !player.isDead()) {
+        var player = nearestPlayer(npc);
+        if (player != null) {
             double distance = Vec2i.getDistance(npc.getPosition(), player.getPosition());
             if (distance <= (aggroRadius << 5)) {
                 if (npc instanceof Monster monster)
@@ -59,5 +57,15 @@ public class AggressiveBehavior implements Behavior {
                     npc.getCombat().retaliate(player);
             }
         }
+    }
+
+    private static Player nearestPlayer(Mob npc) {
+        if (!(npc instanceof NPC character) || character.getContext() == null) {
+            return null;
+        }
+        return character.getContext().getPlayersOn(npc.getCurrentMap()).stream()
+            .filter(player -> !player.isDead())
+            .min(Comparator.comparingDouble(player -> Vec2i.getDistance(npc.getPosition(), player.getPosition())))
+            .orElse(null);
     }
 }

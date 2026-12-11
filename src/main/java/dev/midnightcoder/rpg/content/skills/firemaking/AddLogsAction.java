@@ -5,7 +5,7 @@ import dev.midnightcoder.rpg.content.skills.SkillingAction;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
 import dev.midnightcoder.rpg.inventory.Inventory;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 import dev.midnightcoder.rpg.util.GameTick;
 
 import java.util.List;
@@ -26,10 +26,10 @@ public final class AddLogsAction extends SkillingAction {
     private final Campfire campfire;
     private final List<FireLogDefinition> logs;
 
-    public AddLogsAction(Player player, Campfire campfire, GameScreen gameScreen) {
-        super(player, gameScreen);
+    public AddLogsAction(Player player, Campfire campfire, GameContext context) {
+        super(player, context);
         this.campfire = campfire;
-        this.logs = gameScreen.getGameServices().cacheReader().getFireLogs();
+        this.logs = context.getGameServices().cacheReader().getFireLogs();
     }
 
     /**

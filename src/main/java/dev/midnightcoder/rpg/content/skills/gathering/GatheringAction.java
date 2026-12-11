@@ -9,7 +9,7 @@ import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.object.GameObject;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
 import dev.midnightcoder.rpg.item.Item;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
@@ -31,12 +31,12 @@ public final class GatheringAction extends SkillingAction {
     private final SkillType skillType;
     private final List<SkillToolDefinition> tools;
 
-    public GatheringAction(Player player, GameObject target, SkillResourceDefinition resource, GameScreen gameScreen) {
-        super(player, gameScreen);
+    public GatheringAction(Player player, GameObject target, SkillResourceDefinition resource, GameContext context) {
+        super(player, context);
         this.target = target;
         this.resource = resource;
         this.skillType = SkillType.fromCache(resource.getSkill());
-        this.tools = gameScreen.getGameServices().cacheReader().getSkillTools(resource.getSkill());
+        this.tools = context.getGameServices().cacheReader().getSkillTools(resource.getSkill());
     }
 
     @Override
@@ -70,7 +70,7 @@ public final class GatheringAction extends SkillingAction {
         reportToTutorial(new TutorialEvent.Gathered(resource.getProductItemId()));
 
         if (ThreadLocalRandom.current().nextInt(100) < resource.getDepletionChance()) {
-            gameScreen.depleteResource(target, resource);
+            context.getResourceRespawns().deplete(target, resource);
             return false;
         }
         return true;

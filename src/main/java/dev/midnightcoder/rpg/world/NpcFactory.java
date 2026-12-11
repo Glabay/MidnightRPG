@@ -10,7 +10,7 @@ import dev.midnightcoder.rpg.entity.mob.npc.impl.Pokey;
 import dev.midnightcoder.rpg.entity.mob.npc.impl.TownNpc;
 import dev.midnightcoder.rpg.entity.mob.npc.impl.TutorialGuide;
 import dev.midnightcoder.rpg.entity.mob.npc.monster.Monster;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 import dev.midnightcoder.rpg.util.NpcId;
 
 /**
@@ -24,11 +24,11 @@ import dev.midnightcoder.rpg.util.NpcId;
  * @since 2026-12-11
  */
 public class NpcFactory {
-    private final GameScreen gameScreen;
+    private final GameContext context;
     private final GameServices gameServices;
 
-    public NpcFactory(GameScreen gameScreen, GameServices gameServices) {
-        this.gameScreen = gameScreen;
+    public NpcFactory(GameContext context, GameServices gameServices) {
+        this.context = context;
         this.gameServices = gameServices;
     }
 
@@ -37,10 +37,10 @@ public class NpcFactory {
         var x = spawn.getTileX();
         var y = spawn.getTileY();
         NPC npc = switch (spawn.getNpcId()) {
-            case NpcId.POKEY -> new Pokey(x, y, region, npcManager, gameScreen);
-            case NpcId.BANKER -> new Banker(x, y, region, npcManager, gameScreen);
+            case NpcId.POKEY -> new Pokey(x, y, region, npcManager, context);
+            case NpcId.BANKER -> new Banker(x, y, region, npcManager, context);
             case NpcId.SURVIVAL_GUIDE, NpcId.MINING_GUIDE, NpcId.COMBAT_GUIDE ->
-                new TutorialGuide(spawn.getNpcId(), x, y, region, npcManager, gameScreen);
+                new TutorialGuide(spawn.getNpcId(), x, y, region, npcManager, context);
             default -> createGeneric(spawn, region);
         };
         // Wandering knows nothing about fights, so it would drag a monster away from its target. Pokey wanders already.
@@ -56,8 +56,8 @@ public class NpcFactory {
                 .formatted(spawn.getId(), spawn.getNpcId())));
         var position = new Vec2i(spawn.getTileX() << 5, spawn.getTileY() << 5);
         if (definition.getCombatLevel() > 0) {
-            return new Monster(spawn.getNpcId(), position, region, gameServices.npcManager(), gameScreen, gameServices.dropManager());
+            return new Monster(spawn.getNpcId(), position, region, gameServices.npcManager(), context, gameServices.dropManager());
         }
-        return new TownNpc(spawn.getNpcId(), position, region, gameServices.npcManager(), gameScreen, spawn.getDialogueId());
+        return new TownNpc(spawn.getNpcId(), position, region, gameServices.npcManager(), context, spawn.getDialogueId());
     }
 }

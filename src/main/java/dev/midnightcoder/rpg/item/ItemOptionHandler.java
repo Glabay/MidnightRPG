@@ -5,7 +5,7 @@ import dev.midnightcoder.rpg.content.skills.production.ProductionMenu;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
 import dev.midnightcoder.rpg.entity.ground.GroundItem;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 
 import java.util.Locale;
 
@@ -19,10 +19,10 @@ import java.util.Locale;
  * @since 2026-12-11
  */
 public final class ItemOptionHandler {
-    private final GameScreen gameScreen;
+    private final GameContext context;
 
-    public ItemOptionHandler(GameScreen gameScreen) {
-        this.gameScreen = gameScreen;
+    public ItemOptionHandler(GameContext context) {
+        this.context = context;
     }
 
     public void handleBackpackOption(Player player, int slot, String option) {
@@ -55,13 +55,13 @@ public final class ItemOptionHandler {
     }
 
     private void make(Player player, Item item, SkillType skill, String verb) {
-        var recipes = gameScreen.getGameServices().cacheReader().getRecipesUsing(item.getId(), skill.name());
-        ProductionMenu.open(player, null, recipes, verb, gameScreen);
+        var recipes = context.getGameServices().cacheReader().getRecipesUsing(item.getId(), skill.name());
+        ProductionMenu.open(player, null, recipes, verb, context);
     }
 
     private void light(Player player, Item item) {
-        gameScreen.getGameServices().cacheReader().getFireLog(item.getId()).ifPresentOrElse(
-            log -> player.startSkilling(new FiremakingAction(player, log, gameScreen)),
+        context.getGameServices().cacheReader().getFireLog(item.getId()).ifPresentOrElse(
+            log -> player.startSkilling(new FiremakingAction(player, log, context)),
             () -> player.sendMessage("Nothing interesting happens.")
         );
     }
@@ -69,7 +69,7 @@ public final class ItemOptionHandler {
     private void drop(Player player, int slot) {
         var item = player.getBackpack().removeFromSlot(slot);
         var tile = player.getTilePosition();
-        gameScreen.getGameServices().groundItemManager().addGroundItem(
+        context.getGameServices().groundItemManager().addGroundItem(
             GroundItem.of(item)
                 .withOwner(player)
                 .onMap(player.getCurrentMap())

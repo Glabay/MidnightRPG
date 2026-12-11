@@ -17,7 +17,7 @@ import dev.midnightcoder.rpg.entity.mob.NpcAvatar;
 import dev.midnightcoder.rpg.entity.mob.TileMotion;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.GameContext;
 import dev.midnightcoder.rpg.util.GameTick;
 import dev.midnightcoder.shared.world.TilePoint;
 import org.slf4j.Logger;
@@ -45,21 +45,21 @@ public class NPC extends Mob {
     private final List<Behavior> behaviors = new ArrayList<>();
     private final Map<Direction, BufferedImage[]> animatedFrames;
     private final int id;
-    private final GameScreen gameScreen;
+    private final GameContext context;
     private final DropManager dropManager;
     private boolean despawned = false;
     private int respawnTimer;
     private NPCDropTable dropTable;
     private boolean animating;
 
-    public NPC(int id, Vec2i position, GameMap currentMap, NpcManager npcManager, GameScreen gameScreen, DropManager dropManager) {
+    public NPC(int id, Vec2i position, GameMap currentMap, NpcManager npcManager, GameContext context, DropManager dropManager) {
         this.id = id;
         this.spawnPosition = position;
         this.motion = new TileMotion(TileMotion.fromPixels(position.getX(), position.getY()));
         this.avatar = new NpcAvatar(spawnPosition, currentMap);
         this.currentMap = currentMap;
         this.definition = npcManager.getDefinition(id);
-        this.gameScreen = gameScreen;
+        this.context = context;
         this.dropManager = dropManager;
         this.animatedFrames = CacheImages.getInstance().walkingFrames(definition.getSpriteSheetId());
         if (animatedFrames.isEmpty()) {
@@ -190,8 +190,8 @@ public class NPC extends Mob {
     }
 
     private void reportKill() {
-        if (lastAttacker instanceof Player killer && gameScreen != null && gameScreen.getTutorial() != null) {
-            gameScreen.getTutorial().onEvent(killer, new TutorialEvent.Killed(id));
+        if (lastAttacker instanceof Player killer && context != null && context.getTutorial() != null) {
+            context.getTutorial().onEvent(killer, new TutorialEvent.Killed(id));
         }
     }
 
@@ -312,8 +312,8 @@ public class NPC extends Mob {
         return (NpcCombat) combat;
     }
 
-    protected GameScreen getGameScreen() {
-        return gameScreen;
+    public GameContext getContext() {
+        return context;
     }
 
     @Override
