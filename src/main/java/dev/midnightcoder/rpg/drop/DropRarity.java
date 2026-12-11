@@ -25,6 +25,21 @@ public enum DropRarity {
         return defaultWeight;
     }
 
+    /**
+     * Resolves a rarity stored in the cache. Unlike {@link #fromString(String)}, an unknown name is an error
+     * rather than a silent Common, so a typo in the cache can't quietly change drop rates.
+     *
+     * @throws IllegalStateException if the name is not a rarity
+     */
+    public static DropRarity fromCache(String name) {
+        try {
+            return valueOf(name.strip().toUpperCase());
+        }
+        catch (IllegalArgumentException | NullPointerException e) {
+            throw new IllegalStateException("Cache refers to unknown drop rarity: '%s'".formatted(name), e);
+        }
+    }
+
     public static DropRarity fromString(String name) {
         if (name == null) return COMMON;
         var clean = name.trim().toUpperCase()

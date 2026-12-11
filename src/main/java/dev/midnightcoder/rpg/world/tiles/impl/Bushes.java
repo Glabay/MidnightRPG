@@ -10,7 +10,7 @@ import dev.midnightcoder.rpg.world.tiles.GameObjectTile;
  * @since 2026-05-20
  */
 public class Bushes extends GameObjectTile {
-    public Bushes(String id) {
-        super(id, null, CollisionFlag.FULL);
+    public Bushes(String id, int objectId) {
+        super(id, objectId, null, CollisionFlag.FULL);
     }
 }

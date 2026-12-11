@@ -60,6 +60,13 @@ public enum TileColor {
     TREE_STUMP_RED("0xFF7A882A"),
     TREE_STUMP_RED2("0xFF8A882A"),
     TREE_STUMP_PINK("0xFF9A882A"),
+    COAL_ROCK("0xFFA5A5A5"),
+    MITHRIL_ROCK("0xFFA6A6A6"),
+    FISHING_SPOT("0xFF20C0FF"),
+    COOKING_FIRE("0xFFFF6000"),
+    FURNACE("0xFF707070"),
+    ANVIL("0xFF404048"),
+    SPINNING_WHEEL("0xFFC08040"),
     ;
 
     private final String colorCode;

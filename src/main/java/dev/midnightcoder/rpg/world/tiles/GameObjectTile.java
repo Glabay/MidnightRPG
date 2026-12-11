@@ -9,8 +9,18 @@ import dev.midnightcoder.engine.world.tile.CollisionFlag;
  * @social Discord: Glabay
  * @since 2026-05-20
  */
-public abstract class GameObjectTile extends WorldTile {
-    public GameObjectTile(String id, Texture texture, CollisionFlag flag) {
+public class GameObjectTile extends WorldTile {
+    private final int objectId;
+
+    public GameObjectTile(String id, int objectId, Texture texture, CollisionFlag flag) {
         super(id, texture, flag);
+        this.objectId = objectId;
+    }
+
+    /**
+     * The cache object definition placed wherever this colour appears on an object map.
+     */
+    public int getObjectId() {
+        return objectId;
     }
 }

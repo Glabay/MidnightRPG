@@ -7,6 +7,8 @@ import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.world.tile.CollisionFlag;
 import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.engine.world.tile.TileType;
+import dev.midnightcoder.rpg.util.ObjectId;
+import dev.midnightcoder.rpg.world.tiles.GameObjectTile;
 import dev.midnightcoder.rpg.world.tiles.WorldTile;
 import dev.midnightcoder.rpg.world.tiles.impl.*;
 
@@ -127,28 +129,42 @@ public class TileLoader {
             registry.register(TileColor.WOOD_WALL, new WallTile("wall_wood", woodenWall));
             registry.register(TileColor.WOOD_WALL_TOP, new WallTile("wall_wood_cap", woodenWallCap));
 
-            registry.register(TileColor.BUSHES, new Bushes("normal_bush"));
-            registry.register(TileColor.BUSHES_BERRY, new Bushes("berry_bush"));
+            registry.register(TileColor.BUSHES, new Bushes("normal_bush", ObjectId.BUSHES));
+            registry.register(TileColor.BUSHES_BERRY, new Bushes("berry_bush", ObjectId.BUSHES_BERRY));
 
-            registry.register(TileColor.TREE_STUMP, new TreeStump("normal_stump", treeStump));
-            registry.register(TileColor.TREE_STUMP_PINK, new TreeStump("normal_stump_pink", treeStumpPink));
-            registry.register(TileColor.TREE_STUMP_ORANGE, new TreeStump("normal_stump_orange", treeStumpOrange));
-            registry.register(TileColor.TREE_STUMP_YELLOW, new TreeStump("normal_stump_yellow", treeStumpYellow));
-            registry.register(TileColor.TREE_STUMP_RED, new TreeStump("normal_stump_red", treeStumpRed));
-            registry.register(TileColor.TREE_STUMP_RED2, new TreeStump("normal_stump_red2", treeStumpRed2));
+            registry.register(TileColor.TREE_STUMP, new TreeStump("normal_stump", ObjectId.NORMAL_TREE_STUMP, treeStump));
+            registry.register(TileColor.TREE_STUMP_PINK, new TreeStump("normal_stump_pink", ObjectId.NORMAL_TREE_STUMP_PINK, treeStumpPink));
+            registry.register(TileColor.TREE_STUMP_ORANGE, new TreeStump("normal_stump_orange", ObjectId.NORMAL_TREE_STUMP_ORANGE, treeStumpOrange));
+            registry.register(TileColor.TREE_STUMP_YELLOW, new TreeStump("normal_stump_yellow", ObjectId.NORMAL_TREE_STUMP_YELLOW, treeStumpYellow));
+            registry.register(TileColor.TREE_STUMP_RED, new TreeStump("normal_stump_red", ObjectId.NORMAL_TREE_STUMP_RED, treeStumpRed));
+            registry.register(TileColor.TREE_STUMP_RED2, new TreeStump("normal_stump_red2", ObjectId.NORMAL_TREE_STUMP_RED2, treeStumpRed2));
 
-            registry.register(TileColor.STONE_ROCK, new MineableRock("stone_rock", stoneRock));
-            registry.register(TileColor.COPPER_ROCK, new MineableRock("copper_rock", stoneRock));
-            registry.register(TileColor.TIN_ROCK, new MineableRock("tin_rock", stoneRock));
-            registry.register(TileColor.IRON_ROCK, new MineableRock("iron_rock", ironRock));
+            registry.register(TileColor.STONE_ROCK, new MineableRock("stone_rock", ObjectId.STONE_ROCK, stoneRock));
+            registry.register(TileColor.COPPER_ROCK, new MineableRock("copper_rock", ObjectId.COPPER_ROCK, stoneRock));
+            registry.register(TileColor.TIN_ROCK, new MineableRock("tin_rock", ObjectId.TIN_ROCK, stoneRock));
+            registry.register(TileColor.IRON_ROCK, new MineableRock("iron_rock", ObjectId.IRON_ROCK, ironRock));
 
-            registry.register(TileColor.NORMAL_TREE, new Tree("normal_tree"));
-            registry.register(TileColor.OAK_TREE, new Tree("oak_tree"));
-            registry.register(TileColor.MAPLE_TREE, new Tree("maple_tree"));
-            registry.register(TileColor.WILLOW_TREE, new Tree("willow_tree"));
+            registry.register(TileColor.NORMAL_TREE, new Tree("normal_tree", ObjectId.NORMAL_TREE));
+            registry.register(TileColor.OAK_TREE, new Tree("oak_tree", ObjectId.OAK_TREE));
+            registry.register(TileColor.MAPLE_TREE, new Tree("maple_tree", ObjectId.MAPLE_TREE));
+            registry.register(TileColor.WILLOW_TREE, new Tree("willow_tree", ObjectId.WILLOW_TREE));
 
             registry.register(TileColor.STONE_PATH, getTileType("ground_stone", CollisionFlag.NONE));
             registry.register(TileColor.WOOD_FLOOR, getTileType("floor_wood", CollisionFlag.NONE));
             registry.register(TileColor.GARDEN_PATCH, getTileType("farm_plot", CollisionFlag.NONE));
+    }
+
+    /**
+     * Object colours added for the skilling content; textures come from each object's cache definition.
+     */
+    public void loadSkillingObjectTiles() {
+        var registry = TileColorRegistry.getInstance();
+        registry.register(TileColor.COAL_ROCK, new MineableRock("coal_rock", ObjectId.COAL_ROCK, null));
+        registry.register(TileColor.MITHRIL_ROCK, new MineableRock("mithril_rock", ObjectId.MITHRIL_ROCK, null));
+        registry.register(TileColor.FISHING_SPOT, new GameObjectTile("fishing_spot", ObjectId.FISHING_SPOT, null, CollisionFlag.FULL));
+        registry.register(TileColor.COOKING_FIRE, new GameObjectTile("cooking_fire", ObjectId.COOKING_FIRE, null, CollisionFlag.FULL));
+        registry.register(TileColor.FURNACE, new GameObjectTile("furnace", ObjectId.FURNACE, null, CollisionFlag.FULL));
+        registry.register(TileColor.ANVIL, new GameObjectTile("anvil", ObjectId.ANVIL, null, CollisionFlag.FULL));
+        registry.register(TileColor.SPINNING_WHEEL, new GameObjectTile("spinning_wheel", ObjectId.SPINNING_WHEEL, null, CollisionFlag.FULL));
     }
 }

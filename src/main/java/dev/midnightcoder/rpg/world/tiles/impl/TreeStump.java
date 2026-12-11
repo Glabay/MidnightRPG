@@ -11,7 +11,7 @@ import dev.midnightcoder.rpg.world.tiles.GameObjectTile;
  * @since 2026-05-20
  */
 public class TreeStump extends GameObjectTile {
-    public TreeStump(String id, Texture texture) {
-        super(id, texture, CollisionFlag.FULL);
+    public TreeStump(String id, int objectId, Texture texture) {
+        super(id, objectId, texture, CollisionFlag.FULL);
     }
 }

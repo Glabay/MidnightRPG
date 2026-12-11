@@ -10,7 +10,7 @@ import dev.midnightcoder.rpg.world.tiles.GameObjectTile;
  * @since 2026-05-20
  */
 public class Tree extends GameObjectTile {
-    public Tree(String id) {
-        super(id, null, CollisionFlag.FULL);
+    public Tree(String id, int objectId) {
+        super(id, objectId, null, CollisionFlag.FULL);
     }
 }

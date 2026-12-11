@@ -8,25 +8,17 @@ import dev.midnightcoder.engine.world.loader.MapLoader;
 import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.assets.tiles.TileColorRegistry;
 import dev.midnightcoder.rpg.entity.object.GameObject;
-import dev.midnightcoder.rpg.entity.object.impl.bushes.BushesBerryObject;
-import dev.midnightcoder.rpg.entity.object.impl.bushes.BushesObject;
-import dev.midnightcoder.rpg.entity.object.impl.mineable.*;
-import dev.midnightcoder.rpg.entity.object.impl.trees.MapleTreeObject;
-import dev.midnightcoder.rpg.entity.object.impl.trees.NormalTreeObject;
-import dev.midnightcoder.rpg.entity.object.impl.trees.OakTreeObject;
-import dev.midnightcoder.rpg.entity.object.impl.trees.WillowTreeObject;
-import dev.midnightcoder.rpg.entity.object.impl.trees.stump.*;
 import dev.midnightcoder.rpg.world.tiles.GameObjectTile;
-import dev.midnightcoder.rpg.world.tiles.impl.Bushes;
-import dev.midnightcoder.rpg.world.tiles.impl.MineableRock;
-import dev.midnightcoder.rpg.world.tiles.impl.Tree;
-import dev.midnightcoder.rpg.world.tiles.impl.TreeStump;
+import dev.midnightcoder.rpg.scene.impl.GameScreen;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -69,76 +61,39 @@ public class PngMapLoader extends MapLoader {
         return tileMap;
     }
 
+    @Override
     public void loadObjectMapFile(GameMap currentMap, String uuid) {
-        var cacheReader = CacheReader.getInstance();
-        var mapDefinition = cacheReader.getCacheManager().getMap(UUID.fromString(uuid));
-        var mapBytes = mapDefinition.getPngData();
-        BufferedImage image;
-        try {
-            image = ImageIO.read(new ByteArrayInputStream(mapBytes));
-            if (image == null)
-                throw new RuntimeException("Failed to load map image from bytes: " + uuid);
-        }
-        catch (Exception e) {
-            throw new RuntimeException("Failed to load object map file: " + uuid, e);
-        }
-        var width = image.getWidth();
-        var height = image.getHeight();
-        for (int x = 0; x < width; x++) {
-            for (int y = 0; y < height; y++) {
-                var pixel = image.getRGB(x, y);
-                var hexStr = String.format("0x%08X", pixel);
-                // based on the hexStr, fetch the applicable GameObject
-                var tileType = TileColorRegistry.getInstance().getTileType(hexStr);
-                if (tileType == null) continue;
-                // create a GameObject at the x, y
-                if (tileType instanceof GameObjectTile gameObject) {
-                    log.debug("Creating {} at ({}, {})", gameObject.getClass().getSimpleName(), x, y);
-                    // TODO: Figure out a better way to load these Objects
-                    switch (gameObject) {
-                        case MineableRock rock -> {
-                            switch (rock.getId()) {
-                                case "stone_rock" -> addObject(currentMap, new StoneRockObject(currentMap, new Vec2i(x, y)));
-                                case "copper_rock" -> addObject(currentMap, new CopperRockObject(currentMap, new Vec2i(x, y)));
-                                case "tin_rock" -> addObject(currentMap, new TinRockObject(currentMap, new Vec2i(x, y)));
-                                case "iron_rock" -> addObject(currentMap, new IronRockObject(currentMap, new Vec2i(x, y)));
-                                case "coal_rock" -> addObject(currentMap, new CoalRockObject(currentMap, new Vec2i(x, y)));
-                                case "mithril_rock" -> addObject(currentMap, new MithrilRockObject(currentMap, new Vec2i(x, y)));
-                            }
-                        }
-                        case TreeStump treeStump -> {
-                            switch (treeStump.getId()) {
-                                case "normal_stump" -> addObject(currentMap, new TreeStumpEntity(currentMap, new Vec2i(x, y)));
-                                case "normal_stump_pink" -> addObject(currentMap, new TreeStumpPinkObject(currentMap, new Vec2i(x, y)));
-                                case "normal_stump_orange" -> addObject(currentMap, new TreeStumpOrangeObject(currentMap, new Vec2i(x, y)));
-                                case "normal_stump_yellow" -> addObject(currentMap, new TreeStumpYellowObject(currentMap, new Vec2i(x, y)));
-                                case "normal_stump_red" -> addObject(currentMap, new TreeStumpRoseObject(currentMap, new Vec2i(x, y)));
-                                case "normal_stump_red2" -> addObject(currentMap, new TreeStumpTulipObject(currentMap, new Vec2i(x, y)));
-                            }
-                        }
-                        case Bushes bushes -> {
-                            switch (bushes.getId()) {
-                                case "normal_bush" -> addObject(currentMap, new BushesObject(currentMap, new Vec2i(x, y)));
-                                case "berry_bush" -> addObject(currentMap, new BushesBerryObject(currentMap, new Vec2i(x, y)));
-                            }
-                        }
-                        case Tree tree -> {
-                            switch (tree.getId()) {
-                                case "normal_tree" -> addObject(currentMap, new NormalTreeObject(currentMap, new Vec2i(x, y)));
-                                case "oak_tree" -> addObject(currentMap, new OakTreeObject(currentMap, new Vec2i(x, y)));
-                                case "maple_tree" -> addObject(currentMap, new MapleTreeObject(currentMap, new Vec2i(x, y)));
-                                case "willow_tree" -> addObject(currentMap, new WillowTreeObject(currentMap, new Vec2i(x, y)));
-                            }
-                        }
-                        default -> log.warn("Unknown Object type: {}", gameObject.getId());
-                    }
+        throw new UnsupportedOperationException("Use loadObjects(GameMap, String, GameScreen) instead");
+    }
+
+    /**
+     * Creates a {@link GameObject} for every pixel whose colour is registered to a cache object.
+     */
+    public List<GameObject> loadObjects(GameMap currentMap, String uuid, GameScreen gameScreen) {
+        var image = readMapImage(uuid);
+        var objects = new ArrayList<GameObject>();
+        for (int x = 0; x < image.getWidth(); x++) {
+            for (int y = 0; y < image.getHeight(); y++) {
+                var hexStr = String.format("0x%08X", image.getRGB(x, y));
+                if (TileColorRegistry.getInstance().getTileType(hexStr) instanceof GameObjectTile objectTile) {
+                    log.debug("Creating object {} at ({}, {})", objectTile.getObjectId(), x, y);
+                    objects.add(new GameObject(objectTile.getObjectId(), currentMap, new Vec2i(x, y), gameScreen));
                 }
             }
         }
+        return objects;
     }
 
-    @SuppressWarnings("unchecked")
-    private void addObject(GameMap currentMap, GameObject object) {
-        ((List<GameObject>) currentMap.getGameObjects()).add(object);
+    private BufferedImage readMapImage(String uuid) {
+        var mapBytes = CacheReader.getInstance().getCacheManager().getMap(UUID.fromString(uuid)).getPngData();
+        try {
+            var image = ImageIO.read(new ByteArrayInputStream(mapBytes));
+            if (image == null)
+                throw new IllegalStateException("Cached map is not a readable image: " + uuid);
+            return image;
+        }
+        catch (IOException e) {
+            throw new UncheckedIOException("Failed to read cached map: " + uuid, e);
+        }
     }
 }
