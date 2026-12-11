@@ -1,0 +1,38 @@
+plugins {
+    id 'application'
+    id 'org.openjfx.javafxplugin' version '0.1.0'
+}
+
+java {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(25))
+    }
+}
+
+javafx {
+    version = "21"
+    modules = [ 'javafx.controls', 'javafx.fxml', 'javafx.graphics' ]
+}
+
+group = 'dev.midnightcoder'
+version = '1.0-SNAPSHOT'
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation project(':midnight-cache')
+    implementation 'org.xerial:sqlite-jdbc:3.47.1.0'
+    runtimeOnly 'org.slf4j:slf4j-simple:2.0.17'
+}
+
+application {
+    mainModule = 'dev.midnightcoder.cache.tool'
+    mainClass = 'dev.midnightcoder.cache.tool.Main'
+}
+
+// The cache lives at midnight_cache/cache.db, relative to the project root.
+tasks.named('run') {
+    workingDir = rootProject.projectDir
+}
