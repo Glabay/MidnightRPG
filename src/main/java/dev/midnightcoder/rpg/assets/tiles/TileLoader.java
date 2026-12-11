@@ -64,6 +64,9 @@ public class TileLoader {
 
         var waterGrassNorthWest = getTextureFromSpriteSheet(groundTiles, new Vec2i(0, 0));
         var waterGrassNorth = getTextureFromSpriteSheet(groundTiles, new Vec2i(1, 0));
+        var waterGrassNorthEast = getTextureFromSpriteSheet(groundTiles, new Vec2i(2, 0));
+        var waterGrassSouthWest = getTextureFromSpriteSheet(groundTiles, new Vec2i(0, 2));
+        var waterGrassSouthEast = getTextureFromSpriteSheet(groundTiles, new Vec2i(2, 2));
 
         var waterGrassWest = getTextureFromSpriteSheet(groundTiles, new Vec2i(0, 1));
         var waterFull = getTextureFromSpriteSheet(groundTiles, new Vec2i(1, 1));
@@ -117,6 +120,9 @@ public class TileLoader {
             registry.register(TileColor.WATER_GRASS_EAST, new WaterTile("ground_water_grass_e", waterGrassEast));
             registry.register(TileColor.WATER_GRASS_SOUTH, new WaterTile("ground_water_grass_s", waterGrassSouth));
             registry.register(TileColor.WATER_GRASS_NORTH_WEST, new WaterTile("ground_water_grass_nw", waterGrassNorthWest));
+            registry.register(TileColor.WATER_GRASS_NORTH_EAST, new WaterTile("ground_water_grass_ne", waterGrassNorthEast));
+            registry.register(TileColor.WATER_GRASS_SOUTH_WEST, new WaterTile("ground_water_grass_sw", waterGrassSouthWest));
+            registry.register(TileColor.WATER_GRASS_SOUTH_EAST, new WaterTile("ground_water_grass_se", waterGrassSouthEast));
             registry.register(TileColor.DIRT_FULL, new GroundTile("ground_dirt_full", dirtFull));
             registry.register(TileColor.WATER_TILE, new WaterTile("water_full", waterFull));
             registry.register(TileColor.WATER_GRASS_NORTH_WEST_CORNER, new WaterTile("ground_water_grass_nw_corner", waterGrassNorthWestCorner));
