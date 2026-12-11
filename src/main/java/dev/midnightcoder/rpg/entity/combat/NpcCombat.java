@@ -4,8 +4,11 @@ import dev.midnightcoder.rpg.entity.mob.Mob;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.npc.monster.Monster;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
+import dev.midnightcoder.rpg.util.GameTick;
 
 /**
+ * NPCs fight in melee using the levels from their cache definition.
+ *
  * @author Glabay | Glabay-Studios
  * @project MidnightRPG
  * @social Discord: Glabay
@@ -13,7 +16,12 @@ import dev.midnightcoder.rpg.entity.skill.SkillType;
  */
 public class NpcCombat extends Combat {
     public NpcCombat(NPC owner) {
-        super(owner, DEFAULT_ATTACK_SPEED, DEFAULT_ATTACK_RANGE);
+        super(owner, GameTick.toUpdates(attackSpeedTicks(owner)), DEFAULT_ATTACK_RANGE);
+    }
+
+    private static int attackSpeedTicks(NPC owner) {
+        var def = owner.getDefinition();
+        return def != null && def.getAttackSpeed() > 0 ? def.getAttackSpeed() : 4;
     }
 
     @Override
@@ -23,8 +31,7 @@ public class NpcCombat extends Combat {
             return;
         }
 
-        int damage = calculateDamage();
-        target.applyHit(damage, getOwner());
+        deliverHit(target, calculateDamage());
 
         if (target.isDead())
             reset();
@@ -32,28 +39,16 @@ public class NpcCombat extends Combat {
 
     @Override
     public int calculateDamage() {
-        int maxHit = 1;
-        if (getOwner() instanceof Monster monster &&
-            monster.getSkillSet() != null
-        ) {
-            var atkSkill = monster.getSkillSet().getSkill(SkillType.ATTACK);
-            var strSkill = monster.getSkillSet().getSkill(SkillType.STRENGTH);
-            int atkLevel = atkSkill != null ? atkSkill.getLevel() : 1;
-            int strLevel = strSkill != null ? strSkill.getLevel() : 1;
-            maxHit = Math.max(1, (atkLevel + strLevel) / 2);
+        if (target == null) {
+            return 0;
         }
-        else if (getOwner() instanceof NPC npc &&
-            npc.getDefinition() != null
-        ) {
-            var def = npc.getDefinition();
-            if (def.getAttack() > 1 || def.getStrength() > 1) {
-                maxHit = Math.max(1, (def.getAttack() + def.getStrength()) / 2);
-            }
-            else if (def.getCombatLevel() > 0) {
-                maxHit = Math.max(1, def.getCombatLevel() / 2);
-            }
-        }
-        return RANDOM.nextInt(maxHit + 1);
+        var attacker = getOwner();
+        var effectiveAttack = CombatFormulas.effectiveLevel(attacker.getSkillLevel(SkillType.ATTACK), 0);
+        var attackRoll = CombatFormulas.roll(effectiveAttack, attacker.getCombatBonuses().attackBonus(CombatType.MELEE));
+        var chance = CombatFormulas.hitChance(attackRoll, defenceRoll(target, CombatType.MELEE));
+        var effectiveStrength = CombatFormulas.effectiveLevel(attacker.getSkillLevel(SkillType.STRENGTH), 0);
+        var maxHit = CombatFormulas.maxHit(effectiveStrength, attacker.getCombatBonuses().melee());
+        return CombatFormulas.rollDamage(RANDOM, chance, maxHit);
     }
 
     @Override

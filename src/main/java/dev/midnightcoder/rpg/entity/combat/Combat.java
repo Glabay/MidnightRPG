@@ -1,7 +1,9 @@
 package dev.midnightcoder.rpg.entity.combat;
 
-import dev.midnightcoder.engine.util.Vec2i;
+import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.entity.mob.Mob;
+import dev.midnightcoder.rpg.entity.skill.SkillType;
+import dev.midnightcoder.rpg.util.GameTick;
 
 import java.util.Random;
 
@@ -14,7 +16,7 @@ import java.util.Random;
 public abstract class Combat {
     public static final int DEFAULT_DEATH_DELAY = 4;
 
-    protected static final int DEFAULT_ATTACK_SPEED = 90;
+    protected static final int DEFAULT_ATTACK_SPEED = GameTick.toUpdates(4);
     protected static final int DEFAULT_ATTACK_RANGE = 1;
     protected static final Random RANDOM = new Random();
 
@@ -25,6 +27,10 @@ public abstract class Combat {
     protected int attackDelay;
     protected int attackRange;
 
+    /**
+     * @param attackSpeed updates between attacks
+     * @param attackRange reach in tiles
+     */
     public Combat(Mob owner, int attackSpeed, int attackRange) {
         this.owner = owner;
         this.attackSpeed = attackSpeed;
@@ -57,7 +63,7 @@ public abstract class Combat {
             if (canAttack(target)) {
                 if (attackDelay <= 0) {
                     attack(target);
-                    attackDelay = attackSpeed;
+                    attackDelay = getAttackSpeed();
                 }
             }
         }
@@ -73,12 +79,46 @@ public abstract class Combat {
         return isWithinAttackRange(target);
     }
 
+    /**
+     * Measures range in whole tiles between centres, so diagonally adjacent mobs are in melee range.
+     * Half a tile of slack absorbs mobs standing between tiles while they walk.
+     */
     public boolean isWithinAttackRange(Mob target) {
         if (target == null || getOwner() == null) {
             return false;
         }
-        double distance = Vec2i.getDistance(getOwner().getPosition(), target.getPosition());
-        return distance <= (attackRange << 5);
+        var dx = Math.abs(centerX(getOwner()) - centerX(target));
+        var dy = Math.abs(centerY(getOwner()) - centerY(target));
+        return Math.max(dx, dy) <= getAttackRange() * Tile.TILE_SIZE + Tile.TILE_SIZE / 2;
+    }
+
+    private static int centerX(Mob mob) {
+        return mob.getX() + mob.getWidth() / 2;
+    }
+
+    private static int centerY(Mob mob) {
+        return mob.getY() + mob.getHeight() / 2;
+    }
+
+    /**
+     * The defender's side of every hit roll: Defence level, defensive style and gear against the incoming combat type.
+     */
+    protected static int defenceRoll(Mob defender, CombatType incoming) {
+        var effectiveDefence = CombatFormulas.effectiveLevel(defender.getSkillLevel(SkillType.DEFENCE), defender.getDefenceStyleBoost());
+        return CombatFormulas.roll(effectiveDefence, defender.getCombatBonuses().defenceBonus(incoming));
+    }
+
+    /**
+     * Lands a hit on the target and lets it fight back.
+     */
+    protected void deliverHit(Mob target, int damage) {
+        if (target.isDead()) {
+            return;
+        }
+        target.applyHit(damage, getOwner());
+        if (target.getCombat() != null) {
+            target.getCombat().retaliate(getOwner());
+        }
     }
 
     public void retaliate(Mob attacker) {
@@ -88,9 +128,13 @@ public abstract class Combat {
         if (this.target == null || this.target.isDead()) {
             this.target = attacker;
             if (this.attackDelay <= 0) {
-                this.attackDelay = this.attackSpeed;
+                this.attackDelay = getAttackSpeed();
             }
         }
+    }
+
+    public int getDefenceStyleBoost() {
+        return 0;
     }
 
     public void reset() {
