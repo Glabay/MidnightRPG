@@ -18,6 +18,7 @@ repositories {
 dependencies {
     implementation(project(":MidnightEngine"))
     implementation(project(":midnight-cache"))
+    implementation(project(":midnight-shared"))
 
     implementation 'org.slf4j:slf4j-api:2.0.17'
 

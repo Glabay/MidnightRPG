@@ -1,11 +1,10 @@
 package dev.midnightcoder.rpg.entity.mob.npc.behaviors;
 
-import dev.midnightcoder.engine.entity.Direction;
-import dev.midnightcoder.engine.util.Boundary;
-import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.rpg.entity.mob.Mob;
 import dev.midnightcoder.rpg.entity.mob.npc.Behavior;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
+import dev.midnightcoder.shared.world.TilePoint;
+import dev.midnightcoder.shared.world.WalkGoal;
 
 import java.util.Random;
 
@@ -16,83 +15,39 @@ import java.util.Random;
  * @since 2026-05-07
  */
 public class WanderBehavior implements Behavior {
-    private final Random random = new Random();
-    private Boundary walkingBoundary;
+    /** An idle NPC sets off about once every four seconds. */
+    private static final int WANDER_CHANCE = 240;
+    private static final int DEFAULT_RADIUS = 4;
 
+    private final Random random = new Random();
+    private final TilePoint home;
+    private final int radius;
+
+    /**
+     * @param radius how many tiles from where it spawned the NPC picks places to walk to
+     */
     public WanderBehavior(NPC npc, int radius) {
-        this.walkingBoundary = new Boundary(
-            new Vec2i(npc.getPosition().getX() - radius >> 5, npc.getPosition().getY() - radius >> 5),
-            new Vec2i(npc.getPosition().getX() + radius >> 5, npc.getPosition().getY() + radius >> 5)
-        );
+        this.home = npc.getTile();
+        this.radius = Math.max(1, radius);
     }
 
     public WanderBehavior(NPC npc) {
-        this(npc, 4);
+        this(npc, DEFAULT_RADIUS);
     }
 
     @Override
     public void update(Mob mob, double delta) {
-        move((NPC) mob, delta);
+        wander((NPC) mob);
     }
 
-    private void rollForRandomDirection(NPC npc) {
-        var roll = random.nextDouble();
-        if (roll < 0.3) {
-            npc.getAvatar().setDirection(Direction.NORTH);
-            npc.getAvatar().animatedSprite.setFrames(npc.getAnimatedFrames(Direction.NORTH));
-        }
-        else if (roll > 0.3 && roll < 0.6) {
-            npc.getAvatar().setDirection(Direction.SOUTH);
-            npc.getAvatar().animatedSprite.setFrames(npc.getAnimatedFrames(Direction.SOUTH));
-        }
-        else if (roll > 0.6 && roll < 0.9) {
-            npc.getAvatar().setDirection(Direction.WEST);
-            npc.getAvatar().animatedSprite.setFrames(npc.getAnimatedFrames(Direction.WEST));
-        }
-        else if (roll > 0.9) {
-            npc.getAvatar().setDirection(Direction.EAST);
-            npc.getAvatar().animatedSprite.setFrames(npc.getAnimatedFrames(Direction.EAST));
-        }
-    }
-
-    private void move(NPC npc, double delta) {
-        if (random.nextDouble() < 0.04) {
-            rollForRandomDirection(npc);
-
-            var dx = (int) (npc.getAvatar().getMoveX() * npc.speed * delta);
-            var dy = (int) (npc.getAvatar().getMoveY() * npc.speed * delta);
-
-            move(npc, delta, dx, dy);
-        }
-    }
-
-    protected void move(Mob mob, double delta, Vec2i destination) {
-        // if we're close enough to the target
-        if (Vec2i.getDistance(mob.getPosition(), destination) <= Math.min(mob.getHeight(), mob.getWidth()))
+    /**
+     * Now and then, walks to a random tile near home.
+     */
+    protected void wander(NPC npc) {
+        if (!npc.isIdle() || random.nextInt(WANDER_CHANCE) != 0) {
             return;
-
-        var difX = destination.getX() - mob.getPosition().getX();
-        var difY = destination.getY() - mob.getPosition().getY();
-        var dx = (int) (Integer.signum(difX) * mob.speed * delta);
-        var dy = (int) (Integer.signum(difY) * mob.speed * delta);
-
-        move((NPC) mob, delta, dx, dy);
-    }
-
-    protected void move(NPC npc, double delta, int dx, int dy) {
-        var wasMoving = npc.moving;
-        npc.moving = npc.lastX != npc.getAvatar().getX() || npc.lastY != npc.getAvatar().getY();
-
-        if (npc.moving)
-            npc.getAvatar().animatedSprite.update(delta);
-        else if (wasMoving)
-            npc.getAvatar().animatedSprite.reset();
-
-        npc.getAvatar().setAvatarTexture(npc.getAvatar().animatedSprite.getCurrentFrame());
-
-        npc.lastX = npc.getAvatar().getX();
-        npc.lastY = npc.getAvatar().getY();
-
-        npc.getMovement().move(npc.getAvatar(), dx, dy);
+        }
+        var destination = home.step(random.nextInt(2 * radius + 1) - radius, random.nextInt(2 * radius + 1) - radius);
+        npc.walkTo(WalkGoal.tile(destination));
     }
 }

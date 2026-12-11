@@ -1,6 +1,5 @@
 package dev.midnightcoder.rpg.entity.combat;
 
-import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.entity.mob.Mob;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
 import dev.midnightcoder.rpg.util.GameTick;
@@ -80,24 +79,13 @@ public abstract class Combat {
     }
 
     /**
-     * Measures range in whole tiles between centres, so diagonally adjacent mobs are in melee range.
-     * Half a tile of slack absorbs mobs standing between tiles while they walk.
+     * Measures range in whole tiles between the mobs' tiles, so diagonally adjacent mobs are in melee range.
      */
     public boolean isWithinAttackRange(Mob target) {
         if (target == null || getOwner() == null) {
             return false;
         }
-        var dx = Math.abs(centerX(getOwner()) - centerX(target));
-        var dy = Math.abs(centerY(getOwner()) - centerY(target));
-        return Math.max(dx, dy) <= getAttackRange() * Tile.TILE_SIZE + Tile.TILE_SIZE / 2;
-    }
-
-    private static int centerX(Mob mob) {
-        return mob.getX() + mob.getWidth() / 2;
-    }
-
-    private static int centerY(Mob mob) {
-        return mob.getY() + mob.getHeight() / 2;
+        return getOwner().getTile().chebyshevDistance(target.getTile()) <= getAttackRange();
     }
 
     /**

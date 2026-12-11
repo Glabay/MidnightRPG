@@ -40,12 +40,15 @@ import dev.midnightcoder.rpg.util.MenuActionable;
 import dev.midnightcoder.rpg.util.RegionId;
 import dev.midnightcoder.rpg.world.Region;
 import dev.midnightcoder.rpg.world.World;
+import dev.midnightcoder.shared.world.TilePoint;
+import dev.midnightcoder.shared.world.WalkGoal;
 
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 /**
  * @author Glabay | Glabay-Studios
@@ -118,7 +121,7 @@ public class GameScreen extends Scene {
         else loadExistingGame();
         groundItemManager.switchRegion(currentRegionId());
         tutorial = new Tutorial(this);
-        player.setEntryCheck(tutorial::blocksEntry);
+        player.setExtraStepRule(tutorial::allowsStep);
         player.setRespawnHandler(this::respawnPlayer);
 
         // next we load the Heads-up Displays
@@ -195,13 +198,16 @@ public class GameScreen extends Scene {
         applyPendingRegionChange();
     }
 
+    /**
+     * Crosses into the next region once the player stops on the map's edge, so a route that only runs along the
+     * edge doesn't carry them over by accident.
+     */
     private void checkRegionCrossing() {
-        if (!(currentMap instanceof Region region) || pendingRegionChange != null) {
+        if (!(currentMap instanceof Region region) || pendingRegionChange != null || player.isWalking()) {
             return;
         }
-        var tileX = (player.getX() + player.getAvatar().getWidth() / 2) / Tile.TILE_SIZE;
-        var tileY = (player.getY() + player.getAvatar().getHeight() / 2) / Tile.TILE_SIZE;
-        world.crossingFrom(region, tileX, tileY).ifPresent(destination -> pendingRegionChange = destination);
+        var tile = player.getTile();
+        world.crossingFrom(region, tile.x(), tile.y()).ifPresent(destination -> pendingRegionChange = destination);
     }
 
     /**
@@ -307,23 +313,22 @@ public class GameScreen extends Scene {
     }
 
     public void spawnObject(GameObject object) {
-        getMapObjects().add(object);
+        currentRegion().addObject(object);
     }
 
     /**
      * @param object the object to take out of the world; {@code null} is ignored
      */
     public void removeObject(GameObject object) {
-        getMapObjects().remove(object);
+        currentRegion().removeObject(object);
     }
 
     public boolean isObjectAt(Vec2i tile) {
-        return getMapObjects().stream().anyMatch(object -> object.getPosition().equals(tile));
+        return currentRegion().getGameObjects().stream().anyMatch(object -> object.getPosition().equals(tile));
     }
 
-    @SuppressWarnings("unchecked")
-    private List<GameObject> getMapObjects() {
-        return (List<GameObject>) currentMap.getGameObjects();
+    private Region currentRegion() {
+        return (Region) currentMap;
     }
 
     private void handleEntityClicks() {
@@ -387,7 +392,56 @@ public class GameScreen extends Scene {
         if (player.contains(worldX, worldY)) {
             onEntityClicked(player, mouseB);
             mousePressed = true;
+            return;
         }
+
+        if (mouseB == MouseEvent.BUTTON1) {
+            walkToClickedTile(worldX, worldY);
+            mousePressed = true;
+        }
+    }
+
+    private void walkToClickedTile(int worldX, int worldY) {
+        var tile = new TilePoint(worldX / Tile.TILE_SIZE, worldY / Tile.TILE_SIZE);
+        if (!currentRegion().getCollisionMap().inBounds(tile.x(), tile.y())) {
+            return;
+        }
+        var from = player.getTile();
+        tutorial.blocksEntry(from.x(), from.y(), tile.x(), tile.y());
+        player.walkHere(tile);
+    }
+
+    /**
+     * Options that do something to a thing in the world walk the player over to it first. Examining works from
+     * anywhere, and attacking closes the distance as the fight needs: right up for melee, only into range for
+     * bows and spells.
+     */
+    private MenuActionable walkingFirst(Entity entity, MenuActionable action) {
+        var goal = walkGoal(entity);
+        if (goal == null) {
+            return action;
+        }
+        return option -> {
+            if (option.equalsIgnoreCase("examine") || option.equalsIgnoreCase("attack")) {
+                action.handleMenuOption(option);
+                return;
+            }
+            player.interact(goal, () -> action.handleMenuOption(option));
+        };
+    }
+
+    /**
+     * @return where to stand to use the entity, or {@code null} when using it needs no walking
+     */
+    private Supplier<WalkGoal> walkGoal(Entity entity) {
+        return switch (entity) {
+            case NPC npc -> () -> WalkGoal.beside(npc.getTile(), 1);
+            case GameObject object -> () -> WalkGoal.beside(
+                new TilePoint(object.getPosition().getX(), object.getPosition().getY()), object.getDefinition().getSize());
+            case GroundItem item -> () -> WalkGoal.tile(
+                new TilePoint(item.getTilePosition().getX(), item.getTilePosition().getY()));
+            default -> null;
+        };
     }
 
     private void onEntityClicked(Entity entity, int button) {
@@ -408,9 +462,9 @@ public class GameScreen extends Scene {
 
             menuOpts.removeIf(s -> s == null || s.isBlank());
 
-            MenuActionable action = entity instanceof GroundItem groundItem
+            MenuActionable action = walkingFirst(entity, entity instanceof GroundItem groundItem
                 ? option -> groundItem.handleMenuOption(option, this)
-                : entity;
+                : entity);
             contextMenu.setPosition(new Vec2i(mouse.getX(), mouse.getY()))
                 .newMenu()
                 .forEntity(entity)
@@ -422,7 +476,8 @@ public class GameScreen extends Scene {
         else if (button == MouseEvent.BUTTON1) {
             player.setSelectedEntity(entity);
             if (entity instanceof GroundItem groundItem) {
-                groundItem.getDefaultOption().ifPresent(option -> groundItem.handleMenuOption(option, this));
+                MenuActionable pickUp = walkingFirst(groundItem, option -> groundItem.handleMenuOption(option, this));
+                groundItem.getDefaultOption().ifPresent(pickUp::handleMenuOption);
             }
         }
     }
@@ -602,7 +657,7 @@ public class GameScreen extends Scene {
         // Generate the World
         var island = world.region(RegionId.TUTORIAL_ISLAND);
         currentMap = island;
-        player = new Player("Glabay", currentMap, input, gameServices);
+        player = new Player("Glabay", currentMap, gameServices);
         var arrival = world.arrivalPoint(RegionId.TUTORIAL_ISLAND).tile();
         player.moveTo(island, island.nearestWalkable(arrival));
     }
@@ -625,10 +680,13 @@ public class GameScreen extends Scene {
 
         // Generate the World
         currentMap = world.region(gameServices.saveManager().loadRegionId());
-        player = new Player(savedProfile.username(), currentMap, input, gameServices);
+        player = new Player(savedProfile.username(), currentMap, gameServices);
 
         // Restore all saved state
         player.loadPlayerSettings(savedProfile);
+        // An object may stand where the player was saved, such as a fire they lit.
+        var region = currentRegion();
+        player.moveTo(region, region.nearestWalkable(player.getTilePosition()));
         gameServices.saveManager().loadBank(player.getBank());
         gameServices.saveManager().loadTutorial(player.getTutorialProgress());
     }

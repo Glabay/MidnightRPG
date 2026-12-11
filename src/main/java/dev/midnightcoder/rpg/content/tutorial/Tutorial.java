@@ -136,7 +136,15 @@ public class Tutorial {
     }
 
     /**
-     * Movement check for the player: stops them walking into an area the tutorial hasn't opened yet.
+     * Step rule for the player's walking: never into an area the tutorial hasn't opened yet. Pathfinding asks this
+     * for many tiles, so unlike {@link #blocksEntry} it says nothing to the player.
+     */
+    public boolean allowsStep(int fromTileX, int fromTileY, int toTileX, int toTileY) {
+        return !onIsland() || getProgress().lockedZoneEntered(fromTileX, fromTileY, toTileX, toTileY) == null;
+    }
+
+    /**
+     * Checks a place the player asked to go, telling them when it is in an area the tutorial hasn't opened yet.
      */
     public boolean blocksEntry(int fromTileX, int fromTileY, int toTileX, int toTileY) {
         if (!onIsland()) {

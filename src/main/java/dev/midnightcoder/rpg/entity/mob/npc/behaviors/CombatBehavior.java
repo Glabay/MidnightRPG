@@ -1,6 +1,5 @@
 package dev.midnightcoder.rpg.entity.mob.npc.behaviors;
 
-import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.rpg.entity.mob.Mob;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.npc.monster.Monster;
@@ -19,7 +18,8 @@ public class CombatBehavior extends WanderBehavior {
     }
 
     @Override
-    public void update(Mob npc, double delta) {
+    public void update(Mob mob, double delta) {
+        var npc = (NPC) mob;
         Mob target = null;
         if (npc instanceof Monster monster)
             target = monster.getTarget();
@@ -33,16 +33,19 @@ public class CombatBehavior extends WanderBehavior {
                 if (npc.getCombat() != null)
                     npc.getCombat().setTarget(null);
             }
-            super.update(npc, delta);
+            wander(npc);
             return;
         }
-
+        if (!npc.isReadyToStep()) {
+            return;
+        }
         // Stop on the same reach check the attack uses, or the NPC can halt just short of hitting a ranged attacker.
         var combat = npc.getCombat();
         if (combat != null && combat.isWithinAttackRange(target)) {
+            npc.stopWalking();
             return;
         }
-        move(npc, delta, target.getPosition());
+        npc.stepToward(target.getTile());
     }
 
     @Override

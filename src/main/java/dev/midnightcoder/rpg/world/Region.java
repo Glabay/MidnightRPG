@@ -12,6 +12,7 @@ import dev.midnightcoder.rpg.assets.PngMapLoader;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.object.GameObject;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.shared.world.CollisionMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,6 +36,7 @@ public class Region extends GameMap {
     private final RegionDefinition definition;
     private final List<NPC> npcs = new ArrayList<>();
     private final List<GameObject> gameObjects = new ArrayList<>();
+    private final CollisionMap collisionMap;
 
     public Region(RegionDefinition definition, GameScreen gameScreen, GameServices gameServices) {
         this.definition = definition;
@@ -44,6 +46,7 @@ public class Region extends GameMap {
         gameObjects.addAll(mapLoader.loadObjects(this, definition.getObjectMapId(), gameScreen));
         mapWidth = tileMap.width;
         mapHeight = tileMap.height;
+        collisionMap = buildCollisionMap();
         camera = new Camera2D(WindowConfig.getWindowWidth(), WindowConfig.getWindowHeight(),
             mapWidth * Tile.TILE_SIZE, mapHeight * Tile.TILE_SIZE);
 
@@ -51,6 +54,46 @@ public class Region extends GameMap {
         for (var spawn : gameServices.cacheReader().getNpcSpawns(definition.getId())) {
             npcs.add(factory.create(spawn, this));
         }
+    }
+
+    /**
+     * Ground that isn't open, or has no tile at all, can't be walked on; every object blocks its tiles too.
+     */
+    private CollisionMap buildCollisionMap() {
+        var map = new CollisionMap(mapWidth, mapHeight);
+        for (var x = 0; x < mapWidth; x++) {
+            for (var y = 0; y < mapHeight; y++) {
+                var tile = tileMap.getTile(x, y);
+                map.setGroundBlocked(x, y, tile == null || tile.type().getCollisionFlags() != CollisionFlag.NONE.getMask());
+            }
+        }
+        gameObjects.forEach(object -> block(map, object));
+        return map;
+    }
+
+    private static void block(CollisionMap map, GameObject object) {
+        map.addObject(object.getPosition().getX(), object.getPosition().getY(), object.getDefinition().getSize());
+    }
+
+    /** Puts an object in the region, blocking the tiles it stands on. */
+    public void addObject(GameObject object) {
+        gameObjects.add(object);
+        block(collisionMap, object);
+    }
+
+    /**
+     * Takes an object out of the region, freeing its tiles.
+     *
+     * @param object the object to remove; one that isn't in the region is ignored
+     */
+    public void removeObject(GameObject object) {
+        if (gameObjects.remove(object)) {
+            collisionMap.removeObject(object.getPosition().getX(), object.getPosition().getY(), object.getDefinition().getSize());
+        }
+    }
+
+    public CollisionMap getCollisionMap() {
+        return collisionMap;
     }
 
     public RegionDefinition getDefinition() {
@@ -62,11 +105,10 @@ public class Region extends GameMap {
     }
 
     /**
-     * @return true when the ground at the tile can be walked on
+     * @return true when the ground at the tile can be walked on and no object stands there
      */
     public boolean isWalkable(int tileX, int tileY) {
-        var tile = tileMap.getTile(tileX, tileY);
-        return tile != null && tile.type().getCollisionFlags() == CollisionFlag.NONE.getMask();
+        return collisionMap.isWalkable(tileX, tileY);
     }
 
     /**
@@ -92,6 +134,10 @@ public class Region extends GameMap {
         return npcs;
     }
 
+    /**
+     * @return the region's objects; add and remove them through {@link #addObject} and {@link #removeObject}, which
+     * keep the collision map in step
+     */
     @Override
     public List<GameObject> getGameObjects() {
         return gameObjects;

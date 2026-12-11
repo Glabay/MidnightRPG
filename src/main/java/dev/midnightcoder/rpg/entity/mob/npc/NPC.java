@@ -14,10 +14,12 @@ import dev.midnightcoder.rpg.entity.combat.NpcCombat;
 import dev.midnightcoder.rpg.entity.ground.GroundItem;
 import dev.midnightcoder.rpg.entity.mob.Mob;
 import dev.midnightcoder.rpg.entity.mob.NpcAvatar;
+import dev.midnightcoder.rpg.entity.mob.TileMotion;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
 import dev.midnightcoder.rpg.util.GameTick;
+import dev.midnightcoder.shared.world.TilePoint;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,7 +39,6 @@ import static dev.midnightcoder.rpg.entity.combat.Combat.DEFAULT_DEATH_DELAY;
 public class NPC extends Mob {
     private static final Logger log = LoggerFactory.getLogger(NPC.class);
     private final NpcAvatar avatar;
-    private final NpcMovement movement;
     private final GameMap currentMap;
     private final Vec2i spawnPosition;
     private final NPCDefinition definition;
@@ -49,12 +50,13 @@ public class NPC extends Mob {
     private boolean despawned = false;
     private int respawnTimer;
     private NPCDropTable dropTable;
+    private boolean animating;
 
     public NPC(int id, Vec2i position, GameMap currentMap, NpcManager npcManager, GameScreen gameScreen, DropManager dropManager) {
         this.id = id;
-        this.movement = new NpcMovement(currentMap.getTileMap());
         this.spawnPosition = position;
-        this.avatar = new NpcAvatar(spawnPosition, movement, currentMap);
+        this.motion = new TileMotion(TileMotion.fromPixels(position.getX(), position.getY()));
+        this.avatar = new NpcAvatar(spawnPosition, currentMap);
         this.currentMap = currentMap;
         this.definition = npcManager.getDefinition(id);
         this.gameScreen = gameScreen;
@@ -69,8 +71,6 @@ public class NPC extends Mob {
             getAvatar().setAvatarTexture(getAvatar().animatedSprite.getCurrentFrame());
         }
 
-        this.lastX = getAvatar().getX();
-        this.lastY = getAvatar().getY();
         this.deathDelay = GameTick.toUpdates(definition.getDeathDelay() > 0 ? definition.getDeathDelay() : DEFAULT_DEATH_DELAY);
         this.combat = new NpcCombat(this);
         this.combatStats = new CombatStats(getMaxHealth());
@@ -122,6 +122,54 @@ public class NPC extends Mob {
 
         behaviors.forEach(behavior ->
             behavior.update(this, delta));
+        updateMotion(delta);
+    }
+
+    private void updateMotion(double delta) {
+        motion.update(stepRule()).ifPresent(this::face);
+        avatar.setPosition(motion.pixelX(), motion.pixelY());
+        var sprite = avatar.animatedSprite;
+        if (motion.isMoving()) {
+            sprite.update(delta);
+        }
+        else if (animating) {
+            sprite.reset();
+        }
+        animating = motion.isMoving();
+        avatar.setAvatarTexture(sprite.getCurrentFrame());
+    }
+
+    private void face(Direction direction) {
+        avatar.setDirection(direction);
+        avatar.animatedSprite.setFrames(getAnimatedFrames(direction));
+    }
+
+    /** @return true when the last step has finished and nothing else is queued, so a behaviour may plan a walk */
+    public boolean isIdle() {
+        return motion.isReadyToStep() && !motion.hasRoute();
+    }
+
+    /** @return true when the last step has finished, so the NPC may take another */
+    public boolean isReadyToStep() {
+        return motion.isReadyToStep();
+    }
+
+    /**
+     * Takes one step straight at a tile: diagonally if it can, otherwise along whichever axis is open. NPCs don't
+     * plan a way around things in their path, so one can be kept at bay behind a rock.
+     */
+    public void stepToward(TilePoint target) {
+        var dx = Integer.signum(target.x() - getTile().x());
+        var dy = Integer.signum(target.y() - getTile().y());
+        var rule = stepRule();
+        for (var step : new int[][] {{dx, dy}, {dx, 0}, {0, dy}}) {
+            var next = getTile().step(step[0], step[1]);
+            var moves = step[0] != 0 || step[1] != 0;
+            if (moves && rule.canStep(getTile().x(), getTile().y(), next.x(), next.y())) {
+                motion.walk(List.of(next));
+                return;
+            }
+        }
     }
 
     @Override
@@ -135,6 +183,7 @@ public class NPC extends Mob {
     @Override
     public void onDeath() {
         super.onDeath();
+        motion.stop();
         if (combat != null) {
             combat.reset();
         }
@@ -160,10 +209,8 @@ public class NPC extends Mob {
      * Brings the NPC back at full health where it first spawned. NPCs with no respawn time stay despawned.
      */
     protected void respawn() {
-        getAvatar().setX(spawnPosition.getX());
-        getAvatar().setY(spawnPosition.getY());
-        lastX = spawnPosition.getX();
-        lastY = spawnPosition.getY();
+        motion.teleport(TileMotion.fromPixels(spawnPosition.getX(), spawnPosition.getY()));
+        avatar.setPosition(motion.pixelX(), motion.pixelY());
         combatStats.setCurrentHealth(getMaxHealth());
         lastAttacker = null;
         dying = false;
@@ -230,10 +277,6 @@ public class NPC extends Mob {
 
     public Vec2i getSpawnPosition() {
         return spawnPosition;
-    }
-
-    public NpcMovement getMovement() {
-        return movement;
     }
 
     public int getId() {

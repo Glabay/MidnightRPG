@@ -1,5 +1,6 @@
 package dev.midnightcoder.rpg.save;
 
+import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.content.tutorial.TutorialStep;
 import dev.midnightcoder.rpg.content.tutorial.TutorialProgress;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
@@ -391,8 +392,9 @@ public class SaveManager {
             // Save position
             try (PreparedStatement ps = connection.prepareStatement(
                     "INSERT INTO position (x, y) VALUES (?, ?)")) {
-                ps.setInt(1, player.getX());
-                ps.setInt(2, player.getY());
+                // The tile, not the drawn position, which may be part-way through a step.
+                ps.setInt(1, player.getTile().x() * Tile.TILE_SIZE);
+                ps.setInt(2, player.getTile().y() * Tile.TILE_SIZE);
                 ps.executeUpdate();
             }
 

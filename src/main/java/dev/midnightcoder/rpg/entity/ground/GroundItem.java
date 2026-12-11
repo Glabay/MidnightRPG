@@ -51,6 +51,11 @@ public class GroundItem extends Entity {
         return this;
     }
 
+    /** @return the tile the item lies on */
+    public Vec2i getTilePosition() {
+        return position;
+    }
+
     public GroundItem at(Vec2i position) {
         this.position = position;
         this.worldX = position.getX() * Tile.TILE_SIZE;

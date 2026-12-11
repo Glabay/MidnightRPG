@@ -11,6 +11,11 @@ import dev.midnightcoder.rpg.entity.combat.HealthBar;
 import dev.midnightcoder.rpg.entity.combat.Hitsplat;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
 import dev.midnightcoder.rpg.util.GameTick;
+import dev.midnightcoder.rpg.world.Region;
+import dev.midnightcoder.shared.world.PathFinder;
+import dev.midnightcoder.shared.world.StepRule;
+import dev.midnightcoder.shared.world.TilePoint;
+import dev.midnightcoder.shared.world.WalkGoal;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -24,12 +29,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public abstract class Mob extends Entity {
     private static final int HEALTH_BAR_UPDATES = GameTick.toUpdates(10);
 
-    public int speed = 3;
-    public int lastX = -1;
-    public int lastY = -1;
+    /** Allows no step at all, for a mob that isn't in a region. */
+    private static final StepRule NOWHERE = (fromX, fromY, toX, toY) -> false;
 
-    public boolean moving = false;
-
+    protected TileMotion motion;
     protected CombatStats combatStats;
     protected Combat combat;
     protected Mob lastAttacker;
@@ -158,6 +161,42 @@ public abstract class Mob extends Entity {
 
     public Vec2i getPosition() {
         return new Vec2i(getX(), getY());
+    }
+
+    /** @return the tile the mob stands on, or is stepping onto */
+    public TilePoint getTile() {
+        return motion.tile();
+    }
+
+    public Vec2i getTilePosition() {
+        return new Vec2i(getTile().x(), getTile().y());
+    }
+
+    /** @return true while the mob is between tiles or has more of a route to walk */
+    public boolean isWalking() {
+        return motion.isMoving() || motion.hasRoute();
+    }
+
+    /**
+     * Sets off on the shortest route to the goal, or toward it as far as the way allows. The route replaces any
+     * walk under way.
+     */
+    public void walkTo(WalkGoal goal) {
+        if (getCurrentMap() instanceof Region region) {
+            motion.walk(PathFinder.find(stepRule(), region.getMapWidth(), region.getMapHeight(), getTile(), goal));
+        }
+    }
+
+    /** Stops walking after the step under way. */
+    public void stopWalking() {
+        motion.stop();
+    }
+
+    /**
+     * @return where this mob may step: the region's open ground by default
+     */
+    protected StepRule stepRule() {
+        return getCurrentMap() instanceof Region region ? region.getCollisionMap() : NOWHERE;
     }
 
     public CombatStats getCombatStats() {

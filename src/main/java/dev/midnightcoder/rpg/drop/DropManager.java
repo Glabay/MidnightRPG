@@ -1,7 +1,6 @@
 package dev.midnightcoder.rpg.drop;
 
 import dev.midnightcoder.cache.model.NpcDropDefinition;
-import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.rpg.entity.ground.GroundItem;
 import dev.midnightcoder.rpg.entity.ground.GroundItemManager;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
@@ -98,7 +97,7 @@ public class DropManager {
 
         var items = table.rollDrops();
         var groundItems = new ArrayList<GroundItem>();
-        var tilePos = new Vec2i(npc.getX() >> 5, npc.getY() >> 5);
+        var tilePos = npc.getTilePosition();
 
         for (var item : items) {
             GroundItem groundItem = GroundItem.of(item)

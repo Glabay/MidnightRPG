@@ -4,12 +4,10 @@ import dev.midnightcoder.rpg.assets.CacheImages;
 import dev.midnightcoder.rpg.entity.combat.CombatTimer;
 import dev.midnightcoder.rpg.content.tutorial.TutorialProgress;
 import dev.midnightcoder.engine.entity.Direction;
-import dev.midnightcoder.engine.input.keyboard.KeyboardInputManager;
 import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.engine.renderer.graphics.TextureFactory;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.world.GameMap;
-import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.GameServices;
 import dev.midnightcoder.rpg.content.skills.SkillingAction;
 import dev.midnightcoder.rpg.content.skills.SkillingIndicator;
@@ -20,6 +18,7 @@ import dev.midnightcoder.rpg.entity.combat.CombatStats;
 import dev.midnightcoder.rpg.entity.combat.PlayerCombat;
 import dev.midnightcoder.rpg.entity.mob.Mob;
 import dev.midnightcoder.rpg.entity.mob.PlayerAvatar;
+import dev.midnightcoder.rpg.entity.mob.TileMotion;
 import dev.midnightcoder.rpg.entity.skill.SkillSet;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
 import dev.midnightcoder.rpg.inventory.container.Backpack;
@@ -30,14 +29,18 @@ import dev.midnightcoder.rpg.item.Item;
 import dev.midnightcoder.rpg.item.WearRequirement;
 import dev.midnightcoder.rpg.save.SavedProfile;
 import dev.midnightcoder.rpg.ui.interfaces.Inventory;
+import dev.midnightcoder.shared.world.StepRule;
+import dev.midnightcoder.shared.world.TilePoint;
+import dev.midnightcoder.shared.world.WalkGoal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.awt.event.KeyEvent;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 /**
  * @author Glabay | Glabay-Studios
@@ -52,8 +55,6 @@ public class Player extends Mob {
 
     private final Deque<String> messages = new ArrayDeque<>();
     private final PlayerAvatar playerAvatar;
-    private final PlayerMovement playerMovement;
-    private final KeyboardInputManager input;
     private final PlayerProfile profile;
     private final SkillSet skillSet;
     private final Backpack backpack;
@@ -70,14 +71,25 @@ public class Player extends Mob {
     private Inventory currentInventoryView;
     private DialogueSession dialogueSession;
     private SkillingAction skillingAction;
+    private StepRule extraStepRule = (fromX, fromY, toX, toY) -> true;
+    private Interaction interaction;
+    private boolean animating;
 
-    public Player(String username, GameMap currentMap, KeyboardInputManager input, GameServices gameServices) {
-        this.input = input;
+    /**
+     * Something the player walks over to do, such as talking to an NPC or cutting a tree.
+     *
+     * @param goal where to stand, asked again every step since the target may move
+     * @param action what to do on arriving, or once the player can get no closer
+     */
+    private record Interaction(Supplier<WalkGoal> goal, Runnable action) {
+    }
+
+    public Player(String username, GameMap currentMap, GameServices gameServices) {
         this.spawnPosition = new Vec2i(37 << 5, 50 << 5);
         this.gameServices = gameServices;
 
-        playerMovement = new PlayerMovement(currentMap.getTileMap());
-        playerAvatar = new PlayerAvatar(spawnPosition, currentMap, this.input, playerMovement);
+        motion = new TileMotion(TileMotion.fromPixels(spawnPosition.getX(), spawnPosition.getY()));
+        playerAvatar = new PlayerAvatar(spawnPosition, currentMap);
         profile = new PlayerProfile(username);
         skillSet = new SkillSet(this);
         backpack = new Backpack();
@@ -145,38 +157,90 @@ public class Player extends Mob {
     }
 
     private void updateMovement(double delta) {
-        if (input.isKeyHeld(KeyEvent.VK_SHIFT))
-            speed = 4; // running
-        else
-            speed = 3;
+        if (motion.isReadyToStep()) {
+            planNextStep();
+        }
+        motion.update(stepRule()).ifPresent(playerAvatar::face);
+        playerAvatar.setPosition(motion.pixelX(), motion.pixelY());
+        animateWalking(delta);
+    }
 
-        var dx = (int) (getAvatar().getMoveX() * speed * delta);
-        var dy = (int) (getAvatar().getMoveY() * speed * delta);
-        if (dx != 0 || dy != 0) {
-            // Walking away yourself cancels whatever you were doing.
-            stopSkilling();
-            getCombat().reset();
+    private void animateWalking(double delta) {
+        var sprite = getAvatar().animatedSprite;
+        if (motion.isMoving()) {
+            sprite.update(delta);
+        }
+        else if (animating) {
+            sprite.reset();
+        }
+        animating = motion.isMoving();
+        getAvatar().setAvatarTexture(sprite.getCurrentFrame());
+    }
+
+    /**
+     * Between steps, heads for whatever the player is doing: an interaction they clicked, or their combat target.
+     */
+    private void planNextStep() {
+        if (interaction != null) {
+            followInteraction();
         }
         else {
-            var step = stepTowardCombatTarget();
-            dx = step.getX();
-            dy = step.getY();
+            chaseCombatTarget();
         }
+    }
 
-        var wasMoving = moving;
-        moving = lastX != getAvatar().getX() || lastY != getAvatar().getY();
+    private void followInteraction() {
+        var goal = interaction.goal().get();
+        if (!goal.isReachedAt(getTile().x(), getTile().y())) {
+            walkTo(goal);
+            if (motion.hasRoute()) {
+                return;
+            }
+        }
+        // Arrived, or can get no closer: the action itself says when the player is too far away.
+        var action = interaction.action();
+        interaction = null;
+        action.run();
+    }
 
-        if (moving)
-            getAvatar().animatedSprite.update(delta);
-        else if (wasMoving)
-            getAvatar().animatedSprite.reset();
+    private void chaseCombatTarget() {
+        var target = getCombat().getTarget();
+        if (target == null || target.isDead()) {
+            return;
+        }
+        if (getCombat().isWithinAttackRange(target)) {
+            motion.stop();
+            return;
+        }
+        walkTo(WalkGoal.withinRange(target.getTile(), 1, getCombat().getAttackRange()));
+    }
 
-        getAvatar().setAvatarTexture(getAvatar().animatedSprite.getCurrentFrame());
+    /**
+     * Walks to a tile the player clicked, or as near as the way allows. Walking off yourself cancels whatever you
+     * were doing.
+     */
+    public void walkHere(TilePoint tile) {
+        cancelActions();
+        walkTo(WalkGoal.tile(tile));
+    }
 
-        lastX = getAvatar().getX();
-        lastY = getAvatar().getY();
+    /**
+     * Walks to where the goal says to stand, then runs the action, replacing whatever the player was doing.
+     */
+    public void interact(Supplier<WalkGoal> goal, Runnable action) {
+        cancelActions();
+        interaction = new Interaction(goal, action);
+    }
 
-        playerMovement.move(getAvatar(), dx, dy);
+    private void cancelActions() {
+        interaction = null;
+        stopSkilling();
+        getCombat().reset();
+    }
+
+    @Override
+    protected StepRule stepRule() {
+        return super.stepRule().and(extraStepRule);
     }
 
     @Override
@@ -251,10 +315,8 @@ public class Player extends Mob {
         }
 
         // Restore position
-        playerAvatar.setX(savedProfile.positionX());
-        playerAvatar.setY(savedProfile.positionY());
-        lastX = savedProfile.positionX();
-        lastY = savedProfile.positionY();
+        motion.teleport(TileMotion.fromPixels(savedProfile.positionX(), savedProfile.positionY()));
+        playerAvatar.setPosition(motion.pixelX(), motion.pixelY());
 
         // Restore current health
         combatStats.setCurrentHealth(savedProfile.currentHealth());
@@ -321,10 +383,10 @@ public class Player extends Mob {
     }
 
     /**
-     * @param entryCheck extra rule for which tiles the player may walk onto, such as the tutorial's locked areas
+     * @param rule extra rule for which tiles the player may walk onto, such as the tutorial's locked areas
      */
-    public void setEntryCheck(PlayerMovement.EntryCheck entryCheck) {
-        playerMovement.setEntryCheck(entryCheck);
+    public void setExtraStepRule(StepRule rule) {
+        this.extraStepRule = Objects.requireNonNull(rule);
     }
 
     public Bank getBank() {
@@ -370,10 +432,9 @@ public class Player extends Mob {
      */
     public void moveTo(GameMap map, Vec2i tile) {
         playerAvatar.moveToMap(map);
-        playerAvatar.setX(tile.getX() << 5);
-        playerAvatar.setY(tile.getY() << 5);
-        lastX = playerAvatar.getX();
-        lastY = playerAvatar.getY();
+        interaction = null;
+        motion.teleport(new TilePoint(tile.getX(), tile.getY()));
+        playerAvatar.setPosition(motion.pixelX(), motion.pixelY());
         playerAvatar.updateHitbox();
         map.getCamera().follow(getX() + playerAvatar.getWidth() / 2f, getY() + playerAvatar.getHeight() / 2f);
     }
@@ -391,10 +452,8 @@ public class Player extends Mob {
             respawnHandler.run();
         }
         else if (playerAvatar != null && spawnPosition != null) {
-            playerAvatar.setX(spawnPosition.getX());
-            playerAvatar.setY(spawnPosition.getY());
-            lastX = spawnPosition.getX();
-            lastY = spawnPosition.getY();
+            motion.teleport(TileMotion.fromPixels(spawnPosition.getX(), spawnPosition.getY()));
+            playerAvatar.setPosition(motion.pixelX(), motion.pixelY());
         }
         if (combatStats != null) {
             combatStats.heal(getMaxHealth(), getMaxHealth());
@@ -448,29 +507,16 @@ public class Player extends Mob {
     }
 
     /**
-     * A small step toward an out-of-range combat target, or no movement.
-     */
-    private Vec2i stepTowardCombatTarget() {
-        var target = getCombat().getTarget();
-        if (target == null || target.isDead() || getCombat().isWithinAttackRange(target)) {
-            return new Vec2i(0, 0);
-        }
-        var diffX = (target.getX() + target.getWidth() / 2) - (getX() + getWidth() / 2);
-        var diffY = (target.getY() + target.getHeight() / 2) - (getY() + getHeight() / 2);
-        return new Vec2i(
-            Integer.signum(diffX) * Math.min(speed, Math.abs(diffX)),
-            Integer.signum(diffY) * Math.min(speed, Math.abs(diffY))
-        );
-    }
-
-    /**
      * Steps one tile west, or east when west is blocked, so the player isn't left standing in a fire they just lit.
      */
     public void stepAside() {
-        var startX = playerAvatar.getX();
-        playerMovement.move(playerAvatar, -Tile.TILE_SIZE, 0);
-        if (playerAvatar.getX() == startX) {
-            playerMovement.move(playerAvatar, Tile.TILE_SIZE, 0);
+        var rule = stepRule();
+        for (var dx : new int[] {-1, 1}) {
+            var next = getTile().step(dx, 0);
+            if (rule.canStep(getTile().x(), getTile().y(), next.x(), next.y())) {
+                motion.walk(List.of(next));
+                return;
+            }
         }
     }
 
@@ -541,10 +587,6 @@ public class Player extends Mob {
         }
         carried.addAll(equipment.getEquippedItems().values());
         return carried;
-    }
-
-    public Vec2i getTilePosition() {
-        return new Vec2i((getX() + getWidth() / 2) / Tile.TILE_SIZE, (getY() + getHeight() / 2) / Tile.TILE_SIZE);
     }
 
     @Override
