@@ -50,13 +50,14 @@ class SkillTypeTest {
             SkillType.ATTACK, SkillType.STRENGTH, SkillType.DEFENCE,
             SkillType.RANGED, SkillType.MAGIC, SkillType.HITPOINTS,
             SkillType.MINING, SkillType.BLACKSMITH, SkillType.WOODCUTTING,
-            SkillType.FISHING, SkillType.COOKING
+            SkillType.FISHING, SkillType.COOKING, SkillType.FIREMAKING,
+            SkillType.FLETCHING, SkillType.CRAFTING
         }, SkillType.values());
     }
 
     @Test
     @DisplayName("Skill type count is expected")
     void skillTypeCount() {
-        assertEquals(11, SkillType.values().length);
+        assertEquals(14, SkillType.values().length);
     }
 }
