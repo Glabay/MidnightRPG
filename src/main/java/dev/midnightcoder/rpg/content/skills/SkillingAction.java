@@ -1,16 +1,16 @@
 package dev.midnightcoder.rpg.content.skills;
 
+import dev.midnightcoder.rpg.content.tutorial.TutorialEvent;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.object.GameObject;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
-
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
+import dev.midnightcoder.rpg.util.GameTick;
 
 /**
+ * A repeating skill action. Each cycle runs once every {@link #getCycleTicks()} game ticks
+ * until the action reports it is finished or can no longer continue.
+ *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
  * @social Discord: Glabay
@@ -18,31 +18,101 @@ import java.util.Map;
  * @since 2026-09-06
  */
 public abstract class SkillingAction {
-    protected final List<DepletedResource> depletedResources;
-    protected final String name;
-    protected final SkillType skillType;
+    private static final int INTERACTION_DISTANCE = 2;
+
     protected final Player player;
     protected final GameScreen gameScreen;
-    protected final Map<DepletedResource, GameObject> depletedResourceMap;
 
-    protected int actionSpeed;
-    protected int actionDelay;
+    private int delay;
+    private int cycleUpdates = 1;
 
-    public SkillingAction(Player player, String name, SkillType skillType, GameScreen gameScreen, Map<DepletedResource, GameObject> depletedResourceMap) {
-        this.depletedResources = new ArrayList<>();
-        this.player = player;
-        this.name = name;
-        this.skillType = skillType;
-        this.actionSpeed = 90;
-        this.actionDelay = 0;
-        this.gameScreen = gameScreen;
-        this.depletedResourceMap = depletedResourceMap;
+    /**
+     * Lets the tutorial know about something the player did, when a tutorial is running.
+     */
+    protected void reportToTutorial(TutorialEvent event) {
+        if (gameScreen != null && gameScreen.getTutorial() != null) {
+            gameScreen.getTutorial().onEvent(event);
+        }
     }
 
-    public abstract void process();
+    protected SkillingAction(Player player, GameScreen gameScreen) {
+        this.player = player;
+        this.gameScreen = gameScreen;
+    }
 
-    protected abstract boolean isSuccessful();
-    protected abstract void depleteResource();
-    protected abstract void onSuccess();
+    /**
+     * @return whether the action could begin; when it cannot, the player has already been told why
+     */
+    public final boolean begin() {
+        if (!canStart()) {
+            return false;
+        }
+        restartCycle();
+        return true;
+    }
 
+    public final void process() {
+        if (!canContinue()) {
+            player.stopSkilling();
+            return;
+        }
+        if (delay > 0) {
+            delay--;
+            return;
+        }
+        restartCycle();
+        if (!performCycle()) {
+            player.stopSkilling();
+        }
+    }
+
+    private void restartCycle() {
+        cycleUpdates = Math.max(1, GameTick.toUpdates(getCycleTicks()));
+        delay = cycleUpdates;
+    }
+
+    /**
+     * @return how far through the current attempt the player is, from 0 to 1
+     */
+    public double getCycleProgress() {
+        return 1.0 - delay / (double) cycleUpdates;
+    }
+
+    /**
+     * @return the item to show over the player's head while this runs, or -1 for none
+     */
+    public abstract int getIconItemId();
+
+    protected abstract boolean canStart();
+
+    /**
+     * Checked before every update; returning false ends the action silently, such as when the player walked away.
+     */
+    protected abstract boolean canContinue();
+
+    /**
+     * @return whether the action should keep going
+     */
+    protected abstract boolean performCycle();
+
+    protected abstract int getCycleTicks();
+
+    protected int getLevel(SkillType skillType) {
+        return player.getSkillSet().getSkill(skillType).getLevel();
+    }
+
+    protected String itemName(int itemId) {
+        return gameScreen.getGameServices().cacheReader()
+            .getItemDefinition(itemId)
+            .map(def -> def.getName().toLowerCase())
+            .orElse("item");
+    }
+
+    /**
+     * Whether the object is still in the world and the player is still standing by it.
+     */
+    protected boolean isNear(GameObject object) {
+        return object.entityWithinDist(object, INTERACTION_DISTANCE, player)
+            && gameScreen.getCurrentMap().getGameObjects().contains(object);
+    }
 }
