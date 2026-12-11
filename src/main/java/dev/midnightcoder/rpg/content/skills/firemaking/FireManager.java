@@ -1,0 +1,60 @@
+package dev.midnightcoder.rpg.content.skills.firemaking;
+
+import dev.midnightcoder.cache.model.FireLogDefinition;
+import dev.midnightcoder.engine.util.Vec2i;
+import dev.midnightcoder.rpg.entity.object.GameObject;
+import dev.midnightcoder.rpg.scene.impl.GameScreen;
+import dev.midnightcoder.rpg.util.GameTick;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Keeps track of the fires players have lit, and puts them out when their logs burn away.
+ *
+ * @author Glabay | The Midnight Coder
+ * @project MidnightRPG
+ * @social Discord: Glabay
+ * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
+ * @since 2026-12-11
+ */
+public class FireManager {
+    /** Five minutes: however many logs are added, a fire never holds more burn time than this. */
+    static final int MAX_BURN_TICKS = 500;
+
+    private final GameScreen gameScreen;
+    private final List<Campfire> campfires = new ArrayList<>();
+
+    public FireManager(GameScreen gameScreen) {
+        this.gameScreen = gameScreen;
+    }
+
+    public Campfire light(Vec2i tile, FireLogDefinition log) {
+        var fire = new GameObject(log.getFireObjectId(), gameScreen.getCurrentMap(), tile, gameScreen);
+        gameScreen.spawnObject(fire);
+        var campfire = new Campfire(fire, GameTick.toUpdates(log.getBurnTicks()), GameTick.toUpdates(MAX_BURN_TICKS));
+        campfires.add(campfire);
+        return campfire;
+    }
+
+    public void update() {
+        var burntOut = campfires.stream()
+            .filter(Campfire::tick)
+            .toList();
+        for (var campfire : burntOut) {
+            gameScreen.removeObject(campfire.getFire());
+            campfires.remove(campfire);
+        }
+    }
+
+    public Optional<Campfire> find(GameObject object) {
+        return campfires.stream()
+            .filter(campfire -> campfire.getFire() == object)
+            .findFirst();
+    }
+
+    public void clear() {
+        campfires.clear();
+    }
+}
