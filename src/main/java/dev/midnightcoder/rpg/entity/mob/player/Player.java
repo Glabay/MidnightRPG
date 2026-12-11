@@ -1,15 +1,20 @@
 package dev.midnightcoder.rpg.entity.mob.player;
 
+import dev.midnightcoder.rpg.entity.combat.CombatTimer;
+import dev.midnightcoder.rpg.content.tutorial.TutorialProgress;
 import dev.midnightcoder.engine.entity.Direction;
 import dev.midnightcoder.engine.input.keyboard.KeyboardInputManager;
 import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.engine.renderer.graphics.TextureFactory;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.world.GameMap;
+import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.GameServices;
 import dev.midnightcoder.rpg.content.skills.SkillingAction;
+import dev.midnightcoder.rpg.content.skills.SkillingIndicator;
 import dev.midnightcoder.rpg.dialogue.DialogueSession;
 import dev.midnightcoder.rpg.entity.Entity;
+import dev.midnightcoder.rpg.entity.combat.CombatBonuses;
 import dev.midnightcoder.rpg.entity.combat.CombatStats;
 import dev.midnightcoder.rpg.entity.combat.PlayerCombat;
 import dev.midnightcoder.rpg.entity.mob.Mob;
@@ -17,14 +22,21 @@ import dev.midnightcoder.rpg.entity.mob.PlayerAvatar;
 import dev.midnightcoder.rpg.entity.skill.SkillSet;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
 import dev.midnightcoder.rpg.inventory.container.Backpack;
+import dev.midnightcoder.rpg.inventory.container.Bank;
 import dev.midnightcoder.rpg.inventory.container.Equipment;
+import dev.midnightcoder.rpg.item.EquipmentSlot;
 import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.rpg.item.WearRequirement;
 import dev.midnightcoder.rpg.save.SavedProfile;
 import dev.midnightcoder.rpg.ui.interfaces.Inventory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.awt.event.KeyEvent;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
 
 /**
  * @author Glabay | Glabay-Studios
@@ -34,12 +46,19 @@ import java.awt.event.KeyEvent;
  */
 public class Player extends Mob {
     private static final Logger log = LoggerFactory.getLogger(Player.class);
+    private static final int STARTING_HITPOINTS_LEVEL = 10;
+    private static final int MAX_MESSAGES = 6;
+
+    private final Deque<String> messages = new ArrayDeque<>();
     private final PlayerAvatar playerAvatar;
     private final PlayerMovement playerMovement;
     private final KeyboardInputManager input;
     private final PlayerProfile profile;
     private final SkillSet skillSet;
     private final Backpack backpack;
+    private final Bank bank = new Bank();
+    private final CombatTimer combatTimer = new CombatTimer();
+    private final TutorialProgress tutorialProgress = new TutorialProgress();
     private final Equipment equipment;
     private final Vec2i spawnPosition;
     private final GameServices gameServices;
@@ -60,11 +79,11 @@ public class Player extends Mob {
         skillSet = new SkillSet(this);
         backpack = new Backpack();
         equipment = new Equipment();
-        combatStats = new CombatStats(getMaxHealth());
-        combat = new PlayerCombat(this);
 
         // load up default details
         loadDefaults();
+        combatStats = new CombatStats(getMaxHealth());
+        combat = new PlayerCombat(this, gameServices.cacheReader(), gameServices.projectileManager());
 
         // load Saved details
         loadPlayerSettings();
@@ -85,7 +104,44 @@ public class Player extends Mob {
         }
         super.update(delta);
         playerAvatar.updateHitbox();
-        // Movement logic
+        updateMovement(delta);
+
+        // Camera follow
+        var targetX = getX() + (getAvatar().getWidth() / 2f);
+        var targetY = getY() + (getAvatar().getHeight() / 2f);
+
+        getAvatar().getCurrentMap()
+            .getCamera()
+            .follow(targetX, targetY);
+
+        // Skilling
+        if (skillingAction != null) {
+            skillingAction.process();
+        }
+        updateCombatTimer();
+    }
+
+    private void updateCombatTimer() {
+        if (combat != null && combat.getTarget() != null) {
+            combatTimer.engage();
+        }
+        combatTimer.tick();
+    }
+
+    /**
+     * Every hit taken, including misses, keeps the player in combat.
+     */
+    @Override
+    public void applyHit(int damage) {
+        combatTimer.engage();
+        super.applyHit(damage);
+    }
+
+    public CombatTimer getCombatTimer() {
+        return combatTimer;
+    }
+
+    private void updateMovement(double delta) {
         if (input.isKeyHeld(KeyEvent.VK_SHIFT))
             speed = 4; // running
         else
@@ -93,6 +149,16 @@ public class Player extends Mob {
 
         var dx = (int) (getAvatar().getMoveX() * speed * delta);
         var dy = (int) (getAvatar().getMoveY() * speed * delta);
+        if (dx != 0 || dy != 0) {
+            // Walking away yourself cancels whatever you were doing.
+            stopSkilling();
+            getCombat().reset();
+        }
+        else {
+            var step = stepTowardCombatTarget();
+            dx = step.getX();
+            dy = step.getY();
+        }
 
         var wasMoving = moving;
         moving = lastX != getAvatar().getX() || lastY != getAvatar().getY();
@@ -108,19 +174,6 @@ public class Player extends Mob {
         lastY = getAvatar().getY();
 
         playerMovement.move(getAvatar(), dx, dy);
-
-        // Camera follow
-        var targetX = getX() + (getAvatar().getWidth() / 2f);
-        var targetY = getY() + (getAvatar().getHeight() / 2f);
-
-        getAvatar().getCurrentMap()
-            .getCamera()
-            .follow(targetX, targetY);
-
-        // Skilling
-        if (skillingAction != null) {
-            skillingAction.process();
-        }
     }
 
     @Override
@@ -132,14 +185,25 @@ public class Player extends Mob {
     public void render(Renderer renderer) {
         playerAvatar.render(renderer);
         super.render(renderer);
+        renderSkillingIndicator(renderer);
+    }
+
+    private void renderSkillingIndicator(Renderer renderer) {
+        var screen = getScreenPosition();
+        if (skillingAction == null || screen == null || renderer.getGraphics2D() == null) {
+            return;
+        }
+        var itemId = skillingAction.getIconItemId();
+        var icon = itemId < 0 ? null : Item.of(itemId).getIcon();
+        SkillingIndicator.render(renderer.getGraphics2D(), screen.getX() + getWidth() / 2, screen.getY(),
+            icon == null ? null : icon.image(), skillingAction.getCycleProgress());
     }
 
     private void loadDefaults() {
         playerAvatar.setTexture(TextureFactory.createFromImageFile("/texture/entity/player/wizard/wizard.png"));
         playerAvatar.getHitbox().setOffset(3, 5);
         playerAvatar.setHitboxDimension(26, 27);
-        // Assign some HP to the player
-        skillSet.getSkill(SkillType.HITPOINTS).addExp(6_400);
+        skillSet.getSkill(SkillType.HITPOINTS).setLevel(STARTING_HITPOINTS_LEVEL);
     }
 
     private void loadAnimatedFrames() {
@@ -178,12 +242,10 @@ public class Player extends Mob {
         profile.setMasterVolume(savedProfile.masterVolume());
         // Volume will be adjusted by GameScreen after HUDs are loaded
 
-        // Restore skill XP (addExp triggers level recalculation)
+        // Saved experience replaces the defaults; adding it would count the starting Hitpoints twice.
         for (var entry : savedProfile.skillXp().entrySet()) {
-            SkillType skillType = entry.getKey();
-            int xp = entry.getValue();
-            if (xp > 0) {
-                skillSet.getSkill(skillType).addExp(xp);
+            if (entry.getValue() > 0) {
+                skillSet.getSkill(entry.getKey()).setExperience(entry.getValue());
             }
         }
 
@@ -191,8 +253,7 @@ public class Player extends Mob {
         for (var entry : savedProfile.backpackItems().entrySet()) {
             int slotIndex = entry.getKey();
             SavedProfile.SavedItem savedItem = entry.getValue();
-            Item item = Item.of(savedItem.itemId(), savedItem.quantity());
-            backpack.getItems()[slotIndex] = item;
+            backpack.setSlot(slotIndex, Item.of(savedItem.itemId(), savedItem.quantity()));
         }
 
         // Restore equipment items
@@ -225,9 +286,11 @@ public class Player extends Mob {
         return combatStats.isDead();
     }
 
-    /// Simple way to add an item to the player for now, to be removed and improved later
-    public void addItem(Item item) {
-        backpack.addNewItem(item);
+    /**
+     * @return whether the whole item fit in the backpack; nothing is added when it does not
+     */
+    public boolean addItem(Item item) {
+        return backpack.add(item);
     }
 
     /// Setters here
@@ -265,6 +328,21 @@ public class Player extends Mob {
 
     public SkillSet getSkillSet() {
         return skillSet;
+    }
+
+    public TutorialProgress getTutorialProgress() {
+        return tutorialProgress;
+    }
+
+    /**
+     * @param entryCheck extra rule for which tiles the player may walk onto, such as the tutorial's locked areas
+     */
+    public void setEntryCheck(PlayerMovement.EntryCheck entryCheck) {
+        playerMovement.setEntryCheck(entryCheck);
+    }
+
+    public Bank getBank() {
+        return bank;
     }
 
     public Backpack getBackpack() {
@@ -313,13 +391,15 @@ public class Player extends Mob {
         }
         dying = false;
         deathTicks = 0;
+        stopSkilling();
+        sendMessage("Oh dear, you are dead!");
         setSelectedEntity(null);
         clearHitsplats();
         if (combat != null) {
             combat.reset();
         }
         // Auto-save after respawn
-        gameServices.saveManager().savePlayer(this);
+        gameServices.saveManager().saveGame(this);
     }
 
     @Override
@@ -333,16 +413,155 @@ public class Player extends Mob {
     }
 
 
-    public void setSkillingAction(SkillingAction skillingAction) {
-        log.info("Setting skilling action for player");
-        this.skillingAction = skillingAction;
+    /**
+     * Replaces whatever the player was doing with a new skill action, if the action can start.
+     */
+    public void startSkilling(SkillingAction action) {
+        stopSkilling();
+        getCombat().reset();
+        if (action.begin()) {
+            skillingAction = action;
+        }
+    }
+
+    public void stopSkilling() {
+        skillingAction = null;
+    }
+
+    /**
+     * Targets a mob; the player walks into range and attacks on their own attack timer.
+     */
+    public void attack(Mob target) {
+        stopSkilling();
+        getCombat().setTarget(target);
+    }
+
+    /**
+     * A small step toward an out-of-range combat target, or no movement.
+     */
+    private Vec2i stepTowardCombatTarget() {
+        var target = getCombat().getTarget();
+        if (target == null || target.isDead() || getCombat().isWithinAttackRange(target)) {
+            return new Vec2i(0, 0);
+        }
+        var diffX = (target.getX() + target.getWidth() / 2) - (getX() + getWidth() / 2);
+        var diffY = (target.getY() + target.getHeight() / 2) - (getY() + getHeight() / 2);
+        return new Vec2i(
+            Integer.signum(diffX) * Math.min(speed, Math.abs(diffX)),
+            Integer.signum(diffY) * Math.min(speed, Math.abs(diffY))
+        );
+    }
+
+    /**
+     * Steps one tile west, or east when west is blocked, so the player isn't left standing in a fire they just lit.
+     */
+    public void stepAside() {
+        var startX = playerAvatar.getX();
+        playerMovement.move(playerAvatar, -Tile.TILE_SIZE, 0);
+        if (playerAvatar.getX() == startX) {
+            playerMovement.move(playerAvatar, Tile.TILE_SIZE, 0);
+        }
+    }
+
+    public void equipFromBackpack(int slot) {
+        var item = backpack.getItemFromSlot(slot);
+        if (item == null) {
+            return;
+        }
+        if (item.getEquipmentSlot().isEmpty()) {
+            sendMessage("You can't equip that.");
+            return;
+        }
+        var missing = WearRequirement.missing(item.getDefinition(), this::getSkillLevel);
+        if (missing.isPresent()) {
+            sendMessage(missing.get());
+            return;
+        }
+        backpack.removeFromSlot(slot);
+        // The slot just freed always has room for whatever was swapped out.
+        equipment.equip(item).ifPresent(previous -> {
+            if (!backpack.add(previous)) {
+                throw new IllegalStateException("No backpack room for swapped-out " + previous.getDefinition().getName());
+            }
+        });
+    }
+
+    public void unequip(EquipmentSlot slot) {
+        var item = equipment.getEquippedItem(slot);
+        if (item == null) {
+            return;
+        }
+        if (!backpack.hasRoomFor(item)) {
+            sendMessage("You don't have enough backpack space to remove that.");
+            return;
+        }
+        equipment.unequip(slot).ifPresent(backpack::add);
+    }
+
+    /**
+     * Eats or drinks one of the item in a backpack slot, healing by its cached heal amount.
+     */
+    public void consume(int slot, String verb) {
+        var item = backpack.getItemFromSlot(slot);
+        if (item == null) {
+            return;
+        }
+        var healAmount = item.getDefinition().getHealAmount();
+        if (healAmount <= 0) {
+            sendMessage("Nothing interesting happens.");
+            return;
+        }
+        if (item.decrease(1) <= 0) {
+            backpack.removeFromSlot(slot);
+        }
+        combatStats.heal(healAmount, getMaxHealth());
+        sendMessage("You %s the %s.".formatted(verb.toLowerCase(), item.getDefinition().getName().toLowerCase()));
+    }
+
+    /**
+     * Everything the player has on them, for checks such as "has a pickaxe" that accept either worn or carried tools.
+     */
+    public List<Item> getCarriedItems() {
+        var carried = new ArrayList<Item>();
+        for (var item : backpack.getItems()) {
+            if (item != null) {
+                carried.add(item);
+            }
+        }
+        carried.addAll(equipment.getEquippedItems().values());
+        return carried;
+    }
+
+    public Vec2i getTilePosition() {
+        return new Vec2i((getX() + getWidth() / 2) / Tile.TILE_SIZE, (getY() + getHeight() / 2) / Tile.TILE_SIZE);
+    }
+
+    @Override
+    public int getSkillLevel(SkillType skillType) {
+        return skillSet.getSkill(skillType).getLevel();
+    }
+
+    @Override
+    public CombatBonuses getCombatBonuses() {
+        return equipment.getBonuses();
     }
 
     public SkillingAction getSkillingAction() {
         return skillingAction;
     }
 
+    public GameServices getGameServices() {
+        return gameServices;
+    }
+
     public void sendMessage(String message) {
-        // TODO: replace with a proper message bus or injected GameScreen reference
+        messages.addLast(message);
+        while (messages.size() > MAX_MESSAGES) {
+            messages.removeFirst();
+        }
+    }
+
+    public List<String> getRecentMessages() {
+        return List.copyOf(messages);
     }
 }
