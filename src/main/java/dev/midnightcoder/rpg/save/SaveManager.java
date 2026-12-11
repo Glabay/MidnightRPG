@@ -1,6 +1,9 @@
 package dev.midnightcoder.rpg.save;
 
+import dev.midnightcoder.rpg.content.tutorial.TutorialStep;
+import dev.midnightcoder.rpg.content.tutorial.TutorialProgress;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
+import dev.midnightcoder.rpg.inventory.container.Bank;
 import dev.midnightcoder.rpg.entity.skill.Skill;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
 import dev.midnightcoder.rpg.item.EquipmentSlot;
@@ -29,9 +32,16 @@ public class SaveManager {
     private static final String DB_PATH = DB_DIR + "/player.db";
     private static final String JDBC_URL = "jdbc:sqlite:" + DB_PATH;
 
+    private static SaveManager instance;
+
     private Connection connection;
 
     public SaveManager() {
+        instance = this;
+    }
+
+    public static SaveManager getInstance() {
+        return instance;
     }
 
     public void init() {
@@ -42,6 +52,8 @@ public class SaveManager {
             connection.setAutoCommit(true);
 
             createTables();
+            createBankTable();
+            createTutorialTable();
             log.info("SaveManager initialized: database at {}", DB_PATH);
         }
         catch (SQLException e) {
@@ -98,6 +110,141 @@ public class SaveManager {
                 """);
 
             log.debug("Database tables created or verified");
+        }
+    }
+
+    private void createBankTable() throws SQLException {
+        try (Statement stmt = connection.createStatement()) {
+            stmt.execute("CREATE TABLE IF NOT EXISTS bank ("
+                + "slot_index INT NOT NULL PRIMARY KEY, item_id INT NOT NULL, quantity INT NOT NULL)");
+        }
+    }
+
+    /**
+     * Saves the player and their bank.
+     */
+    public void saveGame(Player player) {
+        savePlayer(player);
+        saveBank(player.getBank());
+        saveTutorial(player.getTutorialProgress());
+    }
+
+    private void createTutorialTable() throws SQLException {
+        try (Statement stmt = connection.createStatement()) {
+            stmt.execute("CREATE TABLE IF NOT EXISTS tutorial ("
+                + "id INT NOT NULL PRIMARY KEY, step TEXT NOT NULL, briefed INT NOT NULL, complete INT NOT NULL)");
+        }
+    }
+
+    public void saveTutorial(TutorialProgress progress) {
+        if (connection == null) {
+            log.warn("SaveManager not initialized; call init() first");
+            return;
+        }
+        try (PreparedStatement ps = connection.prepareStatement(
+                "INSERT OR REPLACE INTO tutorial (id, step, briefed, complete) VALUES (1, ?, ?, ?)")) {
+            ps.setString(1, progress.getStep().name());
+            ps.setInt(2, progress.isBriefed() ? 1 : 0);
+            ps.setInt(3, progress.isComplete() ? 1 : 0);
+            ps.executeUpdate();
+        }
+        catch (SQLException e) {
+            log.error("Failed to save tutorial progress", e);
+        }
+    }
+
+    /**
+     * Restores tutorial progress. A save from before the tutorial existed has none, so it starts from the beginning.
+     */
+    public void loadTutorial(TutorialProgress progress) {
+        if (connection == null) {
+            log.warn("SaveManager not initialized; call init() first");
+            return;
+        }
+        try (PreparedStatement ps = connection.prepareStatement("SELECT step, briefed, complete FROM tutorial WHERE id = 1");
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                progress.restore(TutorialStep.valueOf(rs.getString("step")), rs.getInt("briefed") == 1, rs.getInt("complete") == 1);
+            }
+        }
+        catch (SQLException e) {
+            log.error("Failed to load tutorial progress", e);
+        }
+    }
+
+    /**
+     * Replaces the saved bank with the given one, in slot order.
+     */
+    public void saveBank(Bank bank) {
+        if (connection == null) {
+            log.warn("SaveManager not initialized; call init() first");
+            return;
+        }
+        try {
+            connection.setAutoCommit(false);
+            try (Statement stmt = connection.createStatement();
+                 PreparedStatement ps = connection.prepareStatement(
+                     "INSERT INTO bank (slot_index, item_id, quantity) VALUES (?, ?, ?)")) {
+                stmt.execute("DELETE FROM bank");
+                var items = bank.getItems();
+                for (int slot = 0; slot < items.size(); slot++) {
+                    ps.setInt(1, slot);
+                    ps.setInt(2, items.get(slot).getId());
+                    ps.setInt(3, items.get(slot).getQuantity());
+                    ps.addBatch();
+                }
+                ps.executeBatch();
+            }
+            connection.commit();
+        }
+        catch (SQLException e) {
+            log.error("Failed to save bank", e);
+            rollbackBankSave();
+        }
+        finally {
+            restoreAutoCommit();
+        }
+    }
+
+    private void rollbackBankSave() {
+        try {
+            connection.rollback();
+        }
+        catch (SQLException e) {
+            log.error("Failed to roll back bank save", e);
+        }
+    }
+
+    private void restoreAutoCommit() {
+        try {
+            connection.setAutoCommit(true);
+        }
+        catch (SQLException e) {
+            log.error("Failed to restore auto-commit", e);
+        }
+    }
+
+    /**
+     * Fills the bank from the save, in slot order.
+     */
+    public void loadBank(Bank bank) {
+        if (connection == null) {
+            log.warn("SaveManager not initialized; call init() first");
+            return;
+        }
+        bank.clear();
+        try (PreparedStatement ps = connection.prepareStatement(
+                "SELECT item_id, quantity FROM bank ORDER BY slot_index");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                var definition = Item.of(rs.getInt("item_id")).getDefinition();
+                if (!bank.add(definition, rs.getInt("quantity"))) {
+                    log.warn("Saved bank holds more than {} stacks; left out item {}", Bank.CAPACITY, definition.getId());
+                }
+            }
+        }
+        catch (SQLException e) {
+            log.error("Failed to load bank", e);
         }
     }
 
@@ -348,6 +495,8 @@ public class SaveManager {
                 stmt.execute("DELETE FROM backpack");
                 stmt.execute("DELETE FROM skills");
                 stmt.execute("DELETE FROM profiles");
+                stmt.execute("DELETE FROM bank");
+                stmt.execute("DELETE FROM tutorial");
             }
             log.info("Save cleared successfully");
         } catch (SQLException e) {
