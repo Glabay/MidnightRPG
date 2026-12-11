@@ -1,5 +1,6 @@
 package dev.midnightcoder.rpg.content.bank;
 
+import dev.midnightcoder.rpg.util.AmountOption;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -20,16 +21,16 @@ class BankingTest {
     @Test
     @DisplayName("fixed amounts")
     void fixedAmounts() {
-        assertEquals(1, Banking.amountOf("Withdraw-1").getAsInt());
-        assertEquals(5, Banking.amountOf("Deposit-5").getAsInt());
-        assertEquals(10, Banking.amountOf("Withdraw-10").getAsInt());
+        assertEquals(1, AmountOption.parse("Withdraw-1").getAsInt());
+        assertEquals(5, AmountOption.parse("Deposit-5").getAsInt());
+        assertEquals(10, AmountOption.parse("Withdraw-10").getAsInt());
     }
 
     @Test
     @DisplayName("All moves everything and X asks the player")
     void allAndX() {
-        assertEquals(Banking.ALL, Banking.amountOf("Deposit-All").getAsInt());
-        assertTrue(Banking.amountOf("Withdraw-X").isEmpty());
+        assertEquals(AmountOption.ALL, AmountOption.parse("Deposit-All").getAsInt());
+        assertTrue(AmountOption.parse("Withdraw-X").isEmpty());
     }
 
     @Test
@@ -45,10 +46,10 @@ class BankingTest {
     @DisplayName("every listed option other than Examine has an amount or asks for one")
     void listedOptionsParse() {
         for (var option : Banking.WITHDRAW_OPTIONS.subList(0, 5)) {
-            assertDoesNotThrow(() -> Banking.amountOf(option));
+            assertDoesNotThrow(() -> AmountOption.parse(option));
         }
         for (var option : Banking.DEPOSIT_OPTIONS.subList(0, 5)) {
-            assertDoesNotThrow(() -> Banking.amountOf(option));
+            assertDoesNotThrow(() -> AmountOption.parse(option));
         }
     }
 }

@@ -80,7 +80,7 @@ public class Bank {
         if (stack == null) {
             return 0;
         }
-        var amount = Math.min(Math.min(requested, stack.getQuantity()), backpackRoom(backpack, stack));
+        var amount = Math.min(Math.min(requested, stack.getQuantity()), backpack.roomFor(stack.getDefinition()));
         if (amount <= 0) {
             return 0;
         }
@@ -89,17 +89,6 @@ public class Bank {
             items.remove(slot);
         }
         return amount;
-    }
-
-    static int backpackRoom(Inventory backpack, Item stack) {
-        if (!stack.isStackable()) {
-            return backpack.getFreeSlots();
-        }
-        var existing = backpack.findSlot(stack.getId());
-        if (existing >= 0) {
-            return Integer.MAX_VALUE - backpack.getItemFromSlot(existing).getQuantity();
-        }
-        return backpack.getFreeSlots() > 0 ? Integer.MAX_VALUE : 0;
     }
 
     /**

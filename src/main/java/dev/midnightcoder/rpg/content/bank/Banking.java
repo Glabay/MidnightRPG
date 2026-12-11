@@ -1,11 +1,11 @@
 package dev.midnightcoder.rpg.content.bank;
 
+import dev.midnightcoder.rpg.util.AmountOption;
 import dev.midnightcoder.cache.model.ItemDefinition;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.OptionalInt;
 import java.util.function.IntConsumer;
 
 /**
@@ -22,7 +22,7 @@ public final class Banking {
         List.of("Withdraw-1", "Withdraw-5", "Withdraw-10", "Withdraw-X", "Withdraw-All", "Examine");
     public static final List<String> DEPOSIT_OPTIONS =
         List.of("Deposit-1", "Deposit-5", "Deposit-10", "Deposit-X", "Deposit-All", "Examine");
-    static final int ALL = Integer.MAX_VALUE;
+    static final int ALL = AmountOption.ALL;
 
     private final GameScreen gameScreen;
 
@@ -33,18 +33,6 @@ public final class Banking {
     public static boolean isTransferOption(String option) {
         var lower = option.toLowerCase(Locale.ROOT);
         return lower.startsWith("withdraw-") || lower.startsWith("deposit-");
-    }
-
-    /**
-     * @return how many items an option moves: a number, {@link #ALL}, or empty for "X", where the player is asked
-     */
-    static OptionalInt amountOf(String option) {
-        var suffix = option.substring(option.indexOf('-') + 1).strip().toUpperCase(Locale.ROOT);
-        return switch (suffix) {
-            case "X" -> OptionalInt.empty();
-            case "ALL" -> OptionalInt.of(ALL);
-            default -> OptionalInt.of(Integer.parseInt(suffix));
-        };
     }
 
     public void withdraw(int bankSlot, String option) {
@@ -105,6 +93,6 @@ public final class Banking {
     }
 
     private void withAmount(String option, IntConsumer transfer) {
-        amountOf(option).ifPresentOrElse(transfer, () -> gameScreen.getAmountPrompt().open(transfer));
+        AmountOption.parse(option).ifPresentOrElse(transfer, () -> gameScreen.getAmountPrompt().open(transfer));
     }
 }

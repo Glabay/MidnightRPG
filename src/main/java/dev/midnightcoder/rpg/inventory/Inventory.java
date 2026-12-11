@@ -1,5 +1,6 @@
 package dev.midnightcoder.rpg.inventory;
 
+import dev.midnightcoder.cache.model.ItemDefinition;
 import dev.midnightcoder.rpg.item.Item;
 
 /**
@@ -48,6 +49,21 @@ public abstract class Inventory {
             return findSlot(item.getId()) >= 0 || getFreeSlots() > 0;
         }
         return getFreeSlots() >= item.getQuantity();
+    }
+
+    /**
+     * @return how many of the item fit in the backpack: free slots for items that don't stack, otherwise as many as
+     * the existing stack, or a free slot, can still take
+     */
+    public int roomFor(ItemDefinition definition) {
+        if (!definition.isStackable()) {
+            return getFreeSlots();
+        }
+        var existing = findSlot(definition.getId());
+        if (existing >= 0) {
+            return Integer.MAX_VALUE - items[existing].getQuantity();
+        }
+        return getFreeSlots() > 0 ? Integer.MAX_VALUE : 0;
     }
 
     public int count(int itemId) {
