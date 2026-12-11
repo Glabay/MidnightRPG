@@ -9,6 +9,9 @@ import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.item.Item;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
 
+import java.util.Arrays;
+import java.util.Optional;
+
 /**
  * @author Glabay | Glabay-Studios
  * @project MidnightRPG
@@ -90,14 +93,27 @@ public class GroundItem extends Entity {
                         .sendInfoInter("Too far away", "You are too far away to interact with this.");
                     return;
                 }
-                player.addItem(item);
-                isExpired = true;
+                if (player.addItem(item)) {
+                    isExpired = true;
+                }
+                else {
+                    player.sendMessage("You don't have enough backpack space to pick that up.");
+                }
             }
             case "examine" ->
                 gameScreen
                     .getDialogueInterface()
                     .sendInfoInter(getItem().getDefinition().getName(), getItem().getDefinition().getDescription());
         }
+    }
+
+    /**
+     * @return the option a left click performs: the first ground action the item has, usually Pick-up
+     */
+    public Optional<String> getDefaultOption() {
+        return Arrays.stream(item.getDefinition().getGroundActions())
+            .filter(action -> action != null && !action.isBlank())
+            .findFirst();
     }
 
     @Override
@@ -110,7 +126,7 @@ public class GroundItem extends Entity {
         return "GroundItem{" +
                 "item=" + item.getDefinition().getName() +
                 ", position=" + position +
-                ", owner=" + owner.getProfile().getUsername() +
+                ", owner=" + (owner == null ? "none" : owner.getProfile().getUsername()) +
                 ", map=" + map +
                 ", TTL=" + TTL +
                 ", isExpired=" + isExpired +
