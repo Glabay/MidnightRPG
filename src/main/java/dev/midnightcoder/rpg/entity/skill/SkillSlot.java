@@ -23,7 +23,7 @@ public class SkillSlot extends Slot {
     private final Skill skill;
 
     public SkillSlot(Vec2i position, int size, int id, Skill skill) {
-        super(position, size, id);
+        super(position, size, Slot.EMPTY_BINDING, MidnightRPG.getInstance().getGameScreen(), MidnightRPG.getInstance().getMouse());
         this.skill = skill;
         setBounds(position.getX(), position.getY(), 48, 28);
     }

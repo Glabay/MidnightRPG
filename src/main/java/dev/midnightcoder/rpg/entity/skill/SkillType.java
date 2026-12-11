@@ -17,7 +17,10 @@ public enum SkillType {
    BLACKSMITH("\uD83D\uDD28"),
    WOODCUTTING("\uD83C\uDF34"),
    FISHING("\uD83C\uDFA3"),
-   COOKING("♨\uFE0F")
+   COOKING("♨\uFE0F"),
+   FIREMAKING("\uD83D\uDD25"),
+   FLETCHING("\u27B6"),
+   CRAFTING("\u2702")
     ;
 
     private final String SkillIcon;
@@ -28,6 +31,20 @@ public enum SkillType {
 
     public String getSkillIcon() {
         return SkillIcon;
+    }
+
+    /**
+     * Resolves a skill name stored in the cache.
+     *
+     * @throws IllegalStateException if the cache refers to a skill the game does not have
+     */
+    public static SkillType fromCache(String name) {
+        try {
+            return valueOf(name.strip().toUpperCase());
+        }
+        catch (IllegalArgumentException | NullPointerException e) {
+            throw new IllegalStateException("Cache refers to unknown skill: '%s'".formatted(name), e);
+        }
     }
 
     public String getDisplayName() {

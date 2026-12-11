@@ -32,6 +32,14 @@ public class Skill {
         }
     }
 
+    /**
+     * Restores saved experience. Unlike {@link #addExp(int)} this is not a level-up, so no level-up handling runs.
+     */
+    public void setExperience(int experience) {
+        this.experience = Math.max(0, experience);
+        recalculateLevel();
+    }
+
     public void setLevel(int level) {
         this.experience = Math.toIntExact(getExperienceForLevel(level));
         recalculateLevel();
