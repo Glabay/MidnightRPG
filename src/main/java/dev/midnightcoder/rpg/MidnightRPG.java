@@ -118,7 +118,6 @@ public class MidnightRPG implements Game {
     private GameScreen createGameScreen(GameStartMode mode) {
         gameServices = createGameServices();
         GameScreen screen = new GameScreen(uiManager, input, mouse, mode, gameServices);
-        gameServices.dialogueManager().setContext(screen);
         return screen;
     }
 

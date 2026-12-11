@@ -1,0 +1,318 @@
+package dev.midnightcoder.rpg.world;
+
+import dev.midnightcoder.cache.model.ItemDefinition;
+import dev.midnightcoder.engine.world.GameMap;
+import dev.midnightcoder.rpg.GameContext;
+import dev.midnightcoder.rpg.GameServices;
+import dev.midnightcoder.rpg.content.shop.ShopManager;
+import dev.midnightcoder.rpg.content.skills.ResourceRespawns;
+import dev.midnightcoder.rpg.content.skills.firemaking.FireManager;
+import dev.midnightcoder.rpg.content.tutorial.Tutorial;
+import dev.midnightcoder.rpg.content.tutorial.TutorialEvent;
+import dev.midnightcoder.rpg.entity.mob.npc.NPC;
+import dev.midnightcoder.rpg.entity.mob.npc.monster.Monster;
+import dev.midnightcoder.rpg.entity.mob.player.Player;
+import dev.midnightcoder.rpg.entity.object.GameObject;
+import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.rpg.util.ItemId;
+import dev.midnightcoder.rpg.util.RegionId;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.List;
+
+/**
+ * The running game without a window: the regions and everything in them, the player, and the rules' shared state
+ * such as shops, fires and resources growing back. The game screen draws it and forwards the player's input; the
+ * server will run the same world for everyone connected.
+ *
+ * @author Glabay | The Midnight Coder
+ * @project MidnightRPG
+ * @social Discord: Glabay
+ * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
+ * @since 2026-12-11
+ */
+public class GameWorld implements GameContext {
+    private static final Logger log = LoggerFactory.getLogger(GameWorld.class);
+
+    private final GameServices gameServices;
+    private final ResourceRespawns resourceRespawns = new ResourceRespawns(this);
+    private final FireManager fireManager = new FireManager(this);
+    private final World world;
+    private final ShopManager shopManager;
+    private final Tutorial tutorial;
+
+    /** The region the player is in; only it is updated. */
+    private GameMap currentMap;
+    private Player player;
+    private World.Destination pendingRegionChange;
+    private boolean saveAfterTravel;
+
+    public GameWorld(GameServices gameServices) {
+        this.gameServices = gameServices;
+        this.world = new World(this, gameServices);
+        this.shopManager = new ShopManager(gameServices.cacheReader().getShops(), this::itemDefinition);
+        this.tutorial = new Tutorial(gameServices.cacheReader(), gameServices.dialogueManager(),
+            sailor -> travelTo(RegionId.HIGHMOOR, true));
+    }
+
+    /**
+     * Creates the player, from their save or as a new character with a starter pack.
+     *
+     * @param newGame whether to start fresh even when a save exists
+     */
+    public Player start(boolean newGame) {
+        if (newGame || !loadExistingGame()) {
+            startNewGame();
+        }
+        gameServices.groundItemManager().switchRegion(currentRegionId());
+        player.setExtraStepRule((fromX, fromY, toX, toY) -> tutorial.allowsStep(player, fromX, fromY, toX, toY));
+        player.setRespawnHandler(this::respawnPlayer);
+        if (newGame) {
+            giveStarterPack();
+        }
+        return player;
+    }
+
+    private void startNewGame() {
+        var island = world.region(RegionId.TUTORIAL_ISLAND);
+        currentMap = island;
+        player = new Player("Glabay", currentMap, gameServices);
+        var arrival = world.arrivalPoint(RegionId.TUTORIAL_ISLAND).tile();
+        player.moveTo(island, island.nearestWalkable(arrival));
+    }
+
+    /**
+     * @return false when there is no save to load, or it could not be read
+     */
+    private boolean loadExistingGame() {
+        var saves = gameServices.saveManager();
+        if (!saves.hasSave()) {
+            log.info("No save found, starting a new game");
+            return false;
+        }
+        var savedProfile = saves.loadPlayer();
+        if (savedProfile == null) {
+            log.warn("The save could not be loaded, starting a new game");
+            return false;
+        }
+        var region = world.region(saves.loadRegionId());
+        currentMap = region;
+        player = new Player(savedProfile.username(), currentMap, gameServices);
+        player.loadPlayerSettings(savedProfile);
+        // An object may stand where the player was saved, such as a fire they lit.
+        player.moveTo(region, region.nearestWalkable(player.getTilePosition()));
+        saves.loadBank(player.getBank());
+        saves.loadTutorial(player.getTutorialProgress());
+        return true;
+    }
+
+    private void giveStarterPack() {
+        player.addItem(Item.of(ItemId.COINS, 25));
+        player.addItem(Item.of(ItemId.HEALTH_POTION));
+        player.addItem(Item.of(ItemId.STONE_HATCHET));
+        player.addItem(Item.of(ItemId.STONE_PICKAXE));
+        player.addItem(Item.of(ItemId.BRONZE_SWORD));
+        player.addItem(Item.of(ItemId.WOODEN_STAFF));
+        player.addItem(Item.of(ItemId.FISHING_ROD));
+        player.addItem(Item.of(ItemId.TINDERBOX));
+        player.addItem(Item.of(ItemId.HAMMER));
+        player.addItem(Item.of(ItemId.KNIFE));
+        player.addItem(Item.of(ItemId.NEEDLE));
+        player.addItem(Item.of(ItemId.SHORTBOW));
+        player.addItem(Item.of(ItemId.BRONZE_ARROW, 50));
+        player.addItem(Item.of(ItemId.AIR_RUNE, 100));
+        player.addItem(Item.of(ItemId.WATER_RUNE, 50));
+        player.addItem(Item.of(ItemId.EARTH_RUNE, 50));
+        player.addItem(Item.of(ItemId.FIRE_RUNE, 50));
+    }
+
+    private ItemDefinition itemDefinition(int itemId) {
+        return gameServices.cacheReader().getItemDefinition(itemId)
+            .orElseThrow(() -> new IllegalStateException("Item %d isn't in the cache".formatted(itemId)));
+    }
+
+    /**
+     * Moves the game on by one update: objects, the player, NPCs, projectiles and ground items, then any change of
+     * region.
+     */
+    public void update(double delta) {
+        resourceRespawns.update();
+        fireManager.update();
+        currentMap.getGameObjects().stream()
+            .map(GameObject.class::cast)
+            .forEach(object -> object.update(delta));
+        player.update(delta);
+        currentMap.getEntities().stream()
+            .map(NPC.class::cast)
+            .forEach(npc -> npc.update(delta));
+        gameServices.projectileManager().update();
+        gameServices.groundItemManager().update(delta);
+        tutorial.update();
+        shopManager.update();
+        checkRegionCrossing();
+        applyPendingRegionChange();
+    }
+
+    /**
+     * Crosses into the next region once the player stops on the map's edge, so a route that only runs along the
+     * edge doesn't carry them over by accident.
+     */
+    private void checkRegionCrossing() {
+        if (!(currentMap instanceof Region region) || pendingRegionChange != null || player.isWalking()) {
+            return;
+        }
+        var tile = player.getTile();
+        world.crossingFrom(region, tile.x(), tile.y()).ifPresent(destination -> pendingRegionChange = destination);
+    }
+
+    /**
+     * Moves the player to another region at the end of this update. Changing regions part-way through an update
+     * would swap the map out from under whatever was still being updated.
+     */
+    public void travelTo(World.Destination destination) {
+        pendingRegionChange = destination;
+    }
+
+    /** Sends the player to the arrival point of a region, as by boat. */
+    public void travelTo(int regionId) {
+        travelTo(regionId, false);
+    }
+
+    /**
+     * @param save whether to save the game once the player has arrived
+     */
+    public void travelTo(int regionId, boolean save) {
+        travelTo(world.arrivalPoint(regionId));
+        saveAfterTravel = save;
+    }
+
+    private void applyPendingRegionChange() {
+        if (pendingRegionChange == null) {
+            return;
+        }
+        var destination = pendingRegionChange;
+        pendingRegionChange = null;
+        var region = world.region(destination.regionId());
+        if (region != currentMap) {
+            leaveRegion();
+            currentMap = region;
+            gameServices.groundItemManager().switchRegion(region.getId());
+            player.sendMessage("You enter %s.".formatted(region.getDefinition().getName()));
+        }
+        player.moveTo(region, region.nearestWalkable(destination.tile()));
+        if (saveAfterTravel) {
+            saveAfterTravel = false;
+            save();
+        }
+    }
+
+    /**
+     * Ends everything tied to the region being left: fights, skilling, open screens, fires and gathered-out
+     * resources, which grow back straight away.
+     */
+    private void leaveRegion() {
+        player.stopSkilling();
+        player.getCombat().reset();
+        player.setSelectedEntity(null);
+        player.getInterfaces().closeAll();
+        for (var npc : currentMap.getEntities()) {
+            if (npc instanceof Monster monster) {
+                monster.setTarget(null);
+            }
+            if (npc instanceof NPC character && character.getCombat() != null) {
+                character.getCombat().reset();
+            }
+        }
+        clearRegionState();
+    }
+
+    private void clearRegionState() {
+        resourceRespawns.restoreAll();
+        fireManager.clear();
+        gameServices.projectileManager().clear();
+    }
+
+    /** Players who have left the tutorial respawn in the main city; others back on the island. */
+    private void respawnPlayer() {
+        var home = player.getTutorialProgress().isComplete() ? RegionId.HIGHMOOR : RegionId.TUTORIAL_ISLAND;
+        travelTo(home, true);
+    }
+
+    private int currentRegionId() {
+        return currentMap instanceof Region region ? region.getId() : RegionId.TUTORIAL_ISLAND;
+    }
+
+    public void save() {
+        gameServices.saveManager().saveGame(player);
+    }
+
+    /** Saves the player and stops everything that was going on, as when they log out. */
+    public void shutdown() {
+        save();
+        player.stopSkilling();
+        player.getInterfaces().closeAll();
+        if (player.getCombat() != null) {
+            player.getCombat().reset();
+        }
+        player.clearHitsplats();
+        player.setSelectedEntity(null);
+        clearRegionState();
+        gameServices.groundItemManager().getGroundItems().clear();
+    }
+
+    @Override
+    public void openBank(Player player, NPC banker) {
+        player.stopSkilling();
+        player.getInterfaces().openBank(banker);
+        tutorial.onEvent(player, new TutorialEvent.BankOpened());
+    }
+
+    /**
+     * Opens the shop the NPC runs, beside the backpack.
+     */
+    @Override
+    public void openShop(Player player, NPC shopkeeper) {
+        var shop = shopManager.forNpc(shopkeeper.getId());
+        if (shop.isEmpty()) {
+            player.sendMessage("They have nothing to trade.");
+            return;
+        }
+        player.stopSkilling();
+        player.getInterfaces().openShop(shop.get(), shopkeeper);
+    }
+
+    public Player getPlayer() {
+        return player;
+    }
+
+    public GameMap getCurrentMap() {
+        return currentMap;
+    }
+
+    @Override
+    public List<Player> getPlayersOn(GameMap map) {
+        return player != null && player.getCurrentMap() == map ? List.of(player) : List.of();
+    }
+
+    @Override
+    public GameServices getGameServices() {
+        return gameServices;
+    }
+
+    @Override
+    public Tutorial getTutorial() {
+        return tutorial;
+    }
+
+    @Override
+    public FireManager getFireManager() {
+        return fireManager;
+    }
+
+    @Override
+    public ResourceRespawns getResourceRespawns() {
+        return resourceRespawns;
+    }
+}
