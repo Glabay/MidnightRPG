@@ -5,7 +5,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * @author Glabay | Glabay-Studios
@@ -17,6 +19,9 @@ public class GroundItemManager {
     private static final Logger log = LoggerFactory.getLogger(GroundItemManager.class);
 
     private final List<GroundItem> groundItems;
+    /** Items left lying in regions the player isn't in; they wait there until the player comes back. */
+    private final Map<Integer, List<GroundItem>> elsewhere = new HashMap<>();
+    private int regionId = -1;
 
     public GroundItemManager() {
         groundItems = new ArrayList<>();
@@ -43,6 +48,22 @@ public class GroundItemManager {
 
         if (totalRemoved > 0)
             log.info("Removed {} expired ground items", totalRemoved);
+    }
+
+    /**
+     * Puts away the items in the region being left and brings out those of the region being entered.
+     */
+    public void switchRegion(int newRegionId) {
+        if (newRegionId == regionId) {
+            return;
+        }
+        if (!groundItems.isEmpty()) {
+            elsewhere.put(regionId, new ArrayList<>(groundItems));
+        }
+        groundItems.clear();
+        groundItems.addAll(elsewhere.getOrDefault(newRegionId, List.of()));
+        elsewhere.remove(newRegionId);
+        regionId = newRegionId;
     }
 
     public void render(Renderer renderer) {

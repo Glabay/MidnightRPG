@@ -58,6 +58,7 @@ public class Player extends Mob {
     private final Backpack backpack;
     private final Bank bank = new Bank();
     private final CombatTimer combatTimer = new CombatTimer();
+    private Runnable respawnHandler;
     private final TutorialProgress tutorialProgress = new TutorialProgress();
     private final Equipment equipment;
     private final Vec2i spawnPosition;
@@ -379,8 +380,32 @@ public class Player extends Mob {
         respawn();
     }
 
+    /**
+     * Puts the player on another map, at a tile, with the camera on them.
+     */
+    public void moveTo(GameMap map, Vec2i tile) {
+        playerAvatar.moveToMap(map);
+        playerAvatar.setX(tile.getX() << 5);
+        playerAvatar.setY(tile.getY() << 5);
+        lastX = playerAvatar.getX();
+        lastY = playerAvatar.getY();
+        playerAvatar.updateHitbox();
+        map.getCamera().follow(getX() + playerAvatar.getWidth() / 2f, getY() + playerAvatar.getHeight() / 2f);
+    }
+
+    /**
+     * @param respawnHandler moves the player to where they respawn and saves the game once they are there; without
+     * one they respawn where the game began
+     */
+    public void setRespawnHandler(Runnable respawnHandler) {
+        this.respawnHandler = respawnHandler;
+    }
+
     public void respawn() {
-        if (playerAvatar != null && spawnPosition != null) {
+        if (respawnHandler != null) {
+            respawnHandler.run();
+        }
+        else if (playerAvatar != null && spawnPosition != null) {
             playerAvatar.setX(spawnPosition.getX());
             playerAvatar.setY(spawnPosition.getY());
             lastX = spawnPosition.getX();
@@ -398,8 +423,9 @@ public class Player extends Mob {
         if (combat != null) {
             combat.reset();
         }
-        // Auto-save after respawn
-        gameServices.saveManager().saveGame(this);
+        if (respawnHandler == null) {
+            gameServices.saveManager().saveGame(this);
+        }
     }
 
     @Override

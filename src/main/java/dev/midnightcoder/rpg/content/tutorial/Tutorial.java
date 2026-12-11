@@ -14,6 +14,8 @@ import java.util.Comparator;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import dev.midnightcoder.rpg.util.RegionId;
+import dev.midnightcoder.rpg.world.Region;
 import static dev.midnightcoder.engine.world.tile.Tile.TILE_SIZE;
 
 /**
@@ -86,8 +88,13 @@ public class Tutorial {
         getProgress().finish();
         var player = gameScreen.getPlayer();
         player.sendMessage("You have completed the tutorial!");
-        gameScreen.getGameServices().saveManager().saveGame(player);
-        // There is no overworld yet. Moving the player to it belongs here once one exists.
+        player.sendMessage("Pokey's boat carries you across to the mainland.");
+        gameScreen.travelTo(RegionId.HIGHMOOR, true);
+    }
+
+    /** The tutorial's zones and arrow only mean anything on the island. */
+    private boolean onIsland() {
+        return gameScreen.getCurrentMap() instanceof Region region && region.getId() == RegionId.TUTORIAL_ISLAND;
     }
 
     /**
@@ -132,6 +139,9 @@ public class Tutorial {
      * Movement check for the player: stops them walking into an area the tutorial hasn't opened yet.
      */
     public boolean blocksEntry(int fromTileX, int fromTileY, int toTileX, int toTileY) {
+        if (!onIsland()) {
+            return false;
+        }
         var zone = getProgress().lockedZoneEntered(fromTileX, fromTileY, toTileX, toTileY);
         if (zone != null && lockedMessageCooldown <= 0) {
             gameScreen.getPlayer().sendMessage("The %s opens up once you reach the %s lesson."
@@ -153,7 +163,7 @@ public class Tutorial {
     public void render(Renderer renderer) {
         var g2d = renderer.getGraphics2D();
         var progress = getProgress();
-        if (g2d == null || progress.isComplete()) {
+        if (g2d == null || progress.isComplete() || !onIsland()) {
             return;
         }
         var camera = gameScreen.getCurrentMap().getCamera();

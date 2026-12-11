@@ -54,7 +54,11 @@ public class FireManager {
             .findFirst();
     }
 
+    /**
+     * Puts out every fire, as when the player leaves the region they were lit in.
+     */
     public void clear() {
+        campfires.forEach(campfire -> gameScreen.removeObject(campfire.getFire()));
         campfires.clear();
     }
 }

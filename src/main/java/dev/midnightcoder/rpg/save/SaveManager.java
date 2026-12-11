@@ -8,6 +8,8 @@ import dev.midnightcoder.rpg.entity.skill.Skill;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
 import dev.midnightcoder.rpg.item.EquipmentSlot;
 import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.rpg.util.RegionId;
+import dev.midnightcoder.rpg.world.Region;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -54,6 +56,7 @@ public class SaveManager {
             createTables();
             createBankTable();
             createTutorialTable();
+            createLocationTable();
             log.info("SaveManager initialized: database at {}", DB_PATH);
         }
         catch (SQLException e) {
@@ -127,6 +130,49 @@ public class SaveManager {
         savePlayer(player);
         saveBank(player.getBank());
         saveTutorial(player.getTutorialProgress());
+        if (player.getCurrentMap() instanceof Region region) {
+            saveRegionId(region.getId());
+        }
+    }
+
+    private void createLocationTable() throws SQLException {
+        try (Statement stmt = connection.createStatement()) {
+            stmt.execute("CREATE TABLE IF NOT EXISTS location (id INT NOT NULL PRIMARY KEY, region_id INT NOT NULL)");
+        }
+    }
+
+    public void saveRegionId(int regionId) {
+        if (connection == null) {
+            log.warn("SaveManager not initialized; call init() first");
+            return;
+        }
+        try (PreparedStatement ps = connection.prepareStatement(
+                "INSERT OR REPLACE INTO location (id, region_id) VALUES (1, ?)")) {
+            ps.setInt(1, regionId);
+            ps.executeUpdate();
+        }
+        catch (SQLException e) {
+            log.error("Failed to save the player's region", e);
+        }
+    }
+
+    /**
+     * @return the region the player saved in. Saves from before there was more than one region were all made on the
+     * tutorial island.
+     */
+    public int loadRegionId() {
+        if (connection == null) {
+            log.warn("SaveManager not initialized; call init() first");
+            return RegionId.TUTORIAL_ISLAND;
+        }
+        try (PreparedStatement ps = connection.prepareStatement("SELECT region_id FROM location WHERE id = 1");
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? rs.getInt("region_id") : RegionId.TUTORIAL_ISLAND;
+        }
+        catch (SQLException e) {
+            log.error("Failed to load the player's region", e);
+            return RegionId.TUTORIAL_ISLAND;
+        }
     }
 
     private void createTutorialTable() throws SQLException {
@@ -497,6 +543,7 @@ public class SaveManager {
                 stmt.execute("DELETE FROM profiles");
                 stmt.execute("DELETE FROM bank");
                 stmt.execute("DELETE FROM tutorial");
+                stmt.execute("DELETE FROM location");
             }
             log.info("Save cleared successfully");
         } catch (SQLException e) {
