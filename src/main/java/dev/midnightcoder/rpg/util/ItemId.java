@@ -65,5 +65,6 @@ public class ItemId {
     public static final int LEATHER_BODY = 68;
     public static final int LEATHER_CHAPS = 69;
     public static final int LEATHER_VAMBRACES = 70;
+    public static final int COINS = 74;
 
 }

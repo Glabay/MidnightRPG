@@ -20,12 +20,18 @@ public final class DialogueActions {
     public static final String OPEN_BANK = "open_bank";
     public static final String TUTORIAL_BRIEFED = "tutorial_briefed";
     public static final String LEAVE_TUTORIAL = "leave_tutorial";
+    public static final String OPEN_SHOP = "open_shop";
 
     /** Each action gets the game screen and the NPC being talked to, which may be {@code null}. */
     private static final Map<String, BiConsumer<GameScreen, NPC>> ACTIONS = Map.of(
         OPEN_BANK, GameScreen::openBank,
         TUTORIAL_BRIEFED, (gameScreen, npc) -> gameScreen.getTutorial().onBriefed(npc),
-        LEAVE_TUTORIAL, (gameScreen, npc) -> gameScreen.getTutorial().leaveIsland()
+        LEAVE_TUTORIAL, (gameScreen, npc) -> gameScreen.getTutorial().leaveIsland(),
+        OPEN_SHOP, (gameScreen, npc) -> {
+            if (npc != null) {
+                gameScreen.openShop(npc);
+            }
+        }
     );
 
     private DialogueActions() {
