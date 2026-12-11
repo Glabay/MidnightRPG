@@ -3,3 +3,4 @@ rootProject.name = 'MidnightRPG'
 include("MidnightEngine")
 include("midnight-cache")
 include("midnight-cache-tool")
+include("midnight-shared")
