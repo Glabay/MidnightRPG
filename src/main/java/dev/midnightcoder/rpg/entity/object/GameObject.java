@@ -10,6 +10,7 @@ import dev.midnightcoder.rpg.content.skills.firemaking.AddLogsAction;
 import dev.midnightcoder.rpg.content.skills.gathering.GatheringAction;
 import dev.midnightcoder.rpg.content.skills.production.ProductionMenu;
 import dev.midnightcoder.rpg.entity.Entity;
+import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,22 +69,20 @@ public class GameObject extends Entity {
     }
 
     @Override
-    public void handleMenuOption(String option) {
+    public void handleMenuOption(Player player, String option) {
         if (option.equalsIgnoreCase("examine")) {
-            gameScreen.getPlayer().getInterfaces().showInfo(definition.getName(), definition.getDescription());
+            player.getInterfaces().showInfo(definition.getName(), definition.getDescription());
             return;
         }
-        var player = gameScreen.getPlayer();
         if (!entityWithinDist(this, INTERACTION_DISTANCE, player)) {
             player.sendMessage("You are too far away to do that.");
             return;
         }
-        interact(option);
+        interact(player, option);
     }
 
-    private void interact(String option) {
+    private void interact(Player player, String option) {
         var cacheReader = gameScreen.getGameServices().cacheReader();
-        var player = gameScreen.getPlayer();
         if (option.equalsIgnoreCase(ADD_LOGS_OPTION)) {
             gameScreen.getFireManager().find(this).ifPresentOrElse(
                 campfire -> player.startSkilling(new AddLogsAction(player, campfire, gameScreen)),

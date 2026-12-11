@@ -467,9 +467,7 @@ public class GameScreen extends Scene {
 
             menuOpts.removeIf(s -> s == null || s.isBlank());
 
-            MenuActionable action = walkingFirst(entity, entity instanceof GroundItem groundItem
-                ? option -> groundItem.handleMenuOption(option, this)
-                : entity);
+            MenuActionable action = walkingFirst(entity, option -> entity.handleMenuOption(player, option));
             contextMenu.setPosition(new Vec2i(mouse.getX(), mouse.getY()))
                 .newMenu()
                 .forEntity(entity)
@@ -481,7 +479,7 @@ public class GameScreen extends Scene {
         else if (button == MouseEvent.BUTTON1) {
             player.setSelectedEntity(entity);
             if (entity instanceof GroundItem groundItem) {
-                MenuActionable pickUp = walkingFirst(groundItem, option -> groundItem.handleMenuOption(option, this));
+                MenuActionable pickUp = walkingFirst(groundItem, option -> groundItem.handleMenuOption(player, option));
                 groundItem.getDefaultOption().ifPresent(pickUp::handleMenuOption);
             }
         }
@@ -727,7 +725,7 @@ public class GameScreen extends Scene {
      *
      * @param banker who opened it; the bank closes when the player walks away from them. May be {@code null}.
      */
-    public void openBank(NPC banker) {
+    public void openBank(Player player, NPC banker) {
         player.stopSkilling();
         player.getInterfaces().openBank(banker);
         tutorial.onEvent(player, new TutorialEvent.BankOpened());
@@ -758,7 +756,7 @@ public class GameScreen extends Scene {
     /**
      * Opens the shop the NPC runs, beside the backpack.
      */
-    public void openShop(NPC shopkeeper) {
+    public void openShop(Player player, NPC shopkeeper) {
         var shop = shopManager.forNpc(shopkeeper.getId());
         if (shop.isEmpty()) {
             player.sendMessage("They have nothing to trade.");

@@ -88,12 +88,11 @@ public class GroundItem extends Entity {
         return isExpired;
     }
 
-    public void handleMenuOption(String option, GameScreen gameScreen) {
-        var player = gameScreen.getPlayer();
+    public void handleMenuOption(Player player, String option) {
         switch (option.toLowerCase()) {
             case "pick-up", "take" -> {
                 if (!entityWithinDist(this, 2, player)) {
-                    gameScreen.getPlayer().getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
+                    player.getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
                     return;
                 }
                 if (player.addItem(item)) {
@@ -104,7 +103,7 @@ public class GroundItem extends Entity {
                 }
             }
             case "examine" ->
-                gameScreen.getPlayer().getInterfaces().showInfo(getItem().getDefinition().getName(), getItem().getDefinition().getDescription());
+                player.getInterfaces().showInfo(getItem().getDefinition().getName(), getItem().getDefinition().getDescription());
         }
     }
 
@@ -115,11 +114,6 @@ public class GroundItem extends Entity {
         return Arrays.stream(item.getDefinition().getGroundActions())
             .filter(action -> action != null && !action.isBlank())
             .findFirst();
-    }
-
-    @Override
-    public void handleMenuOption(String option) {
-        // Default no-op — callers should use handleMenuOption(String, GameScreen)
     }
 
     @Override

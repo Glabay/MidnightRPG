@@ -2,6 +2,7 @@ package dev.midnightcoder.rpg.item;
 
 import dev.midnightcoder.rpg.content.skills.firemaking.FiremakingAction;
 import dev.midnightcoder.rpg.content.skills.production.ProductionMenu;
+import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
 import dev.midnightcoder.rpg.entity.ground.GroundItem;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
@@ -24,8 +25,7 @@ public final class ItemOptionHandler {
         this.gameScreen = gameScreen;
     }
 
-    public void handleBackpackOption(int slot, String option) {
-        var player = gameScreen.getPlayer();
+    public void handleBackpackOption(Player player, int slot, String option) {
         var item = player.getBackpack().getItemFromSlot(slot);
         if (item == null) {
             return;
@@ -33,43 +33,40 @@ public final class ItemOptionHandler {
         switch (option.strip().toLowerCase(Locale.ROOT)) {
             case "wield", "wear", "equip" -> player.equipFromBackpack(slot);
             case "eat", "drink", "consume" -> player.consume(slot, option.strip());
-            case "drop" -> drop(slot);
-            case "light" -> light(item);
-            case "fletch" -> make(item, SkillType.FLETCHING, option.strip());
-            case "craft" -> make(item, SkillType.CRAFTING, option.strip());
-            case "examine" -> examine(item);
+            case "drop" -> drop(player, slot);
+            case "light" -> light(player, item);
+            case "fletch" -> make(player, item, SkillType.FLETCHING, option.strip());
+            case "craft" -> make(player, item, SkillType.CRAFTING, option.strip());
+            case "examine" -> examine(player, item);
             default -> player.sendMessage("Nothing interesting happens.");
         }
     }
 
-    public void handleEquipmentOption(EquipmentSlot slot, String option) {
-        var player = gameScreen.getPlayer();
+    public void handleEquipmentOption(Player player, EquipmentSlot slot, String option) {
         var item = player.getEquipment().getEquippedItem(slot);
         if (item == null) {
             return;
         }
         switch (option.strip().toLowerCase(Locale.ROOT)) {
             case "remove", "unequip" -> player.unequip(slot);
-            case "examine" -> examine(item);
+            case "examine" -> examine(player, item);
             default -> player.sendMessage("Nothing interesting happens.");
         }
     }
 
-    private void make(Item item, SkillType skill, String verb) {
+    private void make(Player player, Item item, SkillType skill, String verb) {
         var recipes = gameScreen.getGameServices().cacheReader().getRecipesUsing(item.getId(), skill.name());
-        ProductionMenu.open(gameScreen.getPlayer(), null, recipes, verb, gameScreen);
+        ProductionMenu.open(player, null, recipes, verb, gameScreen);
     }
 
-    private void light(Item item) {
-        var player = gameScreen.getPlayer();
+    private void light(Player player, Item item) {
         gameScreen.getGameServices().cacheReader().getFireLog(item.getId()).ifPresentOrElse(
             log -> player.startSkilling(new FiremakingAction(player, log, gameScreen)),
             () -> player.sendMessage("Nothing interesting happens.")
         );
     }
 
-    private void drop(int slot) {
-        var player = gameScreen.getPlayer();
+    private void drop(Player player, int slot) {
         var item = player.getBackpack().removeFromSlot(slot);
         var tile = player.getTilePosition();
         gameScreen.getGameServices().groundItemManager().addGroundItem(
@@ -80,7 +77,7 @@ public final class ItemOptionHandler {
         );
     }
 
-    private void examine(Item item) {
-        gameScreen.getPlayer().getInterfaces().showInfo(item.getDefinition().getName(), item.getItemDescription());
+    private void examine(Player player, Item item) {
+        player.getInterfaces().showInfo(item.getDefinition().getName(), item.getItemDescription());
     }
 }

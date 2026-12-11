@@ -124,7 +124,7 @@ public class InventoryHUD extends Inventory  {
             gameScreen.getShopTrading().onBackpackOption(gameScreen.getPlayer(), shop, slot, option);
             return;
         }
-        optionHandler.handleBackpackOption(slot, option);
+        optionHandler.handleBackpackOption(gameScreen.getPlayer(), slot, option);
     }
 
     private static List<String> getBackpackOptions(Item item) {

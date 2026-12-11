@@ -29,12 +29,12 @@ public final class DialogueActions {
     }
 
     private static final Map<String, Action> ACTIONS = Map.of(
-        OPEN_BANK, (gameScreen, _, npc) -> gameScreen.openBank(npc),
+        OPEN_BANK, (gameScreen, player, npc) -> gameScreen.openBank(player, npc),
         TUTORIAL_BRIEFED, (gameScreen, player, npc) -> gameScreen.getTutorial().onBriefed(player, npc),
         LEAVE_TUTORIAL, (gameScreen, player, _) -> gameScreen.getTutorial().leaveIsland(player),
-        OPEN_SHOP, (gameScreen, _, npc) -> {
+        OPEN_SHOP, (gameScreen, player, npc) -> {
             if (npc != null) {
-                gameScreen.openShop(npc);
+                gameScreen.openShop(player, npc);
             }
         }
     );

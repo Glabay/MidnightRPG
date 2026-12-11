@@ -3,7 +3,6 @@ package dev.midnightcoder.rpg.entity;
 import dev.midnightcoder.engine.entity.EngineEntity;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.util.MenuActionable;
 
 /**
  * @author Glabay | Glabay-Studios
@@ -11,7 +10,7 @@ import dev.midnightcoder.rpg.util.MenuActionable;
  * @social Discord: Glabay
  * @since 2026-05-01
  */
-public abstract class Entity extends EngineEntity implements MenuActionable {
+public abstract class Entity extends EngineEntity {
     protected int worldX;
     protected int worldY;
     protected int width;
@@ -40,8 +39,10 @@ public abstract class Entity extends EngineEntity implements MenuActionable {
                y >= getY() && y <= getY() + getHeight();
     }
 
-    public void handleMenuOption(String option) {
-        // Default implementation
+    /**
+     * The player chose one of this entity's menu options; by default nothing happens.
+     */
+    public void handleMenuOption(Player player, String option) {
     }
 
     public boolean entityWithinDist(Entity entity, int distance, Player player) {

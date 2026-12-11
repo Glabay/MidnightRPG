@@ -4,6 +4,7 @@ import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.npc.NpcManager;
+import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
 import dev.midnightcoder.rpg.util.NpcId;
 
@@ -31,21 +32,21 @@ public class Banker extends NPC {
     }
 
     @Override
-    public void handleMenuOption(String option) {
+    public void handleMenuOption(Player player, String option) {
         var gameScreen = getGameScreen();
         var choice = option.toLowerCase(Locale.ROOT);
         if (choice.equals("examine")) {
-            gameScreen.getPlayer().getInterfaces().showInfo(getDefinition().getName(), getDefinition().getDescription());
+            player.getInterfaces().showInfo(getDefinition().getName(), getDefinition().getDescription());
             return;
         }
-        if (!entityWithinDist(this, getInteractionDistance(), gameScreen.getPlayer())) {
-            gameScreen.getPlayer().getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
+        if (!entityWithinDist(this, getInteractionDistance(), player)) {
+            player.getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
             return;
         }
         switch (choice) {
-            case "talk-to" -> gameScreen.getGameServices().dialogueManager().start(gameScreen.getPlayer(), DIALOGUE_ID, this);
-            case "bank" -> gameScreen.openBank(this);
-            default -> gameScreen.getPlayer().sendMessage("Nothing interesting happens.");
+            case "talk-to" -> gameScreen.getGameServices().dialogueManager().start(player, DIALOGUE_ID, this);
+            case "bank" -> gameScreen.openBank(player, this);
+            default -> player.sendMessage("Nothing interesting happens.");
         }
     }
 }

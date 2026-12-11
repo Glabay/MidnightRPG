@@ -317,16 +317,16 @@ public class NPC extends Mob {
     }
 
     @Override
-    public void handleMenuOption(String option) {
+    public void handleMenuOption(Player player, String option) {
         if (despawned || isDead()) {
             return;
         }
         if (option.equalsIgnoreCase("attack")) {
             // The player closes the distance and swings on their own attack timer.
-            gameScreen.getPlayer().attack(this);
+            player.attack(this);
         }
         else if (option.equalsIgnoreCase("examine")) {
-            gameScreen.getPlayer().getInterfaces().showInfo(getDefinition().getName(), getDefinition().getDescription());
+            player.getInterfaces().showInfo(getDefinition().getName(), getDefinition().getDescription());
         }
     }
 }

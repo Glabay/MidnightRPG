@@ -69,7 +69,7 @@ public class EquipmentHUD extends UIPanel {
                 () -> player.getEquipment().getEquippedItem(equipmentSlot),
                 _ -> SLOT_OPTIONS,
                 _ -> Optional.of(REMOVE_OPTION),
-                option -> optionHandler.handleEquipmentOption(equipmentSlot, option)
+                option -> optionHandler.handleEquipmentOption(player, equipmentSlot, option)
             );
             var position = new Vec2i(x + 10 + (spacing * col) + padding, y + 32 + (spacing * row) + padding);
             equipmentSlots.add(new Slot(position, slotSize, binding, gameScreen, mouse));

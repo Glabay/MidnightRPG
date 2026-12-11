@@ -4,6 +4,7 @@ import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.npc.NpcManager;
+import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
 
 import java.util.Locale;
@@ -30,20 +31,20 @@ public class TutorialGuide extends NPC {
     }
 
     @Override
-    public void handleMenuOption(String option) {
+    public void handleMenuOption(Player player, String option) {
         var gameScreen = getGameScreen();
         switch (option.toLowerCase(Locale.ROOT)) {
             case "talk-to" -> {
-                if (!entityWithinDist(this, getInteractionDistance(), gameScreen.getPlayer())) {
-                    gameScreen.getPlayer().getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
+                if (!entityWithinDist(this, getInteractionDistance(), player)) {
+                    player.getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
                     return;
                 }
-                if (!gameScreen.getTutorial().talkTo(gameScreen.getPlayer(), this)) {
-                    gameScreen.getTutorial().remind(gameScreen.getPlayer(), this);
+                if (!gameScreen.getTutorial().talkTo(player, this)) {
+                    gameScreen.getTutorial().remind(player, this);
                 }
             }
-            case "examine" -> gameScreen.getPlayer().getInterfaces().showInfo(getDefinition().getName(), getDefinition().getDescription());
-            default -> gameScreen.getPlayer().sendMessage("Nothing interesting happens.");
+            case "examine" -> player.getInterfaces().showInfo(getDefinition().getName(), getDefinition().getDescription());
+            default -> player.sendMessage("Nothing interesting happens.");
         }
     }
 }

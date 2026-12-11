@@ -7,6 +7,7 @@ import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.npc.NpcManager;
 import dev.midnightcoder.rpg.entity.mob.npc.behaviors.CombatBehavior;
 import dev.midnightcoder.rpg.entity.mob.npc.behaviors.WanderBehavior;
+import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
 import dev.midnightcoder.rpg.util.NpcId;
 
@@ -29,13 +30,12 @@ public class OceanFaery extends NPC {
     }
 
     @Override
-    public void handleMenuOption(String option) {
-        var player = getGameScreen().getPlayer();
+    public void handleMenuOption(Player player, String option) {
         switch (option.toLowerCase()) {
             case "attack" -> {
                 // if the user is too far, send a dialogue message
                 if (!entityWithinDist(this, getInteractionDistance(), player)) {
-                    getGameScreen().getPlayer().getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
+                    player.getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
                     return;
                 }
                 if (player != null) {
@@ -47,7 +47,7 @@ public class OceanFaery extends NPC {
                 }
             }
             case "examine" ->
-                getGameScreen().getPlayer().getInterfaces().showInfo(getDefinition().getName(), getDefinition().getDescription());
+                player.getInterfaces().showInfo(getDefinition().getName(), getDefinition().getDescription());
         }
     }
 }

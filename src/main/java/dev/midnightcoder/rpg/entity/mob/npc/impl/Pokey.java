@@ -6,6 +6,7 @@ import dev.midnightcoder.rpg.dialogue.DialogueManager;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.npc.NpcManager;
 import dev.midnightcoder.rpg.entity.mob.npc.behaviors.WanderBehavior;
+import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
 import dev.midnightcoder.rpg.util.NpcId;
 
@@ -28,13 +29,12 @@ public class Pokey extends NPC {
     }
 
     @Override
-    public void handleMenuOption(String option) {
+    public void handleMenuOption(Player player, String option) {
         var gs = getGameScreen();
-        var player = gs.getPlayer();
         switch (option.toLowerCase()) {
             case "talk-to" -> {
                 if (!entityWithinDist(this, getInteractionDistance(), player)) {
-                    gs.getPlayer().getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
+                    player.getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
                     return;
                 }
                 if (!gs.getTutorial().talkTo(player, this)) {
@@ -42,7 +42,7 @@ public class Pokey extends NPC {
                 }
             }
             case "examine" ->
-                gs.getPlayer().getInterfaces().showInfo(getDefinition().getName(), getDefinition().getDescription());
+                player.getInterfaces().showInfo(getDefinition().getName(), getDefinition().getDescription());
         }
     }
 }
