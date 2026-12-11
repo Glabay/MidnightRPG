@@ -1,5 +1,7 @@
 package dev.midnightcoder.rpg.entity.mob.player;
 
+import java.util.Objects;
+import java.awt.Rectangle;
 import dev.midnightcoder.engine.entity.EngineEntity;
 import dev.midnightcoder.engine.entity.mob.Mob;
 import dev.midnightcoder.engine.system.Movement;
@@ -19,12 +21,30 @@ import static dev.midnightcoder.engine.world.tile.Tile.TILE_SIZE;
 public class PlayerMovement extends Movement {
     private final Logger logger = LoggerFactory.getLogger(PlayerMovement.class);
 
+    /**
+     * Decides whether the player may step from one tile onto another, beyond what the map's collision allows.
+     */
+    @FunctionalInterface
+    public interface EntryCheck {
+        boolean blocks(int fromTileX, int fromTileY, int toTileX, int toTileY);
+    }
+
+    private EntryCheck entryCheck = (fromTileX, fromTileY, toTileX, toTileY) -> false;
+    private int originTileX;
+    private int originTileY;
+
     public PlayerMovement(TileMap tileMap) {
         super(tileMap);
     }
 
+    public void setEntryCheck(EntryCheck entryCheck) {
+        this.entryCheck = Objects.requireNonNull(entryCheck);
+    }
+
     @Override
     public void move(Mob entity, int dx, int dy) {
+        originTileX = (entity.getX() + entity.getWidth() / 2) / TILE_SIZE;
+        originTileY = (entity.getY() + entity.getHeight() / 2) / TILE_SIZE;
         if (dx != 0) {
             entity.setX(entity.getX() + dx);
             resolveX(entity, dx);
@@ -86,6 +106,9 @@ public class PlayerMovement extends Movement {
         var tile = tileMap.getTile(tileX, tileY);
         if (tile == null)
             return true;
+        if (entryCheck.blocks(originTileX, originTileY, tileX, tileY))
+            return entity.getHitbox().getHitboxRectangle()
+                .intersects(new Rectangle(tileX * TILE_SIZE, tileY * TILE_SIZE, TILE_SIZE, TILE_SIZE));
         var hasNoCollision = tile.type().getCollisionFlags() == CollisionFlag.NONE.getMask();
         if (hasNoCollision)
             return false;
