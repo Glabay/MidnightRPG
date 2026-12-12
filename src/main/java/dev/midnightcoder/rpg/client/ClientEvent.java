@@ -17,6 +17,18 @@ import java.util.List;
  */
 public sealed interface ClientEvent {
 
+    /**
+     * Some slots of a container changed.
+     *
+     * @param size  how many slots the container has now; the bank grows and shrinks
+     * @param slots the slots that changed, with what they hold now
+     */
+    record ContainerChanged(ContainerKind container, int size, List<SlotContents> slots) implements ClientEvent {
+        public ContainerChanged {
+            slots = List.copyOf(slots);
+        }
+    }
+
     /** A line for the player's chat box, such as "You get some logs." */
     record MessageShown(String text) implements ClientEvent {
     }

@@ -1,5 +1,7 @@
 package dev.midnightcoder.rpg.ui.interfaces;
 
+import dev.midnightcoder.rpg.client.ClientContainers;
+import dev.midnightcoder.rpg.client.ContainerKind;
 import dev.midnightcoder.rpg.ui.container.TextButtons;
 import dev.midnightcoder.engine.input.mouse.AWTMouseInputHandler;
 import dev.midnightcoder.engine.renderer.Renderer;
@@ -38,6 +40,7 @@ public class BankHUD extends UIPanel {
     private static final Color BORDER = new Color(200, 170, 90);
 
     private final Player player;
+    private final ClientContainers containers;
     private final AWTMouseInputHandler mouse;
     private final List<Slot> slots = new ArrayList<>();
     private final TextButtons buttons;
@@ -49,6 +52,7 @@ public class BankHUD extends UIPanel {
     public BankHUD(Player player, GameScreen gameScreen, AWTMouseInputHandler mouse, Banking banking) {
         super(new Vec2i(212, 110), new Vec2i(GRID_LEFT * 2 + COLUMNS * SLOT_PITCH - 4, 384));
         this.player = player;
+        this.containers = gameScreen.getContainers();
         this.mouse = mouse;
         createSlots(gameScreen, banking);
         this.buttons = new TextButtons(mouse);
@@ -65,7 +69,7 @@ public class BankHUD extends UIPanel {
             var x = position.getX() + GRID_LEFT + (cell % COLUMNS) * SLOT_PITCH;
             var y = position.getY() + GRID_TOP + (cell / COLUMNS) * SLOT_PITCH;
             var binding = new SlotBinding(
-                () -> player.getBank().getItem(page * PAGE_SIZE + cell),
+                () -> containers.get(ContainerKind.BANK, page * PAGE_SIZE + cell),
                 _ -> Banking.WITHDRAW_OPTIONS,
                 _ -> Optional.of(Banking.WITHDRAW_OPTIONS.getFirst()),
                 option -> banking.withdraw(player, page * PAGE_SIZE + cell, option)
@@ -94,7 +98,7 @@ public class BankHUD extends UIPanel {
     }
 
     private void turnPage(int step) {
-        var pages = pageCount(player.getBank().size());
+        var pages = pageCount(containers.size(ContainerKind.BANK));
         page = Math.floorMod(page + step, pages);
     }
 
@@ -103,7 +107,7 @@ public class BankHUD extends UIPanel {
         if (!isVisible()) {
             return;
         }
-        page = Math.min(page, pageCount(player.getBank().size()) - 1);
+        page = Math.min(page, pageCount(containers.size(ContainerKind.BANK)) - 1);
         slots.forEach(slot -> slot.update(this));
         buttons.update();
     }
@@ -122,7 +126,7 @@ public class BankHUD extends UIPanel {
         renderer.setFont(titleFont);
         renderer.setColor(BORDER);
         renderer.renderText("Bank", position.getX() + GRID_LEFT, position.getY() + 28);
-        var used = "%d / %d".formatted(player.getBank().size(), Bank.CAPACITY);
+        var used = "%d / %d".formatted(containers.size(ContainerKind.BANK), Bank.CAPACITY);
         renderer.renderText(used, getTextCentered(renderer, used), position.getY() + 28);
 
         slots.forEach(slot -> slot.render(renderer));
@@ -130,7 +134,7 @@ public class BankHUD extends UIPanel {
 
         renderer.setFont(buttonFont);
         renderer.setColor(Color.WHITE);
-        var pageText = "Page %d of %d".formatted(page + 1, pageCount(player.getBank().size()));
+        var pageText = "Page %d of %d".formatted(page + 1, pageCount(containers.size(ContainerKind.BANK)));
         renderer.renderText(pageText, getTextCentered(renderer, pageText), position.getY() + GRID_TOP + ROWS * SLOT_PITCH + 23);
     }
 }

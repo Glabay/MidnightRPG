@@ -155,6 +155,7 @@ public class GameWorld implements GameContext {
         shopManager.update();
         checkRegionCrossing();
         applyPendingRegionChange();
+        player.syncContainers();
     }
 
     /**

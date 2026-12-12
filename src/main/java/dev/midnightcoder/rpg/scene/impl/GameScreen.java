@@ -1,6 +1,7 @@
 package dev.midnightcoder.rpg.scene.impl;
 
 import dev.midnightcoder.engine.world.tile.Tile;
+import dev.midnightcoder.rpg.client.ClientContainers;
 import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.content.shop.ShopTrading;
 import dev.midnightcoder.rpg.entity.combat.CombatTimer;
@@ -70,6 +71,7 @@ public class GameScreen extends Scene {
     private SpellbookHUD spellbookHUD;
     private MakeMenuHUD makeMenuHUD;
     private ChatHUD chatHUD;
+    private final ClientContainers containers = new ClientContainers();
     private DialogueInterface dialogueInterface;
     private BankHUD bankHUD;
     private TutorialOverlay tutorialOverlay;
@@ -481,6 +483,7 @@ public class GameScreen extends Scene {
      */
     private void show(ClientEvent event) {
         switch (event) {
+            case ClientEvent.ContainerChanged change -> containers.apply(change);
             case ClientEvent.MessageShown(var text) -> chatHUD.addMessage(text);
             case ClientEvent.InfoShown info -> dialogueInterface.showInfo(info);
             case ClientEvent.DialogueShown frame -> dialogueInterface.show(frame);
@@ -549,6 +552,11 @@ public class GameScreen extends Scene {
 
     public Player getPlayer() {
         return player;
+    }
+
+    /** @return the screen's copy of the player's items, which the item screens draw */
+    public ClientContainers getContainers() {
+        return containers;
     }
 
     public GameWorld getWorld() {

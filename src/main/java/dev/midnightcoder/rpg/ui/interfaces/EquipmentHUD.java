@@ -6,6 +6,7 @@ import dev.midnightcoder.engine.renderer.graphics.TextureFactory;
 import dev.midnightcoder.engine.renderer.ui.components.UIPanel;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.window.WindowConfig;
+import dev.midnightcoder.rpg.client.ClientContainers;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.item.EquipmentSlot;
 import dev.midnightcoder.rpg.item.ItemOptionHandler;
@@ -31,6 +32,7 @@ public class EquipmentHUD extends UIPanel {
     private static final List<String> SLOT_OPTIONS = List.of(REMOVE_OPTION, "Examine");
 
     private final Player player;
+    private final ClientContainers containers;
     private final List<Slot> equipmentSlots = new ArrayList<>();
 
     private final Font font16;
@@ -43,6 +45,7 @@ public class EquipmentHUD extends UIPanel {
     public EquipmentHUD(Player player, GameScreen gameScreen, AWTMouseInputHandler mouse, ItemOptionHandler optionHandler) {
         super(new Vec2i(320, 130), new Vec2i(350, 360));
         this.player = player;
+        this.containers = gameScreen.getContainers();
         background = TextureFactory.createFromImageFile("/ui/equipment_inter.png").image();
         font16 = new Font("Verdana", Font.BOLD, 16);
         font24 = new Font("Verdana", Font.PLAIN, 24);
@@ -66,7 +69,7 @@ public class EquipmentHUD extends UIPanel {
             var col = i % 3;
             var row = i / 3;
             var binding = new SlotBinding(
-                () -> player.getEquipment().getEquippedItem(equipmentSlot),
+                () -> containers.getEquipped(equipmentSlot),
                 _ -> SLOT_OPTIONS,
                 _ -> Optional.of(REMOVE_OPTION),
                 option -> optionHandler.handleEquipmentOption(player, equipmentSlot, option)
@@ -97,7 +100,7 @@ public class EquipmentHUD extends UIPanel {
         renderer.renderText("Defence", x + 215, y + 28);
         renderer.renderText("Attack", x + 8, y + 260);
 
-        var bonuses = player.getEquipment().getBonuses();
+        var bonuses = containers.equipmentBonuses();
         renderer.setFont(font16);
         renderStat(renderer, "Accuracy:", bonuses.accuracy(), x + 8, y + 290, 116);
         renderStat(renderer, "Melee:", bonuses.melee(), x + 8, y + 316, 116);

@@ -3,7 +3,10 @@ package dev.midnightcoder.rpg.world;
 import dev.midnightcoder.cache.CacheReader;
 import dev.midnightcoder.rpg.GameServices;
 import dev.midnightcoder.rpg.assets.AssetManager;
+import dev.midnightcoder.rpg.client.ClientContainers;
 import dev.midnightcoder.rpg.client.ClientEvent;
+import dev.midnightcoder.rpg.client.ContainerKind;
+import dev.midnightcoder.rpg.client.SlotContents;
 import dev.midnightcoder.rpg.content.skills.gathering.GatheringAction;
 import dev.midnightcoder.rpg.content.tutorial.TutorialStep;
 import dev.midnightcoder.rpg.dialogue.DialogueManager;
@@ -148,6 +151,50 @@ class GameWorldTest {
         var npc = (NPC) region.getEntities().getFirst();
         npc.applyHit(0, player);
         assertEquals(List.of(new RegionEvent.Hit(npc, 0)), regionEvents);
+    }
+
+    @Test
+    @DisplayName("the screen's copy of the backpack is built from the changes sent, and only changed slots are sent")
+    void backpackReachesTheScreen() {
+        var containers = new ClientContainers();
+        world.update(DELTA);
+        changes(ContainerKind.BACKPACK).forEach(containers::apply);
+        assertBackpackMatches(containers);
+
+        events.clear();
+        var slot = player.getBackpack().findSlot(player.getBackpack().getItems()[0].getId());
+        player.getBackpack().removeFromSlot(slot);
+        world.update(DELTA);
+        var sent = changes(ContainerKind.BACKPACK);
+        assertEquals(1, sent.size());
+        assertEquals(List.of(SlotContents.empty(slot)), sent.getFirst().slots());
+        sent.forEach(containers::apply);
+        assertBackpackMatches(containers);
+
+        events.clear();
+        world.update(DELTA);
+        assertTrue(changes(ContainerKind.BACKPACK).isEmpty(), "nothing is sent when nothing changed");
+    }
+
+    private List<ClientEvent.ContainerChanged> changes(ContainerKind kind) {
+        return events.stream()
+            .filter(event -> event instanceof ClientEvent.ContainerChanged changed && changed.container() == kind)
+            .map(ClientEvent.ContainerChanged.class::cast)
+            .toList();
+    }
+
+    private void assertBackpackMatches(ClientContainers containers) {
+        var items = player.getBackpack().getItems();
+        assertEquals(items.length, containers.size(ContainerKind.BACKPACK));
+        for (var slot = 0; slot < items.length; slot++) {
+            var shown = containers.get(ContainerKind.BACKPACK, slot);
+            if (items[slot] == null) {
+                assertNull(shown, "slot " + slot);
+            } else {
+                assertEquals(items[slot].getId(), shown.getId(), "slot " + slot);
+                assertEquals(items[slot].getQuantity(), shown.getQuantity(), "slot " + slot);
+            }
+        }
     }
 
     @Test

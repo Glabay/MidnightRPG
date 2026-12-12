@@ -4,6 +4,7 @@ import dev.midnightcoder.engine.input.mouse.AWTMouseInputHandler;
 import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.engine.renderer.graphics.TextureFactory;
 import dev.midnightcoder.engine.util.Vec2i;
+import dev.midnightcoder.rpg.client.ContainerKind;
 import dev.midnightcoder.rpg.content.bank.Banking;
 import dev.midnightcoder.rpg.content.shop.Shop;
 import dev.midnightcoder.rpg.content.shop.ShopTrading;
@@ -66,7 +67,6 @@ public class InventoryHUD extends Inventory  {
     }
 
     private void generateSlots(GameScreen gameScreen, AWTMouseInputHandler mouse, ItemOptionHandler optionHandler) {
-        var backpack = player.getBackpack();
         var padding = 8;
         var slotSize = 40;
         var spacing = slotSize + padding;
@@ -76,7 +76,7 @@ public class InventoryHUD extends Inventory  {
                 var x = position.getX() + padding + (spacing * col) + padding;
                 var y = position.getY() + padding + (spacing * row) + padding;
                 var binding = new SlotBinding(
-                    () -> backpack.getItemFromSlot(index),
+                    () -> gameScreen.getContainers().get(ContainerKind.BACKPACK, index),
                     item -> slotOptions(gameScreen, item),
                     item -> defaultOption(gameScreen, item),
                     option -> onOption(gameScreen, optionHandler, index, option)

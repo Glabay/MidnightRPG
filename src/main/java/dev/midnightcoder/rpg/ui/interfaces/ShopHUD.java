@@ -4,6 +4,8 @@ import dev.midnightcoder.engine.input.mouse.AWTMouseInputHandler;
 import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.engine.renderer.ui.components.UIPanel;
 import dev.midnightcoder.engine.util.Vec2i;
+import dev.midnightcoder.rpg.client.ClientContainers;
+import dev.midnightcoder.rpg.client.ContainerKind;
 import dev.midnightcoder.rpg.content.shop.Shop;
 import dev.midnightcoder.rpg.content.shop.ShopTrading;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
@@ -38,6 +40,7 @@ public class ShopHUD extends UIPanel {
     private static final Color BORDER = new Color(200, 170, 90);
 
     private final Player player;
+    private final ClientContainers containers;
     private final List<Slot> slots = new ArrayList<>();
     private final TextButtons buttons;
     private final Font titleFont = new Font("Verdana", Font.BOLD, 16);
@@ -48,6 +51,7 @@ public class ShopHUD extends UIPanel {
     public ShopHUD(Player player, GameScreen gameScreen, AWTMouseInputHandler mouse, ShopTrading trading) {
         super(new Vec2i(212, 120), new Vec2i(GRID_LEFT * 2 + COLUMNS * SLOT_PITCH - 4, GRID_TOP + ROWS * SLOT_PITCH + 34));
         this.player = player;
+        this.containers = gameScreen.getContainers();
         for (var index = 0; index < COLUMNS * ROWS; index++) {
             var cell = index;
             var x = position.getX() + GRID_LEFT + (cell % COLUMNS) * SLOT_PITCH;
@@ -114,7 +118,7 @@ public class ShopHUD extends UIPanel {
 
         renderer.setFont(hintFont);
         renderer.setColor(Color.WHITE);
-        var coins = "Your coins: %,d".formatted(player.getBackpack().count(ItemId.COINS));
+        var coins = "Your coins: %,d".formatted(containers.count(ContainerKind.BACKPACK, ItemId.COINS));
         renderer.renderText(coins, position.getX() + GRID_LEFT, position.getY() + size.getHeight() - 10);
         var hint = "Right-click to buy or sell";
         var hintWidth = g2d.getFontMetrics(hintFont).stringWidth(hint);
