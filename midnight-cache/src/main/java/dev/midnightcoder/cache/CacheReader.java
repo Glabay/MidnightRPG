@@ -24,6 +24,11 @@ public class CacheReader {
         return instance;
     }
 
+    /** Forgets the loaded cache, so the next {@link #getInstance()} reads the cache file again. */
+    public static void reset() {
+        instance = null;
+    }
+
     public CacheReader(CacheManager cacheManager) {
         this.cacheManager = cacheManager;
     }

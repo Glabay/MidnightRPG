@@ -38,6 +38,11 @@ public final class CacheImages {
         this.cacheReader = cacheReader;
     }
 
+    /** Forgets what was read from the cache, so the next {@link #getInstance()} reads it again. */
+    public static void reset() {
+        instance = null;
+    }
+
     public static CacheImages getInstance() {
         if (instance == null) {
             instance = new CacheImages(CacheReader.getInstance());

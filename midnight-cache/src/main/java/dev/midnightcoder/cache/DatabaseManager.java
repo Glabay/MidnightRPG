@@ -5,6 +5,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -17,7 +18,9 @@ import java.util.UUID;
 
 public class DatabaseManager {
     private static final Logger log = LoggerFactory.getLogger(DatabaseManager.class);
-    private static final String DB_URL = "jdbc:sqlite:midnight_cache/cache.db";
+    /** Where the game keeps its cache, relative to where it runs. */
+    public static final Path CACHE_FILE = Path.of("midnight_cache", "cache.db");
+    private static final String DB_URL = "jdbc:sqlite:" + CACHE_FILE;
     private final String dbUrl;
 
     public DatabaseManager() {

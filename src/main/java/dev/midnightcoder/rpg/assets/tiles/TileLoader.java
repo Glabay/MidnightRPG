@@ -25,6 +25,11 @@ public class TileLoader {
 
     private static TileLoader instance;
 
+    /** Forgets what was read from the cache, so the next {@link #getInstance()} reads it again. */
+    public static void reset() {
+        instance = null;
+    }
+
     public static TileLoader getInstance() {
         if (instance == null) {
             instance = new TileLoader();
