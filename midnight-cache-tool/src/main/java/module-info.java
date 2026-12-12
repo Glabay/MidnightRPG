@@ -14,6 +14,7 @@ module dev.midnightcoder.cache.tool {
     requires javafx.graphics;
     requires java.desktop;
     requires java.sql;
+    requires java.prefs;
     requires org.slf4j;
 
     exports dev.midnightcoder.cache.tool;
