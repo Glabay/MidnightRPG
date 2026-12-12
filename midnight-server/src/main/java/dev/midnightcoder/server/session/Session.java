@@ -27,6 +27,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  */
 public final class Session {
     private final Channel channel;
+    private final ServerStats stats;
     private final Queue<ClientPacket> received = new ConcurrentLinkedQueue<>();
     private final PacketBudget budget = new PacketBudget();
     private volatile boolean overBudget;
@@ -38,8 +39,9 @@ public final class Session {
     private int refusedLogins;
     private LoginOutcome.LoggedIn account;
 
-    public Session(Channel channel, long nowNanos) {
+    public Session(Channel channel, long nowNanos, ServerStats stats) {
         this.channel = channel;
+        this.stats = stats;
         this.stateEnteredNanos = nowNanos;
     }
 
@@ -52,6 +54,7 @@ public final class Session {
             overBudget = true;
             return;
         }
+        stats.packetIn();
         received.add(packet);
     }
 
@@ -79,6 +82,7 @@ public final class Session {
     }
 
     void send(ServerPacket packet) {
+        stats.packetOut();
         channel.writeAndFlush(packet);
     }
 
@@ -133,6 +137,7 @@ public final class Session {
     /** Sends a last packet, then closes the connection once it has gone; nothing more from the client is read. */
     void sendAndClose(ServerPacket packet) {
         closing = true;
+        stats.packetOut();
         channel.writeAndFlush(packet).addListener(ChannelFutureListener.CLOSE);
     }
 

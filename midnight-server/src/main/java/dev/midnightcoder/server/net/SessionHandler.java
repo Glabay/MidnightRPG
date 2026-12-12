@@ -34,7 +34,7 @@ final class SessionHandler extends SimpleChannelInboundHandler<ClientPacket> {
 
     @Override
     public void channelActive(ChannelHandlerContext context) throws Exception {
-        session = new Session(context.channel(), System.nanoTime());
+        session = new Session(context.channel(), System.nanoTime(), loop.stats());
         loop.add(session);
         super.channelActive(context);
     }
@@ -51,6 +51,7 @@ final class SessionHandler extends SimpleChannelInboundHandler<ClientPacket> {
                 log.debug("{} went quiet; closing it", session);
                 context.close();
             } else if (idle.state() == IdleState.WRITER_IDLE) {
+                loop.stats().packetOut();
                 context.writeAndFlush(new ServerPacket.Heartbeat());
             }
             return;

@@ -26,6 +26,7 @@ public final class GameLoop implements AutoCloseable {
     public static final int UPDATES_PER_TICK = 36;
 
     private final SessionRules rules;
+    private final ServerStats stats = new ServerStats();
     private long updates;
     private final Set<Session> sessions = ConcurrentHashMap.newKeySet();
     private final ScheduledExecutorService thread =
@@ -48,7 +49,31 @@ public final class GameLoop implements AutoCloseable {
         return sessions.size();
     }
 
+    /** @return what the connections count their packets on */
+    public ServerStats stats() {
+        return stats;
+    }
+
+    /** Runs an update and times it, warning of a slow one and reporting how the server copes once a minute. */
     private void update() {
+        var start = System.nanoTime();
+        var tick = (updates + 1) % UPDATES_PER_TICK == 0;
+        runUpdate();
+        var end = System.nanoTime();
+        if (ServerStats.slow(start, end)) {
+            log.warn("A game update{} took {} ms", tick ? " with a tick" : "", (end - start) / 1_000_000);
+        }
+        stats.updated(start, end).ifPresent(this::report);
+    }
+
+    private void report(ServerStats.Report report) {
+        var inGame = sessions.stream().filter(session -> session.state() == SessionState.IN_GAME).count();
+        log.info("{} in the game, {} connected; updates took {} ms on average and {} ms at most; {} packets in and {} out a second",
+            inGame, sessions.size(), "%.2f".formatted(report.averageMillis()), "%.1f".formatted(report.slowestMillis()),
+            "%.1f".formatted(report.packetsInPerSecond()), "%.1f".formatted(report.packetsOutPerSecond()));
+    }
+
+    private void runUpdate() {
         // An exception escaping here would cancel every later update and stop the game.
         try {
             var now = System.nanoTime();
@@ -96,7 +121,7 @@ public final class GameLoop implements AutoCloseable {
             thread.shutdownNow();
             return;
         }
-        update();
+        runUpdate();
         rules.close();
     }
 }
