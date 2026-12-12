@@ -85,6 +85,7 @@ record SessionFighters(WorldRules<Session> world, ItemRules<Session> items, Skil
 
     @Override
     public void died(Session key) {
+        world.sendTo(key, tutorial.home(key));
         key.send(new ServerPacket.Died());
     }
 

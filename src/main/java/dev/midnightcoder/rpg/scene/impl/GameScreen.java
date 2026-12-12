@@ -165,6 +165,8 @@ public class GameScreen extends Scene {
         player.setServerSkilling(new ConnectionSkilling(connection::requestItems));
         player.setServerWindows(new ConnectionWindows(connection::requestItems));
         gameWorld.getTutorial().followServer();
+        // The server sends a player who dies home, and the correction carries the game there after them.
+        player.setRespawnHandler(() -> { });
         ((PlayerCombat) player.getCombat()).sendSettings(fights);
         playerContainers = new PlayerContainers(player, gameServices.cacheReader());
         tutorialOverlay = new TutorialOverlay(scene);

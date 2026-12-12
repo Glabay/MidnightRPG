@@ -79,6 +79,15 @@ class TutorialRulesTest {
         assertEquals(List.of(new StoredTutorial(TutorialStep.MEET_POKEY, false, true)), kept);
     }
 
+    @Test
+    @DisplayName("a player's home is the island until they finish the tutorial, then Highmoor")
+    void home() {
+        rules.enter("alice", ACCOUNT, Optional.of(new StoredTutorial(TutorialStep.SMITH_BRONZE, false, false)));
+        assertEquals(RegionId.TUTORIAL_ISLAND, rules.home("alice"));
+        rules.finish("alice");
+        assertEquals(RegionId.HIGHMOOR, rules.home("alice"));
+    }
+
     private void sync() {
         sent.clear();
         rules.sync((_, packet) -> sent.add(packet));

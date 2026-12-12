@@ -83,6 +83,11 @@ public final class TutorialRules<K> {
         }
     }
 
+    /** @return where the player goes back to when they die: Highmoor once their tutorial is done, else the island */
+    public int home(K key) {
+        return progress(key).filter(TutorialProgress::isComplete).isPresent() ? RegionId.HIGHMOOR : RegionId.TUTORIAL_ISLAND;
+    }
+
     /** @return false for a step on the island into an area the player's tutorial hasn't opened yet */
     public boolean allowsStep(K key, int regionId, TilePoint from, TilePoint to) {
         var holder = players.get(key);
