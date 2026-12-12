@@ -211,6 +211,30 @@ class ServerConnectionTest {
         assertEquals(new ServerPacket.GroundStack(dropped.uid(), ItemId.COINS, 25, TestServers.SPAWN), dropped);
     }
 
+    @Test
+    @DisplayName("choosing Bank beside the banker opens the bank, and the window's requests reach the server")
+    void bank() {
+        connection = ServerConnection.open(config(server.port(), certificate), CURRENT, cache);
+        await(ConnectionStatus.Connected.class::isInstance);
+        connection.register("Zezima", "correct horse");
+        await(ConnectionStatus.LoggedIn.class::isInstance);
+        connection.move(new ClientPacket.Place(1, TestServers.WEST_REGION, TestServers.SPAWN));
+        var banker = awaitItems(ServerPacket.NpcUpdate.class, update -> !update.npcs().isEmpty()).npcs().stream()
+            .filter(npc -> npc.npcId() == TestServers.BANKER).findFirst().orElseThrow();
+
+        connection.requestItems(new ClientPacket.NpcOption(banker.index(), "Bank"));
+        var opened = awaitItems(ServerPacket.WindowOpened.class, _ -> true);
+        assertEquals(new ServerPacket.WindowOpened(ServerPacket.WindowKind.BANK, banker.index(), "", false), opened);
+
+        connection.requestItems(new ClientPacket.BankTransfer(ClientPacket.BankMove.DEPOSIT, 0, ItemId.COINS, 5));
+        var bank = awaitItems(ServerPacket.ContainerUpdate.class,
+            update -> update.container() == ContainerKind.BANK && !update.slots().isEmpty());
+        assertEquals(new SlotContents(0, ItemId.COINS, 5), bank.slots().getFirst());
+        connection.requestItems(new ClientPacket.DepositBackpack());
+        connection.requestItems(new ClientPacket.ShopTrade(ClientPacket.ShopMove.SELL, 0, ItemId.COINS, 1));
+        connection.requestItems(new ClientPacket.CloseWindow());
+    }
+
     /** Updates the connection until the server says something of the player's items that matches. */
     private <P extends ServerPacket> P awaitItems(Class<P> type, Predicate<P> wanted) {
         var deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
