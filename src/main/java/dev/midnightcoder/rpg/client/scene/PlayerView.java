@@ -10,11 +10,14 @@ import dev.midnightcoder.rpg.ui.SkillingIndicator;
 import dev.midnightcoder.rpg.world.EntityRef;
 import dev.midnightcoder.shared.world.TilePoint;
 
+import java.awt.Color;
+import java.awt.Font;
 import java.awt.image.BufferedImage;
 import java.util.List;
 
 /**
- * A player as the screen draws them, with the icon and progress bar of the skill they are training over their head.
+ * A player as the screen draws them, with the icon and progress bar of the skill they are training over their head,
+ * or, for another player, their name.
  *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
@@ -27,18 +30,28 @@ public final class PlayerView extends MobView {
     private static final double FRAME_DURATION = 5.0;
     private static final BufferedImage STANDING =
         TextureFactory.createFromImageFile("/texture/entity/player/wizard/wizard.png").image();
+    private static final Font NAME_FONT = new Font("Arial", Font.BOLD, 11);
+    private static final Color NAME_COLOR = new Color(255, 255, 0);
+    private static final Color NAME_SHADOW = Color.BLACK;
 
     private final int index;
     private final String username;
+    private final boolean nameShown;
     private BufferedImage skillIcon;
     private int cycleUpdates;
     private int cyclesStarted;
     private int updatesIntoCycle;
 
     public PlayerView(int index, String username, TilePoint tile) {
+        this(index, username, tile, false);
+    }
+
+    /** @param nameShown whether to draw the name over their head, as for players other than you */
+    public PlayerView(int index, String username, TilePoint tile, boolean nameShown) {
         super(tile, CacheImages.getInstance().walkingFrames(SPRITE_SHEET), FRAME_DURATION);
         this.index = index;
         this.username = username;
+        this.nameShown = nameShown;
     }
 
     /** Shows what the player is training, restarting the progress bar when a new attempt began. */
@@ -63,10 +76,23 @@ public final class PlayerView extends MobView {
     @Override
     public void render(Renderer renderer, Camera2D camera) {
         super.render(renderer, camera);
-        if (cycleUpdates > 0 && renderer.getGraphics2D() != null) {
-            var screen = screenPosition(camera);
-            SkillingIndicator.render(renderer.getGraphics2D(), screen.getX() + 16, screen.getY(), skillIcon,
+        var graphics = renderer.getGraphics2D();
+        if (graphics == null) {
+            return;
+        }
+        var screen = screenPosition(camera);
+        if (cycleUpdates > 0) {
+            SkillingIndicator.render(graphics, screen.getX() + 16, screen.getY(), skillIcon,
                 updatesIntoCycle / (double) cycleUpdates);
+        }
+        if (nameShown) {
+            graphics.setFont(NAME_FONT);
+            var x = screen.getX() + 16 - graphics.getFontMetrics().stringWidth(username) / 2;
+            var y = screen.getY() - 4;
+            graphics.setColor(NAME_SHADOW);
+            graphics.drawString(username, x + 1, y + 1);
+            graphics.setColor(NAME_COLOR);
+            graphics.drawString(username, x, y);
         }
     }
 

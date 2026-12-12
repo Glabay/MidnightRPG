@@ -7,6 +7,7 @@ import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.item.Item;
 import dev.midnightcoder.rpg.world.EntityRef;
 import dev.midnightcoder.rpg.world.RegionEvent;
+import dev.midnightcoder.shared.net.ServerPacket;
 import dev.midnightcoder.shared.world.TilePoint;
 
 import java.util.ArrayList;
@@ -21,6 +22,9 @@ import java.util.stream.Stream;
 /**
  * What the screen shows of the player's region, kept from what the game sends: the landscape, and a view of each
  * NPC, player, object and ground item in it. The screen draws and clicks only these, never the game's own objects.
+ * <p>
+ * Other players come from the server, which numbers players its own way, so they are kept apart from the game's
+ * views and can't be clicked yet.
  *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
@@ -36,6 +40,8 @@ public final class ClientScene {
     private final Map<EntityRef.ObjectRef, ObjectView> objects = new LinkedHashMap<>();
     private final Map<Integer, GroundItemView> groundItems = new LinkedHashMap<>();
     private final List<ProjectileView> projectiles = new ArrayList<>();
+    private final Map<Integer, PlayerView> others = new LinkedHashMap<>();
+    private int othersRegionId = -1;
     private ClientMap map;
     private int you = -1;
 
@@ -102,6 +108,29 @@ public final class ClientScene {
         }
     }
 
+    /**
+     * Shows the other players the server says are in a region, sliding those who moved a tile and dropping those
+     * who left. They are drawn only while the screen shows that region.
+     */
+    public void showOthers(int regionId, List<ServerPacket.OtherPlayer> shown) {
+        if (regionId != othersRegionId) {
+            others.clear();
+            othersRegionId = regionId;
+        }
+        var present = new HashMap<Integer, ServerPacket.OtherPlayer>();
+        shown.forEach(other -> present.put(other.index(), other));
+        others.keySet().retainAll(present.keySet());
+        for (var other : shown) {
+            others.computeIfAbsent(other.index(), index -> new PlayerView(index, other.username(), other.tile(), true))
+                .moveTo(other.tile());
+        }
+    }
+
+    /** @return the other players drawn now: those in the region on screen */
+    public Collection<PlayerView> others() {
+        return map != null && map.getRegionId() == othersRegionId ? others.values() : List.of();
+    }
+
     /** Flies an arrow or spell between two of the views, if both are shown. */
     public void launch(RegionEvent.ProjectileLaunched launched) {
         if (find(launched.source()).orElse(null) instanceof MobView source
@@ -113,6 +142,7 @@ public final class ClientScene {
     /** Moves every view on by one update and keeps the camera on the player. */
     public void update(double delta) {
         views().forEach(view -> view.update(delta));
+        others.values().forEach(view -> view.update(delta));
         projectiles.forEach(ProjectileView::update);
         projectiles.removeIf(projectile -> projectile.isFinished() || find(projectile.getTarget().ref()).isEmpty());
         you().ifPresent(self -> map.getCamera().follow(self.getX() + 16f, self.getY() + 16f));
@@ -128,6 +158,7 @@ public final class ClientScene {
         objects.values().forEach(view -> view.render(renderer, camera));
         groundItems.values().forEach(view -> view.render(renderer, camera));
         players.values().forEach(view -> view.render(renderer, camera));
+        others().forEach(view -> view.render(renderer, camera));
         npcs.values().forEach(view -> view.render(renderer, camera));
         projectiles.forEach(projectile -> projectile.render(renderer, camera));
     }
