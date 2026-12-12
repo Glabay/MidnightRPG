@@ -127,7 +127,7 @@ The cache tool should let you view the whole world, and draw regions tile by til
 
 **Done when:** the whole world can be viewed, and reached for editing, from one window.
 
-**Progress:** built; not yet tried on screen.
+**Progress:** done, and tried on screen: it draws correctly and moves smoothly at every zoom.
 - **Opening it:** World → World map (Ctrl+M).
 - **Layout:** `WorldLayout` puts connected regions in their grid places, with a ring of free cells around them.
   Regions that aren't connected, such as Tutorial Island, are shown in a column on the left.
