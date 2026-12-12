@@ -6,7 +6,6 @@ import dev.midnightcoder.engine.renderer.graphics.TextureFactory;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.rpg.client.ContainerKind;
 import dev.midnightcoder.rpg.content.bank.Banking;
-import dev.midnightcoder.rpg.content.shop.Shop;
 import dev.midnightcoder.rpg.content.shop.ShopTrading;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.item.Item;
@@ -90,28 +89,28 @@ public class InventoryHUD extends Inventory  {
      * While the bank is open the backpack's options turn into Deposit options.
      */
     private static boolean isBanking(GameScreen gameScreen) {
-        return gameScreen.getPlayer().getInterfaces().isBankOpen();
+        return gameScreen.isBankShown();
     }
 
     /**
-     * @return the open shop, or {@code null}; while one is open the backpack's options turn into Sell options
+     * While a shop is open the backpack's options turn into Sell options.
      */
-    private static Shop openShop(GameScreen gameScreen) {
-        return gameScreen.getPlayer().getInterfaces().getOpenShop().orElse(null);
+    private static boolean isTrading(GameScreen gameScreen) {
+        return gameScreen.isShopShown();
     }
 
     private static List<String> slotOptions(GameScreen gameScreen, Item item) {
         if (isBanking(gameScreen)) {
             return Banking.DEPOSIT_OPTIONS;
         }
-        return openShop(gameScreen) != null ? ShopTrading.SELL_OPTIONS : getBackpackOptions(item);
+        return isTrading(gameScreen) ? ShopTrading.SELL_OPTIONS : getBackpackOptions(item);
     }
 
     private static Optional<String> defaultOption(GameScreen gameScreen, Item item) {
         if (isBanking(gameScreen)) {
             return Optional.of(Banking.DEPOSIT_OPTIONS.getFirst());
         }
-        return openShop(gameScreen) != null ? Optional.of(ShopTrading.SELL_OPTIONS.getFirst()) : item.getDefaultAction();
+        return isTrading(gameScreen) ? Optional.of(ShopTrading.SELL_OPTIONS.getFirst()) : item.getDefaultAction();
     }
 
     private static void onOption(GameScreen gameScreen, ItemOptionHandler optionHandler, int slot, String option) {
@@ -119,9 +118,8 @@ public class InventoryHUD extends Inventory  {
             gameScreen.getBanking().deposit(gameScreen.getPlayer(), slot, option);
             return;
         }
-        var shop = openShop(gameScreen);
-        if (shop != null && ShopTrading.isTradeOption(option)) {
-            gameScreen.getShopTrading().onBackpackOption(gameScreen.getPlayer(), shop, slot, option);
+        if (isTrading(gameScreen) && ShopTrading.isTradeOption(option)) {
+            gameScreen.getShopTrading().onBackpackOption(gameScreen.getPlayer(), slot, option);
             return;
         }
         optionHandler.handleBackpackOption(gameScreen.getPlayer(), slot, option);

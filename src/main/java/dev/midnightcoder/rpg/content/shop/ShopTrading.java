@@ -25,6 +25,16 @@ public final class ShopTrading {
         return lower.equals("value") || lower.startsWith("buy-") || lower.startsWith("sell-");
     }
 
+    /** An option on one of the stock slots of the shop the player has open; nothing happens if none is. */
+    public void onStockOption(Player player, int slot, String option) {
+        player.getInterfaces().getOpenShop().ifPresent(shop -> onStockOption(player, shop, slot, option));
+    }
+
+    /** An option on a backpack slot, selling to the shop the player has open; nothing happens if none is. */
+    public void onBackpackOption(Player player, int slot, String option) {
+        player.getInterfaces().getOpenShop().ifPresent(shop -> onBackpackOption(player, shop, slot, option));
+    }
+
     /** An option on one of the shop's stock slots. */
     public void onStockOption(Player player, Shop shop, int slot, String option) {
         if (slot < 0 || slot >= shop.getStock().size()) {

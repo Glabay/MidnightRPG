@@ -429,6 +429,16 @@ public class GameScreen extends Scene {
         return shopTrading;
     }
 
+    /** @return whether the bank window is showing, as the game last said */
+    public boolean isBankShown() {
+        return bankHUD != null && bankHUD.isVisible();
+    }
+
+    /** @return whether a shop window is showing, as the game last said */
+    public boolean isShopShown() {
+        return shopHUD != null && shopHUD.isVisible();
+    }
+
     public Banking getBanking() {
         return banking;
     }

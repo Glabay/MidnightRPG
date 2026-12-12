@@ -30,6 +30,9 @@ public final class Banking {
     }
 
     public void withdraw(Player player, int bankSlot, String option) {
+        if (!player.getInterfaces().isBankOpen()) {
+            return;
+        }
         var stack = player.getBank().getItem(bankSlot);
         if (stack == null) {
             return;
@@ -55,6 +58,9 @@ public final class Banking {
     }
 
     public void deposit(Player player, int backpackSlot, String option) {
+        if (!player.getInterfaces().isBankOpen()) {
+            return;
+        }
         var item = player.getBackpack().getItemFromSlot(backpackSlot);
         if (item == null) {
             return;
@@ -71,6 +77,9 @@ public final class Banking {
     }
 
     public void depositBackpack(Player player) {
+        if (!player.getInterfaces().isBankOpen()) {
+            return;
+        }
         var full = false;
         for (var item : player.getBackpack().getItems()) {
             if (item != null && player.getBank().depositFrom(player.getBackpack(), item.getDefinition(), ALL) == 0) {

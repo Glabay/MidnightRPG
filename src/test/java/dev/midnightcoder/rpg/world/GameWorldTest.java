@@ -11,8 +11,10 @@ import dev.midnightcoder.rpg.client.ContainerKind;
 import dev.midnightcoder.rpg.client.SlotContents;
 import dev.midnightcoder.rpg.client.scene.ClientScene;
 import dev.midnightcoder.rpg.client.scene.NpcView;
+import dev.midnightcoder.rpg.content.bank.Banking;
 import dev.midnightcoder.rpg.content.combat.CombatOptions;
 import dev.midnightcoder.rpg.content.shop.Shop;
+import dev.midnightcoder.rpg.content.shop.ShopTrading;
 import dev.midnightcoder.rpg.content.skills.gathering.GatheringAction;
 import dev.midnightcoder.rpg.content.tutorial.TutorialStep;
 import dev.midnightcoder.rpg.content.tutorial.TutorialTarget;
@@ -185,6 +187,22 @@ class GameWorldTest {
         events.clear();
         world.update(DELTA);
         assertTrue(changes(ContainerKind.BACKPACK).isEmpty(), "nothing is sent when nothing changed");
+    }
+
+    @Test
+    @DisplayName("banking and selling are refused unless the bank or a shop is open")
+    void tradesNeedAnOpenWindow() {
+        var backpack = player.getBackpack();
+        var slot = backpack.findSlot(backpack.getItems()[0].getId());
+        var before = backpack.getItemFromSlot(slot).getQuantity();
+        new Banking().deposit(player, slot, "Deposit-1");
+        new ShopTrading().onBackpackOption(player, slot, "Sell-1");
+        assertEquals(before, backpack.getItemFromSlot(slot).getQuantity(), "nothing moved with no window open");
+        assertEquals(0, player.getBank().size());
+
+        player.getInterfaces().openBank(null);
+        new Banking().deposit(player, slot, "Deposit-1");
+        assertEquals(1, player.getBank().size(), "with the bank open the deposit went through");
     }
 
     @Test

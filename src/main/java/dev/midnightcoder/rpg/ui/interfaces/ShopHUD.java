@@ -59,7 +59,7 @@ public class ShopHUD extends UIPanel {
                 () -> stockItem(cell),
                 _ -> ShopTrading.BUY_OPTIONS,
                 _ -> Optional.of(ShopTrading.BUY_OPTIONS.getFirst()),
-                option -> player.getInterfaces().getOpenShop().ifPresent(open -> trading.onStockOption(player, open, cell, option))
+                option -> trading.onStockOption(player, cell, option)
             );
             slots.add(new Slot(new Vec2i(x, y), 40, binding, gameScreen, mouse));
         }
