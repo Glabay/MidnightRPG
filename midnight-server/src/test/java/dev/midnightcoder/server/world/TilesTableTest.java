@@ -24,8 +24,7 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Checks the cache's tiles table against the maps and against what the server makes of each colour, so the table can
- * stand in for the colour lists kept in code.
+ * Checks the cache's tiles table against the maps, and that the server reads each tile for what it is.
  *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
@@ -44,6 +43,7 @@ class TilesTableTest {
     }
 
     private static List<Tile> tiles;
+    private static MapColors colours;
     private static List<RegionMaps> regions;
     private static Set<Integer> textureIds;
     private static Set<Integer> objectIds;
@@ -54,6 +54,7 @@ class TilesTableTest {
         config.setReadOnly(true);
         try (var connection = config.createConnection("jdbc:sqlite:" + CACHE.toAbsolutePath())) {
             tiles = readTiles(connection);
+            colours = MapColors.read(connection);
             regions = readRegions(connection);
             textureIds = ids(connection, "textures");
             objectIds = ids(connection, "objects");
@@ -61,19 +62,19 @@ class TilesTableTest {
     }
 
     @Test
-    @DisplayName("every tile means to the server what its colour meant before")
-    void agreesWithMapColors() {
+    @DisplayName("the server reads every tile's colour as open ground, blocked ground, or its object")
+    void serverReadsEachTile() {
         for (var tile : tiles) {
             MapColors.Kind expected = switch (tile.layer()) {
                 case "OBJECT" -> new MapColors.Kind.Object(tile.objectId());
                 default -> tile.walkable() ? new MapColors.Kind.OpenGround() : new MapColors.Kind.BlockedGround();
             };
-            assertEquals(expected, MapColors.kindOf(tile.argb()).orElse(null), tile.name());
+            assertEquals(expected, colours.kindOf(tile.argb()).orElse(null), tile.name());
         }
     }
 
     @Test
-    @DisplayName("every colour a map is painted with that the server knows has a tile on that map's layer")
+    @DisplayName("every colour a map is painted with has a tile on that map's layer; empty object pixels need none")
     void everyPaintedColourHasATile() {
         var byColour = tiles.stream().collect(Collectors.toMap(Tile::argb, Function.identity()));
         var missing = new TreeSet<String>();
@@ -105,7 +106,8 @@ class TilesTableTest {
             for (var y = 0; y < image.getHeight(); y++) {
                 var argb = image.getRGB(x, y);
                 var tile = byColour.get(argb);
-                if (MapColors.kindOf(argb).isPresent() && (tile == null || !tile.layer().equals(layer))) {
+                var empty = layer.equals("OBJECT") && argb == 0;
+                if (!empty && (tile == null || !tile.layer().equals(layer))) {
                     missing.add("%s: #%08X".formatted(map, argb));
                 }
             }

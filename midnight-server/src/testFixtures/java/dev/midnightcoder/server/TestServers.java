@@ -221,6 +221,13 @@ public final class TestServers {
                 (%d, 'West', 'land', 'things', 0, 0, 1, 6, 6),
                 (%d, 'East', 'land', 'things', 1, 0, 1, 6, 6),
                 (%d, 'Island', 'land', 'things', 5, 5, 0, 6, 6)""".formatted(WEST_REGION, EAST_REGION, ISLAND_REGION));
+            statement.execute("""
+                CREATE TABLE tiles (id INTEGER PRIMARY KEY, name TEXT, color_hex TEXT, layer TEXT, walkable INTEGER,
+                texture_id INTEGER, object_id INTEGER)""");
+            statement.execute("""
+                INSERT INTO tiles VALUES (0, 'Grass', '#00FF00', 'GROUND', 1, 0, -1),
+                (1, 'Water', '#0000FF', 'GROUND', 0, 0, -1), (2, 'Copper rock', '#A2A2A2', 'OBJECT', 0, -1, 1),
+                (3, 'Tree', '#4A883A', 'OBJECT', 0, -1, %d)""".formatted(TREE_OBJECT));
         }
         var land = new BufferedImage(MAP_SIZE, MAP_SIZE, BufferedImage.TYPE_INT_ARGB);
         var things = new BufferedImage(MAP_SIZE, MAP_SIZE, BufferedImage.TYPE_INT_ARGB);

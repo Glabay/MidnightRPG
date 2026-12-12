@@ -62,6 +62,7 @@ public final class ServerWorld {
         config.setReadOnly(true);
         try (var connection = config.createConnection("jdbc:sqlite:" + cacheFile.toAbsolutePath())) {
             var sizes = objectSizes(connection);
+            var colours = MapColors.read(connection);
             var regions = new ArrayList<ServerRegion>();
             var objects = new HashMap<Integer, Map<TilePoint, Integer>>();
             try (var statement = connection.createStatement();
@@ -69,8 +70,8 @@ public final class ServerWorld {
                      SELECT id, name, landscape_map_id, object_map_id, grid_x, grid_y, connected, spawn_x, spawn_y
                      FROM regions ORDER BY id""")) {
                 while (row.next()) {
-                    var placed = mapObjects(image(connection, row.getString("object_map_id")));
-                    var collision = collision(image(connection, row.getString("landscape_map_id")), placed, sizes);
+                    var placed = mapObjects(image(connection, row.getString("object_map_id")), colours);
+                    var collision = collision(image(connection, row.getString("landscape_map_id")), placed, sizes, colours);
                     objects.put(row.getInt("id"), placed);
                     regions.add(new ServerRegion(row.getInt("id"), row.getString("name"), row.getInt("grid_x"),
                         row.getInt("grid_y"), row.getBoolean("connected"),
@@ -125,11 +126,12 @@ public final class ServerWorld {
      * Open ground can be walked on; anything else, or no ground at all, can't. Every object in the object map blocks
      * the tiles it covers, as the game's regions do.
      */
-    static CollisionMap collision(BufferedImage landscape, Map<TilePoint, Integer> objects, Map<Integer, Integer> objectSizes) {
+    static CollisionMap collision(BufferedImage landscape, Map<TilePoint, Integer> objects, Map<Integer, Integer> objectSizes,
+                                  MapColors colours) {
         var map = new CollisionMap(landscape.getWidth(), landscape.getHeight());
         for (var x = 0; x < landscape.getWidth(); x++) {
             for (var y = 0; y < landscape.getHeight(); y++) {
-                var open = MapColors.kindOf(landscape.getRGB(x, y)).orElse(null) instanceof MapColors.Kind.OpenGround;
+                var open = colours.kindOf(landscape.getRGB(x, y)).orElse(null) instanceof MapColors.Kind.OpenGround;
                 map.setGroundBlocked(x, y, !open);
             }
         }
@@ -138,11 +140,11 @@ public final class ServerWorld {
     }
 
     /** @return the object each tile of the object map stands for, by tile */
-    static Map<TilePoint, Integer> mapObjects(BufferedImage objects) {
+    static Map<TilePoint, Integer> mapObjects(BufferedImage objects, MapColors colours) {
         var placed = new HashMap<TilePoint, Integer>();
         for (var x = 0; x < objects.getWidth(); x++) {
             for (var y = 0; y < objects.getHeight(); y++) {
-                if (MapColors.kindOf(objects.getRGB(x, y)).orElse(null) instanceof MapColors.Kind.Object(var id)) {
+                if (colours.kindOf(objects.getRGB(x, y)).orElse(null) instanceof MapColors.Kind.Object(var id)) {
                     placed.put(new TilePoint(x, y), id);
                 }
             }
