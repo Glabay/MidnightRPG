@@ -4,7 +4,7 @@ import dev.midnightcoder.cache.model.ItemDefinition;
 import dev.midnightcoder.cache.model.ShopDefinition;
 import dev.midnightcoder.shared.inventory.container.Backpack;
 import dev.midnightcoder.shared.item.Item;
-import dev.midnightcoder.rpg.util.ItemId;
+import dev.midnightcoder.shared.item.ItemId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

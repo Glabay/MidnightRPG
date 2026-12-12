@@ -1,7 +1,7 @@
 package dev.midnightcoder.rpg.content.tutorial;
 
 import dev.midnightcoder.rpg.content.tutorial.TutorialEvent.*;
-import dev.midnightcoder.rpg.util.ItemId;
+import dev.midnightcoder.shared.item.ItemId;
 import dev.midnightcoder.rpg.util.NpcId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;

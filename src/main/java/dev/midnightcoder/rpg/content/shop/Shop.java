@@ -4,7 +4,7 @@ import dev.midnightcoder.cache.model.ItemDefinition;
 import dev.midnightcoder.cache.model.ShopDefinition;
 import dev.midnightcoder.shared.inventory.Inventory;
 import dev.midnightcoder.shared.item.Item;
-import dev.midnightcoder.rpg.util.ItemId;
+import dev.midnightcoder.shared.item.ItemId;
 
 import java.util.ArrayList;
 import java.util.Collections;

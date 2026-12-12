@@ -14,7 +14,7 @@ import dev.midnightcoder.rpg.entity.mob.npc.monster.Monster;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.object.GameObject;
 import dev.midnightcoder.shared.item.Item;
-import dev.midnightcoder.rpg.util.ItemId;
+import dev.midnightcoder.shared.item.StarterPack;
 import dev.midnightcoder.rpg.util.RegionId;
 
 import org.slf4j.Logger;
@@ -113,23 +113,7 @@ public class GameWorld implements GameContext {
     }
 
     private void giveStarterPack() {
-        player.addItem(Item.of(ItemId.COINS, 25));
-        player.addItem(Item.of(ItemId.HEALTH_POTION));
-        player.addItem(Item.of(ItemId.STONE_HATCHET));
-        player.addItem(Item.of(ItemId.STONE_PICKAXE));
-        player.addItem(Item.of(ItemId.BRONZE_SWORD));
-        player.addItem(Item.of(ItemId.WOODEN_STAFF));
-        player.addItem(Item.of(ItemId.FISHING_ROD));
-        player.addItem(Item.of(ItemId.TINDERBOX));
-        player.addItem(Item.of(ItemId.HAMMER));
-        player.addItem(Item.of(ItemId.KNIFE));
-        player.addItem(Item.of(ItemId.NEEDLE));
-        player.addItem(Item.of(ItemId.SHORTBOW));
-        player.addItem(Item.of(ItemId.BRONZE_ARROW, 50));
-        player.addItem(Item.of(ItemId.AIR_RUNE, 100));
-        player.addItem(Item.of(ItemId.WATER_RUNE, 50));
-        player.addItem(Item.of(ItemId.EARTH_RUNE, 50));
-        player.addItem(Item.of(ItemId.FIRE_RUNE, 50));
+        StarterPack.ITEMS.forEach(entry -> player.addItem(Item.of(entry.itemId(), entry.amount())));
     }
 
     private ItemDefinition itemDefinition(int itemId) {

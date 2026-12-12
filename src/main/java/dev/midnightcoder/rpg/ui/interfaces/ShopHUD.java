@@ -13,7 +13,7 @@ import dev.midnightcoder.rpg.scene.impl.GameScreen;
 import dev.midnightcoder.rpg.ui.container.Slot;
 import dev.midnightcoder.rpg.ui.container.SlotBinding;
 import dev.midnightcoder.rpg.ui.container.TextButtons;
-import dev.midnightcoder.rpg.util.ItemId;
+import dev.midnightcoder.shared.item.ItemId;
 
 import java.awt.*;
 import java.util.ArrayList;
