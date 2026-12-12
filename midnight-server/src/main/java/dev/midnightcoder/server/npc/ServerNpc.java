@@ -3,11 +3,14 @@ package dev.midnightcoder.server.npc;
 import dev.midnightcoder.cache.model.NPCDefinition;
 import dev.midnightcoder.server.world.ServerRegion;
 import dev.midnightcoder.shared.net.ServerPacket;
+import dev.midnightcoder.shared.tutorial.TutorialZone;
+import dev.midnightcoder.shared.world.RegionId;
 import dev.midnightcoder.shared.world.TilePoint;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * One NPC as the server runs it: where it stands, where it is walking, its health, and whether it is dying or gone
@@ -98,11 +101,23 @@ public final class ServerNpc {
         if (next == null) {
             return;
         }
-        if (region.collision().canStep(tile.x(), tile.y(), next.x(), next.y())) {
+        if (region.collision().canStep(tile.x(), tile.y(), next.x(), next.y()) && staysInArea(next)) {
             tile = next;
         } else {
             route.clear();
         }
+    }
+
+    /**
+     * On Tutorial Island, an NPC keeps to the area it lives in, such as the pasture's chickens, and one living outside
+     * every area stays out of them, so none is met before the tutorial opens its area.
+     */
+    private boolean staysInArea(TilePoint next) {
+        return region.id() != RegionId.TUTORIAL_ISLAND || areaAt(home).equals(areaAt(next));
+    }
+
+    private static Optional<TutorialZone> areaAt(TilePoint tile) {
+        return TutorialZone.TUTORIAL_ISLAND.stream().filter(zone -> zone.contains(tile.x(), tile.y())).findFirst();
     }
 
     public int health() {
