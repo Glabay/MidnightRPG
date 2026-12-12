@@ -7,10 +7,12 @@ import dev.midnightcoder.engine.scene.Scene;
 import dev.midnightcoder.engine.window.WindowConfig;
 import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.assets.audio.MusicTrack;
+import dev.midnightcoder.rpg.net.ConnectionStatus;
 
 import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
+import java.util.function.Supplier;
 
 /**
  * @author Glabay | Glabay-Studios
@@ -23,6 +25,8 @@ public class LoginScreen extends Scene {
     private final Runnable onLoadGame;
     private final Runnable onQuit;
     private final KeyboardInputManager input;
+    private final Supplier<ConnectionStatus> connection;
+    private final Font statusFont = new Font("Arial", Font.PLAIN, 18);
 
     private Font fontBold;
     private Font fontPlain;
@@ -34,10 +38,11 @@ public class LoginScreen extends Scene {
 
     private int selectedOption = 0;
 
-    public LoginScreen(KeyboardInputManager input, Runnable... args) {
+    public LoginScreen(KeyboardInputManager input, Supplier<ConnectionStatus> connection, Runnable... args) {
         if (args.length != 3)
             throw new IllegalArgumentException("Expected 3 arguments for LoginScreen constructor");
         this.input = input;
+        this.connection = connection;
         this.onNewGame = args[0];
         this.onLoadGame = args[1];
         this.onQuit = args[2];
@@ -103,6 +108,19 @@ public class LoginScreen extends Scene {
         renderer.renderText(newGame, getTextCentered(renderer, newGame), Tile.TILE_SIZE * 14);
         renderer.renderText(loadGame, getTextCentered(renderer, loadGame), Tile.TILE_SIZE * 16);
         renderer.renderText(quit, getTextCentered(renderer, quit), Tile.TILE_SIZE * 18);
+        renderConnection(renderer);
+    }
+
+    private void renderConnection(Renderer renderer) {
+        var status = connection.get();
+        renderer.setFont(statusFont);
+        renderer.setColor(switch (status) {
+            case ConnectionStatus.Connected _ -> new Color(120, 220, 120);
+            case ConnectionStatus.Rejected _ -> new Color(240, 110, 100);
+            case ConnectionStatus.Connecting _, ConnectionStatus.Offline _ -> Color.LIGHT_GRAY;
+        });
+        var message = status.message();
+        renderer.renderText(message, getTextCentered(renderer, message), WindowConfig.getWindowHeight() - 24);
     }
 
     private String getFormattedText(int index, String string) {

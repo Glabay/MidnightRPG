@@ -14,14 +14,21 @@ import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.npc.NpcManager;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.item.ItemManager;
+import dev.midnightcoder.rpg.net.ConnectionStatus;
+import dev.midnightcoder.rpg.net.ServerConnection;
 import dev.midnightcoder.rpg.save.SaveManager;
 import dev.midnightcoder.rpg.scene.GameStartMode;
 import dev.midnightcoder.rpg.scene.SceneManager;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
 import dev.midnightcoder.rpg.scene.impl.LoginScreen;
 import dev.midnightcoder.rpg.ui.UIManager;
+import dev.midnightcoder.shared.net.ClientPacket;
+import dev.midnightcoder.shared.net.Protocol;
 
+import java.nio.file.Path;
+import java.time.Duration;
 import java.util.*;
+import java.util.Optional;
 
 /**
  * @author Glabay | Glabay-Studios
@@ -39,6 +46,9 @@ public class MidnightRPG implements Game {
     private UIManager uiManager;
     private GameScreen gameScreen;
     private volatile boolean logoutRequested;
+    private static final Duration RETRY_DELAY = Duration.ofSeconds(5);
+    private ServerConnection connection;
+    private long connectionStartedNanos;
 
     protected List<Entity> entities = new ArrayList<>();
     protected List<Player> players = new ArrayList<>();
@@ -56,11 +66,12 @@ public class MidnightRPG implements Game {
         this.input = input;
         this.mouse = mouse;
 
+        connectToServer();
         showLoginScreen();
     }
 
     private void showLoginScreen() {
-        sceneManager.setScene(new LoginScreen(input,
+        sceneManager.setScene(new LoginScreen(input, () -> connection.status(),
             this::startNewGame,
             this::loadGame,
             this::quitGame
@@ -69,6 +80,8 @@ public class MidnightRPG implements Game {
 
     @Override
     public void update(double delta) {
+        connection.update();
+        retryIfOffline();
         sceneManager.update(delta);
         if (logoutRequested) {
             logoutRequested = false;
@@ -86,6 +99,25 @@ public class MidnightRPG implements Game {
         logoutRequested = true;
     }
 
+    /**
+     * Starts connecting with the settings in {@code config/client.properties}, or the file named by the
+     * {@code midnight.client.config} system property.
+     */
+    private void connectToServer() {
+        var configFile = Path.of(System.getProperty("midnight.client.config", "config/client.properties"));
+        var build = Optional.ofNullable(MidnightRPG.class.getPackage().getImplementationVersion()).orElse("dev");
+        connection = ServerConnection.open(configFile, new ClientPacket.Handshake(Protocol.VERSION, build));
+        connectionStartedNanos = System.nanoTime();
+    }
+
+    private void retryIfOffline() {
+        if (connection.status() instanceof ConnectionStatus.Offline(var _, var worthRetrying) && worthRetrying
+            && System.nanoTime() - connectionStartedNanos > RETRY_DELAY.toNanos()) {
+            connection.close();
+            connectToServer();
+        }
+    }
+
     @Override
     public void render(Renderer renderer) {
         sceneManager.render(renderer);
@@ -99,6 +131,7 @@ public class MidnightRPG implements Game {
     public void shutdown() {
         try {
             sceneManager.setScene(null);
+            connection.close();
         }
         finally {
             System.exit(0);
