@@ -3,10 +3,11 @@ package dev.midnightcoder.rpg.ui.interfaces;
 import dev.midnightcoder.cache.CacheReader;
 import dev.midnightcoder.cache.model.SpellDefinition;
 import dev.midnightcoder.engine.input.mouse.AWTMouseInputHandler;
+import dev.midnightcoder.rpg.client.ClientStats;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.entity.skill.SkillType;
 
 import java.util.List;
+import java.util.function.IntConsumer;
 
 /**
  * Lists the spells in the cache; clicking one sets it to autocast, clicking it again goes back to the weapon.
@@ -19,10 +20,18 @@ import java.util.List;
  */
 public class SpellbookHUD extends SelectionListHUD {
     private final List<SpellDefinition> spells;
+    private final ClientStats stats;
+    private final IntConsumer onChoose;
 
-    public SpellbookHUD(Player player, AWTMouseInputHandler mouse, CacheReader cacheReader) {
+    /**
+     * @param onChoose asks the game to start or stop autocasting the spell with this id
+     */
+    public SpellbookHUD(Player player, AWTMouseInputHandler mouse, CacheReader cacheReader, ClientStats stats,
+                        IntConsumer onChoose) {
         super(player, mouse);
         this.spells = cacheReader.getSpells();
+        this.stats = stats;
+        this.onChoose = onChoose;
     }
 
     @Override
@@ -44,30 +53,22 @@ public class SpellbookHUD extends SelectionListHUD {
 
     @Override
     protected int getSelectedIndex() {
-        var autocast = player.getCombat().getAutocastSpell();
-        // The cached spell list is immutable, and immutable lists reject indexOf(null).
-        return autocast == null ? -1 : spells.indexOf(autocast);
+        var autocast = stats.getCombat().autocastSpellId();
+        for (var index = 0; index < spells.size(); index++) {
+            if (spells.get(index).getId() == autocast) {
+                return index;
+            }
+        }
+        return -1;
     }
 
     @Override
     protected void onSelect(int index) {
-        var spell = spells.get(index);
-        if (spell == player.getCombat().getAutocastSpell()) {
-            player.getCombat().setAutocastSpell(null);
-            player.sendMessage("You stop autocasting.");
-            return;
-        }
-        if (player.getSkillLevel(SkillType.MAGIC) < spell.getLevelRequired()) {
-            player.sendMessage("You need a Magic level of %d to cast %s.".formatted(spell.getLevelRequired(), spell.getName()));
-            return;
-        }
-        player.getCombat().setAutocastSpell(spell);
-        player.sendMessage("You will now autocast %s.".formatted(spell.getName()));
+        onChoose.accept(spells.get(index).getId());
     }
 
     @Override
     protected String getFooter() {
-        var spell = player.getCombat().getAutocastSpell();
-        return spell == null ? "Click a spell to autocast it" : "Click again to stop";
+        return getSelectedIndex() < 0 ? "Click a spell to autocast it" : "Click again to stop";
     }
 }

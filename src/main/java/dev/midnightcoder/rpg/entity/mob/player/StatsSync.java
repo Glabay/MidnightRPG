@@ -7,8 +7,8 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * Keeps a player's screen up to date with their skills and health, sending each skill's experience and the
- * player's health only when they differ from what the screen was last told. The first sync sends everything.
+ * Keeps a player's screen up to date with their skills, health and combat settings, sending each only when it
+ * differs from what the screen was last told. The first sync sends everything.
  *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
@@ -19,6 +19,7 @@ import java.util.Map;
 public final class StatsSync {
     private final Map<SkillType, Integer> sentExperience = new EnumMap<>(SkillType.class);
     private ClientEvent.HealthChanged sentHealth;
+    private ClientEvent.CombatSettingsChanged sentCombat;
 
     public void sync(Player player) {
         for (var skill : player.getSkillSet().getSkills()) {
@@ -32,6 +33,14 @@ public final class StatsSync {
         if (!health.equals(sentHealth)) {
             sentHealth = health;
             player.getInterfaces().send(health);
+        }
+        var combat = player.getCombat();
+        var spell = combat.getAutocastSpell();
+        var settings = new ClientEvent.CombatSettingsChanged(combat.getCombatType(), combat.getStyle(),
+            spell == null ? ClientEvent.CombatSettingsChanged.NO_SPELL : spell.getId());
+        if (!settings.equals(sentCombat)) {
+            sentCombat = settings;
+            player.getInterfaces().send(settings);
         }
     }
 }

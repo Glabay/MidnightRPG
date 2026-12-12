@@ -1,6 +1,7 @@
 package dev.midnightcoder.rpg.world;
 
 import dev.midnightcoder.cache.CacheReader;
+import dev.midnightcoder.cache.model.SpellDefinition;
 import dev.midnightcoder.rpg.GameServices;
 import dev.midnightcoder.rpg.assets.AssetManager;
 import dev.midnightcoder.rpg.client.ClientContainers;
@@ -8,10 +9,13 @@ import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.client.ClientStats;
 import dev.midnightcoder.rpg.client.ContainerKind;
 import dev.midnightcoder.rpg.client.SlotContents;
+import dev.midnightcoder.rpg.content.combat.CombatOptions;
 import dev.midnightcoder.rpg.content.skills.gathering.GatheringAction;
 import dev.midnightcoder.rpg.content.tutorial.TutorialStep;
 import dev.midnightcoder.rpg.dialogue.DialogueManager;
 import dev.midnightcoder.rpg.drop.DropManager;
+import dev.midnightcoder.rpg.entity.combat.CombatStyle;
+import dev.midnightcoder.rpg.entity.combat.CombatType;
 import dev.midnightcoder.rpg.entity.combat.projectile.ProjectileManager;
 import dev.midnightcoder.rpg.entity.ground.GroundItemManager;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
@@ -201,6 +205,41 @@ class GameWorldTest {
         assertEquals(woodcutting.getExperienceInt(), stats.getSkill(SkillType.WOODCUTTING).getExperienceInt());
         assertEquals(player.getCurrentHealth(), stats.getHealth());
         assertEquals(player.getMaxHealth() - 3, stats.getHealth());
+    }
+
+    @Test
+    @DisplayName("a style only switches when it fits the weapon, and the screen is told")
+    void choosesStyle() {
+        assertEquals(CombatType.MELEE, player.getCombat().getCombatType());
+        var before = player.getCombat().getStyle();
+        CombatOptions.chooseStyle(player, CombatStyle.RAPID);
+        assertEquals(before, player.getCombat().getStyle(), "a ranged style is refused while fighting in melee");
+
+        world.update(DELTA);
+        events.clear();
+        CombatOptions.chooseStyle(player, CombatStyle.DEFENSIVE);
+        world.update(DELTA);
+        assertEquals(CombatStyle.DEFENSIVE, player.getCombat().getStyle());
+        assertTrue(events.contains(new ClientEvent.CombatSettingsChanged(CombatType.MELEE, CombatStyle.DEFENSIVE,
+            ClientEvent.CombatSettingsChanged.NO_SPELL)));
+    }
+
+    @Test
+    @DisplayName("autocasting needs a known spell and the Magic level for it, and a second click stops it")
+    void togglesAutocast() {
+        var spell = cache.getSpells().stream().max(Comparator.comparingInt(SpellDefinition::getLevelRequired)).orElseThrow();
+        CombatOptions.toggleAutocast(player, -12345);
+        assertNull(player.getCombat().getAutocastSpell(), "an unknown spell is refused");
+        if (spell.getLevelRequired() > 1) {
+            CombatOptions.toggleAutocast(player, spell.getId());
+            assertNull(player.getCombat().getAutocastSpell(), "a spell above the player's Magic level is refused");
+        }
+        player.getSkillSet().getSkill(SkillType.MAGIC).setLevel(spell.getLevelRequired());
+        CombatOptions.toggleAutocast(player, spell.getId());
+        assertEquals(spell.getId(), player.getCombat().getAutocastSpell().getId());
+        assertEquals(CombatType.MAGIC, player.getCombat().getCombatType());
+        CombatOptions.toggleAutocast(player, spell.getId());
+        assertNull(player.getCombat().getAutocastSpell());
     }
 
     private List<ClientEvent.ContainerChanged> changes(ContainerKind kind) {

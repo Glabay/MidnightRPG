@@ -2,6 +2,8 @@ package dev.midnightcoder.rpg.client;
 
 import dev.midnightcoder.cache.model.SkillRecipeDefinition;
 import dev.midnightcoder.rpg.content.shop.Shop;
+import dev.midnightcoder.rpg.entity.combat.CombatStyle;
+import dev.midnightcoder.rpg.entity.combat.CombatType;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
 
 import java.util.List;
@@ -35,6 +37,16 @@ public sealed interface ClientEvent {
     }
 
     record HealthChanged(int current, int max) implements ClientEvent {
+    }
+
+    /**
+     * How the player fights now.
+     *
+     * @param style           the style for the weapon wielded; meaningless while autocasting
+     * @param autocastSpellId the spell cast on every attack, or {@link #NO_SPELL}
+     */
+    record CombatSettingsChanged(CombatType type, CombatStyle style, int autocastSpellId) implements ClientEvent {
+        public static final int NO_SPELL = -1;
     }
 
     /** A line for the player's chat box, such as "You get some logs." */

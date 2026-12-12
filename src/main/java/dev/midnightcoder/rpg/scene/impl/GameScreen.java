@@ -4,6 +4,7 @@ import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.client.ClientContainers;
 import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.client.ClientStats;
+import dev.midnightcoder.rpg.content.combat.CombatOptions;
 import dev.midnightcoder.rpg.content.shop.ShopTrading;
 import dev.midnightcoder.rpg.entity.combat.CombatTimer;
 import dev.midnightcoder.rpg.MidnightRPG;
@@ -407,8 +408,9 @@ public class GameScreen extends Scene {
         bottomHUD = new BottomHUD(player, mouse);
         inventoryHUD = new InventoryHUD(player, this, mouse, itemOptionHandler);
         skillsHUD = new SkillsHUD(player, stats);
-        combatHUD = new CombatHUD(player, mouse);
-        spellbookHUD = new SpellbookHUD(player, mouse, gameServices.cacheReader());
+        combatHUD = new CombatHUD(player, mouse, stats, gameServices.cacheReader(), style -> CombatOptions.chooseStyle(player, style));
+        spellbookHUD = new SpellbookHUD(player, mouse, gameServices.cacheReader(), stats,
+            spellId -> CombatOptions.toggleAutocast(player, spellId));
         makeMenuHUD = new MakeMenuHUD(player, mouse, this, gameServices.cacheReader(),
             index -> player.getInterfaces().chooseMake(index));
         audioHUD = new AudioHUD(player);
@@ -488,6 +490,7 @@ public class GameScreen extends Scene {
             case ClientEvent.ContainerChanged change -> containers.apply(change);
             case ClientEvent.SkillChanged change -> stats.apply(change);
             case ClientEvent.HealthChanged change -> stats.apply(change);
+            case ClientEvent.CombatSettingsChanged change -> stats.apply(change);
             case ClientEvent.MessageShown(var text) -> chatHUD.addMessage(text);
             case ClientEvent.InfoShown info -> dialogueInterface.showInfo(info);
             case ClientEvent.DialogueShown frame -> dialogueInterface.show(frame);
