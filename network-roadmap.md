@@ -282,6 +282,13 @@ covered by an integration test that starts an in-process server.
 edges; the client still walks its own player, sends `WalkRoute` and `Place`, and moves to the server's tile when the
 two disagree once both have stopped. Other players are drawn with their names but can't be clicked yet.
 
+6b is done. The server keeps each account's backpack, equipment and bank, and sends them to the client as they
+change. It checks drops, pick-ups, equipping and unequipping, and owns the ground items. An NPC kill is reported by
+the client, and the server rolls the drop. Using items and item-on-item still run in the client's own rules, which
+send what they took and gave as a numbered `ItemsChanged` claim. The server takes a claim only if what it takes is
+there and what it gives fits; each `ContainerUpdate` names the last claim it includes. These claims, and reported
+kills, go once the server runs those rules itself (6c to 6e).
+
 **Done when:** every row of the [parity checklist](#parity-checklist) works against the server, with two clients able
 to see each other move, fight and gather in the same region.
 
@@ -381,9 +388,11 @@ The server re-checks every intent against its own state and the cache. The clien
 |--------|--------|
 | Any intent | Logged in; in the right state; within the packet budget; ids in range; the referenced entity exists in the player's region |
 | Walk | The route the client worked out, from a start tile; each step is checked against the server's collision map as it is taken, one a tick, and a step it doesn't allow stops the player. A start the server isn't on yet is walked to first. At most 512 steps. *Not yet:* tutorial locked areas and objects that come and go, such as fires, are checked only by the client |
-| Pick up | The ground item exists, is visible to this player, and is within reach; the backpack has room (`Inventory.roomFor`) |
+| Pick up | The ground item exists, is visible to this player, and is within reach once they stop walking; the backpack has room (`Inventory.roomFor`) |
 | Drop | The slot holds that item id; the item is droppable; the item is created at the server's position for the player |
-| Equip | The slot holds the item; the cache says it is equippable in that equipment slot; wear requirements are met |
+| Equip | The slot holds the item; the cache says it is equippable in that equipment slot; wear requirements are met. *Not yet:* wear requirements are checked only by the client, which keeps the skills until skilling moves to the server (6d) |
+| Item claim (interim) | Everything claimed as taken is in that container and everything given fits; otherwise nothing changes and the container is sent again. Goes once the server runs the rules that make claims (6c to 6e) |
+| NPC kill (interim) | The NPC spawns in the player's region, fell within 15 tiles of them, and not within 3 ticks of their last kill; the server rolls the drop. Goes in 6c |
 | Item option | The option exists in the cache's backpack actions for that item |
 | Attack / Talk-to / Trade / Bank | The NPC exists, is alive, has that option in its cache actions, and is within interaction distance; for Bank and Trade the NPC is a banker or runs a shop |
 | Object option | The object exists at that tile in the region and has the option; skill level and tool requirements come from the cache |
