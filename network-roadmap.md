@@ -289,6 +289,19 @@ send what they took and gave as a numbered `ItemsChanged` claim. The server take
 there and what it gives fits; each `ContainerUpdate` names the last claim it includes. These claims, and reported
 kills, go once the server runs those rules itself (6c to 6e).
 
+6c is done. The server keeps each account's skills and health, and sends them as they change; it checks wear
+requirements. It spawns every NPC from the cache and walks the wandering ones, but only in regions with a player in
+them. The client makes its own NPCs from the server's `NpcUpdate`s and moves them where the server has them, so
+talking, banking and trading still run in the client against those NPCs until 6e and 6f. Fights run on the server:
+the client sends `Attack` and keeps walking its player into reach, and the server attacks in melee, with ammunition
+or with the autocast spell and its runes. Hit NPCs fight back and chase, dead ones drop for their killer and respawn,
+and the server awards combat experience. The server sends the hits and projectiles in a region, and other players'
+health. Eating and drinking are server requests. When a player dies, the server restores their health and tells the
+client, which still chooses the home region and places the player there; the server takes that place, as it does for
+every `Place`. Gathering and production still run in the client, which claims the experience they give with a
+numbered `ExperienceGained`. The server accepts a claim only if one action in the cache could give that much in
+that skill.
+
 **Done when:** every row of the [parity checklist](#parity-checklist) works against the server, with two clients able
 to see each other move, fight and gather in the same region.
 
@@ -390,11 +403,13 @@ The server re-checks every intent against its own state and the cache. The clien
 | Walk | The route the client worked out, from a start tile; each step is checked against the server's collision map as it is taken, one a tick, and a step it doesn't allow stops the player. A start the server isn't on yet is walked to first. At most 512 steps. *Not yet:* tutorial locked areas and objects that come and go, such as fires, are checked only by the client |
 | Pick up | The ground item exists, is visible to this player, and is within reach once they stop walking; the backpack has room (`Inventory.roomFor`) |
 | Drop | The slot holds that item id; the item is droppable; the item is created at the server's position for the player |
-| Equip | The slot holds the item; the cache says it is equippable in that equipment slot; wear requirements are met. *Not yet:* wear requirements are checked only by the client, which keeps the skills until skilling moves to the server (6d) |
+| Equip | The slot holds the item; the cache says it is equippable in that equipment slot; the server's levels meet the wear requirements |
 | Item claim (interim) | Everything claimed as taken is in that container and everything given fits; otherwise nothing changes and the container is sent again. Goes once the server runs the rules that make claims (6c to 6e) |
-| NPC kill (interim) | The NPC spawns in the player's region, fell within 15 tiles of them, and not within 3 ticks of their last kill; the server rolls the drop. Goes in 6c |
+| Experience claim (interim) | Above 0, and no more than one action of the cache's gathering, production or firemaking gives in that skill; fights train their skills on the server, so those can't be claimed. Goes in 6d |
+| Eat / drink | The slot holds that item id and the cache gives it a heal amount; healing stops at the Hitpoints level |
 | Item option | The option exists in the cache's backpack actions for that item |
-| Attack / Talk-to / Trade / Bank | The NPC exists, is alive, has that option in its cache actions, and is within interaction distance; for Bank and Trade the NPC is a banker or runs a shop |
+| Attack | The NPC is alive in the player's region; the server attacks only while it is in reach, on the weapon's timer. A bow needs ammunition in the quiver, and a spell needs its Magic level and runes |
+| Talk-to / Trade / Bank | The NPC exists, is alive, has that option in its cache actions, and is within interaction distance; for Bank and Trade the NPC is a banker or runs a shop. *Not yet:* these run in the client until 6e and 6f |
 | Object option | The object exists at that tile in the region and has the option; skill level and tool requirements come from the cache |
 | Shop buy / sell | The shop is open for this player and the keeper is in range; prices and stock are server-side; coins and space are checked (`Shop` already does this) |
 | Bank transfer | The bank is open and the banker is in range; amounts are clamped to what exists |
