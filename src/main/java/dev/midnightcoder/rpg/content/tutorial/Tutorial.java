@@ -45,6 +45,7 @@ public class Tutorial {
 
     public void onEvent(Player player, TutorialEvent event) {
         if (player.getTutorialProgress().onEvent(event)) {
+            keepProgress(player);
             announceStep(player);
         }
     }
@@ -76,6 +77,7 @@ public class Tutorial {
     /** Run by the action at the end of a guide's briefing dialogue. */
     public void onBriefed(Player player, NPC guide) {
         if (guide != null && player.getTutorialProgress().brief(guide.getId())) {
+            keepProgress(player);
             announceStep(player);
         }
     }
@@ -86,6 +88,12 @@ public class Tutorial {
         player.sendMessage("You have completed the tutorial!");
         player.sendMessage("Pokey's boat carries you across to the mainland.");
         sailToMainland.accept(player);
+        keepProgress(player);
+    }
+
+    /** Saves as soon as the tutorial moves on, so a game that crashes or is killed doesn't lose the step. */
+    private static void keepProgress(Player player) {
+        player.getGameServices().saveManager().saveGame(player);
     }
 
     /** The tutorial's zones and arrow only mean anything on the island. */
