@@ -31,6 +31,7 @@ import dev.midnightcoder.rpg.item.ItemOptionHandler;
 import dev.midnightcoder.rpg.net.ConnectionItems;
 import dev.midnightcoder.rpg.net.ItemSync;
 import dev.midnightcoder.rpg.net.MovementSync;
+import dev.midnightcoder.rpg.net.NpcSync;
 import dev.midnightcoder.rpg.net.PlayerContainers;
 import dev.midnightcoder.rpg.net.PlayerExperience;
 import dev.midnightcoder.rpg.net.ServerConnection;
@@ -42,6 +43,7 @@ import dev.midnightcoder.rpg.ui.TutorialOverlay;
 import dev.midnightcoder.rpg.ui.UIManager;
 import dev.midnightcoder.rpg.ui.interfaces.*;
 import dev.midnightcoder.rpg.world.GameWorld;
+import dev.midnightcoder.rpg.world.NpcFactory;
 import dev.midnightcoder.rpg.world.PlayerRequests;
 import dev.midnightcoder.rpg.world.Region;
 import dev.midnightcoder.rpg.world.RegionEvent;
@@ -71,6 +73,7 @@ public class GameScreen extends Scene {
     private final MovementSync movement;
     private final ItemSync items;
     private final SkillSync skills;
+    private NpcSync npcs;
     private PlayerContainers playerContainers;
 
     private GameWorld gameWorld;
@@ -134,6 +137,7 @@ public class GameScreen extends Scene {
         gameWorld.setRegionWatcher(this::show);
         player = gameWorld.start(startMode == GameStartMode.NEW_GAME, username);
         player.setServerItems(new ConnectionItems(connection::requestItems));
+        npcs = new NpcSync(new NpcFactory(gameWorld, gameServices)::create);
         playerContainers = new PlayerContainers(player, gameServices.cacheReader());
         tutorialOverlay = new TutorialOverlay(scene);
 
@@ -156,8 +160,8 @@ public class GameScreen extends Scene {
     }
 
     /**
-     * Tells the server how the player moved, shows the other players it says are around, and puts the player
-     * where the server has them when the two disagree.
+     * Tells the server how the player moved, shows the other players and the NPCs it says are around, and puts the
+     * player where the server has them when the two disagree.
      */
     private void syncWithServer() {
         syncItems();
@@ -168,6 +172,7 @@ public class GameScreen extends Scene {
         if (!(player.getCurrentMap() instanceof Region region)) {
             return;
         }
+        npcs.update(region);
         movement.update(region.getId(), player.getTile(), player.getRoute());
         movement.correction(region.getId(), player.getTile(), player.isWalking()).ifPresent(correction ->
             gameWorld.travelTo(new World.Destination(correction.regionId(),
@@ -180,6 +185,7 @@ public class GameScreen extends Scene {
             switch (update) {
                 case ServerPacket.ContainerUpdate container -> items.receive(container);
                 case ServerPacket.SkillUpdate skill -> skills.receive(skill);
+                case ServerPacket.NpcUpdate around -> npcs.receive(around);
                 case ServerPacket.GroundItemUpdate ground -> gameServices.groundItemManager().show(ground);
                 case ServerPacket.GameMessage message -> player.sendMessage(message.text());
                 default -> { }

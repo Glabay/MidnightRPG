@@ -18,6 +18,7 @@ import dev.midnightcoder.rpg.GameContext;
 import dev.midnightcoder.rpg.util.GameTick;
 import dev.midnightcoder.rpg.world.EntityRef;
 import dev.midnightcoder.shared.world.TilePoint;
+import dev.midnightcoder.shared.world.WalkGoal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -50,6 +51,8 @@ public class NPC extends Mob {
     private boolean despawned = false;
     private int respawnTimer;
     private NPCDropTable dropTable;
+    /** Where the server last had this NPC, once the server runs it; it then walks only where the server says. */
+    private TilePoint serverTile;
 
     public NPC(int id, Vec2i position, GameMap currentMap, NpcManager npcManager, GameContext context, DropManager dropManager) {
         this.id = id;
@@ -115,10 +118,37 @@ public class NPC extends Mob {
     }
 
     /**
+     * Moves the NPC to where the server has it: a step when that is next to it, otherwise straight there. From then
+     * on it walks only where the server says, not where its own behaviours would take it.
+     */
+    public void follow(TilePoint tile) {
+        serverTile = tile;
+        if (tile.equals(getTile())) {
+            return;
+        }
+        if (getTile().chebyshevDistance(tile) == 1) {
+            motion.walk(List.of(tile));
+        } else {
+            motion.teleport(tile);
+        }
+    }
+
+    @Override
+    public void walkTo(WalkGoal goal) {
+        if (serverTile == null) {
+            super.walkTo(goal);
+        }
+    }
+
+    /**
      * Takes one step straight at a tile: diagonally if it can, otherwise along whichever axis is open. NPCs don't
-     * plan a way around things in their path, so one can be kept at bay behind a rock.
+     * plan a way around things in their path, so one can be kept at bay behind a rock. An NPC the server runs
+     * doesn't.
      */
     public void stepToward(TilePoint target) {
+        if (serverTile != null) {
+            return;
+        }
         var dx = Integer.signum(target.x() - getTile().x());
         var dy = Integer.signum(target.y() - getTile().y());
         var rule = stepRule();
@@ -163,10 +193,11 @@ public class NPC extends Mob {
     }
 
     /**
-     * Brings the NPC back at full health where it first spawned. NPCs with no respawn time stay despawned.
+     * Brings the NPC back at full health where it first spawned, or where the server has it. NPCs with no respawn
+     * time stay despawned.
      */
     protected void respawn() {
-        motion.teleport(TileMotion.fromPixels(spawnPosition.getX(), spawnPosition.getY()));
+        motion.teleport(serverTile != null ? serverTile : TileMotion.fromPixels(spawnPosition.getX(), spawnPosition.getY()));
         combatStats.setCurrentHealth(getMaxHealth());
         lastAttacker = null;
         dying = false;
