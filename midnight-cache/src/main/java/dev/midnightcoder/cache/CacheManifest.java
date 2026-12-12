@@ -1,7 +1,11 @@
 package dev.midnightcoder.cache;
 
+import org.sqlite.SQLiteConfig;
+
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
@@ -47,6 +51,18 @@ public record CacheManifest(Map<String, TableChecksum> tables) {
     /** Checksums every table of the SQLite database at {@code jdbcUrl}. */
     public static CacheManifest compute(String jdbcUrl) throws SQLException {
         try (var connection = DriverManager.getConnection(jdbcUrl)) {
+            return compute(connection);
+        }
+    }
+
+    /** Checksums every table of the cache file, opened read-only; a missing file has an empty manifest. */
+    public static CacheManifest compute(Path file) throws SQLException {
+        if (!Files.exists(file)) {
+            return new CacheManifest(Map.of());
+        }
+        var config = new SQLiteConfig();
+        config.setReadOnly(true);
+        try (var connection = config.createConnection("jdbc:sqlite:" + file.toAbsolutePath())) {
             return compute(connection);
         }
     }
