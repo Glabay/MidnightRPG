@@ -324,6 +324,20 @@ server-only table, so the server sends the shop's name and kind when it opens an
 usual amount, in a `ShopStock` whenever it changes; the client prices Value from that. Item claims are left for
 item-on-item and dialogue rewards.
 
+6f is done. The server keeps each account's tutorial progress in its own `tutorial` table. At an account's first
+login it copies the progress from the game's save, the only place it was kept before. Gathering, making, lighting a
+fire, a kill and opening the bank move it on, by the same shared `TutorialProgress` rules. It is stored as soon as it
+moves, and sent to the game in a `TutorialUpdate`. The game only shows that progress and no longer moves it on
+itself. Each step a player takes on Tutorial Island is checked against the areas their tutorial hasn't opened yet.
+Talk-to is an `NpcOption` like Bank and Trade, with the same reach. The server picks the conversation: a guide's
+briefing when the player's step waits on them, Pokey's or the banker's greeting, a guide's reminder of the task (an
+`InfoShown`), or the spawn's own dialogue. It sends each line as a numbered `DialogueShown`. The game answers with
+`DialogueContinue` or `DialogueChoose` for that number, so a click meant for one line can't move the next on.
+`DialogueClosed` ends the conversation. The actions a conversation ends in run on the server: opening the bank or
+shop, a briefing heard, and leaving the island, which finishes the tutorial and puts the player at Highmoor's
+arrival point. The server checks every conversation when it starts. No conversation gives items, so item claims are
+left for item-on-item.
+
 **Done when:** every row of the [parity checklist](#parity-checklist) works against the server, with two clients able
 to see each other move, fight and gather in the same region.
 
@@ -422,24 +436,24 @@ The server re-checks every intent against its own state and the cache. The clien
 | Action | Checks |
 |--------|--------|
 | Any intent | Logged in; in the right state; within the packet budget; ids in range; the referenced entity exists in the player's region |
-| Walk | The route the client worked out, from a start tile; each step is checked against the server's collision map as it is taken, one a tick, and a step it doesn't allow stops the player. A start the server isn't on yet is walked to first. At most 512 steps. Objects that come and go, such as fires, block their tiles. *Not yet:* tutorial locked areas are checked only by the client |
+| Walk | The route the client worked out, from a start tile; each step is checked against the server's collision map as it is taken, one a tick, and a step it doesn't allow stops the player. A start the server isn't on yet is walked to first. At most 512 steps. Objects that come and go, such as fires, block their tiles. On Tutorial Island, no step goes into an area the player's tutorial hasn't opened |
 | Pick up | The ground item exists, is visible to this player, and is within reach once they stop walking; the backpack has room (`Inventory.roomFor`) |
 | Drop | The slot holds that item id; the item is droppable; the item is created at the server's position for the player |
 | Equip | The slot holds the item; the cache says it is equippable in that equipment slot; the server's levels meet the wear requirements |
-| Item claim (interim) | Everything claimed as taken is in that container and everything given fits; otherwise nothing changes and the container is sent again. Goes once the server runs the rules that make claims: only item-on-item and dialogue rewards still do (6f) |
+| Item claim (interim) | Everything claimed as taken is in that container and everything given fits; otherwise nothing changes and the container is sent again. Goes once the server runs the rules that make claims: only item-on-item still does |
 | Eat / drink | The slot holds that item id and the cache gives it a heal amount; healing stops at the Hitpoints level |
 | Item option | The option exists in the cache's backpack actions for that item |
 | Attack | The NPC is alive in the player's region; the server attacks only while it is in reach, on the weapon's timer. A bow needs ammunition in the quiver, and a spell needs its Magic level and runes |
-| Talk-to / Trade / Bank | The NPC is alive in the player's region and has that option in its cache actions; once the player has stopped, they are within two tiles of it. Trade needs a shop the NPC runs. *Not yet:* Talk-to runs in the client until 6f |
+| Talk-to / Trade / Bank | The NPC is alive in the player's region and has that option in its cache actions; once the player has stopped, they are within two tiles of it. Trade needs a shop the NPC runs. Talk-to starts the conversation the server picks |
 | Object option | The object is at that tile in the server's region now, with its top-left there; Add-logs needs a fire burning there, and any other option an object the cache says can be gathered. The skill level, the best tool carried or worn, and room for what it gives come from the cache. The player must stay within two tiles of it, and it must still be there |
 | Light | The slot holds those logs and the cache says they burn; the Firemaking level and a lighting tool are there; nothing stands on the player's tile, not even a rock or tree that ran out. The player must stay on that tile |
 | Make | The recipe exists; one made at an object names that object's tile, and the object is there; one made anywhere names none. Level, tool and ingredients are checked before every attempt |
 | Shop buy / sell | The shop is open for this player, who stays within three tiles of the keeper; the stock slot or backpack slot holds that item; prices and stock are the server's; coins, room and what the shop buys are checked by the shared `Shop` |
 | Bank transfer | The bank is open for this player, who stays within three tiles of the banker; the bank or backpack slot holds that item; amounts are clamped to what is there and to the room for it |
-| Dialogue choice | The choice belongs to the frame the server last sent this player |
+| Dialogue choice | The click names the line the server last sent this player, and a choice is one that line offers; actions run only as the server's own conversation reaches them |
 | Chat / PM | Off Tutorial Island; not muted; within length and rate limits; the recipient is online |
 | Logout | Not in combat and not within 5 seconds of it |
-| Region change | Only through an edge crossing or a server-run action such as Pokey's boat. *For now (6a):* the client also sends `Place` for its save, the boat and respawns, and the server only checks the tile can be stood on; this goes once the server runs those journeys (6f, 6g) |
+| Region change | Only through an edge crossing or a server-run action such as Pokey's boat. Pokey's boat runs on the server since 6f. *For now:* the client also sends `Place` for its save and respawns, and the server only checks the tile can be stood on; this goes once the server runs respawns (6g) |
 
 ---
 
