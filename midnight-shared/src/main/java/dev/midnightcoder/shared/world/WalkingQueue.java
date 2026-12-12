@@ -3,6 +3,7 @@ package dev.midnightcoder.shared.world;
 import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.Deque;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -37,5 +38,10 @@ public final class WalkingQueue {
 
     public Optional<TilePoint> destination() {
         return Optional.ofNullable(steps.peekLast());
+    }
+
+    /** @return the tiles still to walk, in order */
+    public List<TilePoint> remaining() {
+        return List.copyOf(steps);
     }
 }

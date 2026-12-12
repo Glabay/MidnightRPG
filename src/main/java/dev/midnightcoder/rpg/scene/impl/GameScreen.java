@@ -28,6 +28,8 @@ import dev.midnightcoder.rpg.assets.audio.MusicTrack;
 import dev.midnightcoder.rpg.content.bank.Banking;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.item.ItemOptionHandler;
+import dev.midnightcoder.rpg.net.MovementSync;
+import dev.midnightcoder.rpg.net.ServerConnection;
 import dev.midnightcoder.rpg.scene.GameStartMode;
 import dev.midnightcoder.rpg.ui.MobOverlays;
 import dev.midnightcoder.rpg.ui.TutorialOverlay;
@@ -35,7 +37,9 @@ import dev.midnightcoder.rpg.ui.UIManager;
 import dev.midnightcoder.rpg.ui.interfaces.*;
 import dev.midnightcoder.rpg.world.GameWorld;
 import dev.midnightcoder.rpg.world.PlayerRequests;
+import dev.midnightcoder.rpg.world.Region;
 import dev.midnightcoder.rpg.world.RegionEvent;
+import dev.midnightcoder.rpg.world.World;
 import dev.midnightcoder.shared.world.TilePoint;
 
 import java.awt.Color;
@@ -57,6 +61,8 @@ public class GameScreen extends Scene {
     private final UIManager uiManager;
     private final MusicTrack music;
     private final GameServices gameServices;
+    private final ServerConnection connection;
+    private final MovementSync movement;
 
     private GameWorld gameWorld;
     private Player player;
@@ -92,7 +98,7 @@ public class GameScreen extends Scene {
     private boolean mousePressed;
 
     public GameScreen(UIManager uiManager, KeyboardInputManager input, AWTMouseInputHandler mouse, GameStartMode startMode,
-                      String username, GameServices gameServices) {
+                      String username, GameServices gameServices, ServerConnection connection) {
         this.username = username;
         this.uiManager = uiManager;
         this.input = input;
@@ -100,6 +106,8 @@ public class GameScreen extends Scene {
         this.startMode = startMode;
         this.music = new MusicTrack();
         this.gameServices = gameServices;
+        this.connection = connection;
+        this.movement = new MovementSync(connection::move);
     }
 
     @Override
@@ -124,6 +132,7 @@ public class GameScreen extends Scene {
     @Override
     public void update(double delta) {
         gameWorld.update(delta);
+        syncWithServer();
         scene.update(delta);
         mobOverlays.update(delta);
 
@@ -131,6 +140,24 @@ public class GameScreen extends Scene {
         uiManager.update();
 
         handleEntityClicks();
+    }
+
+    /**
+     * Tells the server how the player moved, shows the other players it says are around, and puts the player
+     * where the server has them when the two disagree.
+     */
+    private void syncWithServer() {
+        connection.takePlayerSync().ifPresent(sync -> {
+            movement.receive(sync);
+            scene.showOthers(sync.regionId(), sync.others());
+        });
+        if (!(player.getCurrentMap() instanceof Region region)) {
+            return;
+        }
+        movement.update(region.getId(), player.getTile(), player.getRoute());
+        movement.correction(region.getId(), player.getTile(), player.isWalking()).ifPresent(correction ->
+            gameWorld.travelTo(new World.Destination(correction.regionId(),
+                new Vec2i(correction.tile().x(), correction.tile().y()))));
     }
 
     private void handleEntityClicks() {

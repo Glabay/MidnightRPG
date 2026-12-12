@@ -61,6 +61,8 @@ public final class ServerConnection implements AutoCloseable {
     private CacheDownload download;
     /** The server's answer to the last login, until the game takes it. */
     private ServerPacket loginResult;
+    /** Where the server last said the player and those around them stand, until the game takes it. */
+    private ServerPacket.PlayerSync playerSync;
 
     private ServerConnection(Queue<ConnectionEvent> events, EventLoopGroup group, Channel channel, ClientCache cache,
                              ConnectionStatus status) {
@@ -180,7 +182,25 @@ public final class ServerConnection implements AutoCloseable {
         if (status instanceof ConnectionStatus.LoggedIn) {
             send(new ClientPacket.Logout());
             status = new ConnectionStatus.Connected(false);
+            playerSync = null;
         }
+    }
+
+    /** Sends where the player walks or is placed, if they're logged in. */
+    public void move(ClientPacket movement) {
+        if (!(movement instanceof ClientPacket.WalkRoute || movement instanceof ClientPacket.Place)) {
+            throw new IllegalArgumentException("Not a movement: " + movement);
+        }
+        if (status instanceof ConnectionStatus.LoggedIn) {
+            send(movement);
+        }
+    }
+
+    /** @return the latest word from the server on where the player and those around them stand, once */
+    public Optional<ServerPacket.PlayerSync> takePlayerSync() {
+        var sync = Optional.ofNullable(playerSync);
+        playerSync = null;
+        return sync;
     }
 
     private void handle(ConnectionEvent event) {
@@ -217,7 +237,12 @@ public final class ServerConnection implements AutoCloseable {
                 status = new ConnectionStatus.Connected(false);
                 loginResult = refused;
             }
-            case ConnectionEvent.Received(ServerPacket.Heartbeat _), ConnectionEvent.Received(ServerPacket.PlayerSync _) -> { }
+            case ConnectionEvent.Received(ServerPacket.PlayerSync sync) -> {
+                if (status instanceof ConnectionStatus.LoggedIn) {
+                    playerSync = sync;
+                }
+            }
+            case ConnectionEvent.Received(ServerPacket.Heartbeat _) -> { }
             case ConnectionEvent.Received(ServerPacket.Disconnect disconnect) ->
                 end(new ConnectionStatus.Offline(disconnect.reason(), true));
             case ConnectionEvent.Failed(var message) -> end(new ConnectionStatus.Offline(message, true));

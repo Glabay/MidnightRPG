@@ -16,6 +16,8 @@ import dev.midnightcoder.shared.world.StepRule;
 import dev.midnightcoder.shared.world.TilePoint;
 import dev.midnightcoder.shared.world.WalkGoal;
 
+import java.util.List;
+
 
 /**
  * @author Glabay | Glabay-Studios
@@ -119,6 +121,11 @@ public abstract class Mob extends Entity {
 
     public Vec2i getTilePosition() {
         return new Vec2i(getTile().x(), getTile().y());
+    }
+
+    /** @return the tiles left to walk after {@link #getTile()} */
+    public List<TilePoint> getRoute() {
+        return motion.route();
     }
 
     /** @return true while the mob is between tiles or has more of a route to walk */

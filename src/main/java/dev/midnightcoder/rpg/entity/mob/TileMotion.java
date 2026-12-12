@@ -64,6 +64,11 @@ public final class TileMotion {
         return route.destination();
     }
 
+    /** @return the tiles left to walk after the one the mob stands on or is stepping onto */
+    public List<TilePoint> route() {
+        return route.remaining();
+    }
+
     /** Replaces the walk with a new route, starting from the tile the mob stands on. */
     public void walk(List<TilePoint> tiles) {
         route.set(tiles);
