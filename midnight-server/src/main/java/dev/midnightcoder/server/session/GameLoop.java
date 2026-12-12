@@ -22,8 +22,11 @@ import java.util.concurrent.TimeUnit;
 public final class GameLoop implements AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(GameLoop.class);
     public static final int UPDATES_PER_SECOND = 60;
+    /** A tick of 0.6 seconds, the pace the game moves players at. */
+    public static final int UPDATES_PER_TICK = 36;
 
     private final SessionRules rules;
+    private long updates;
     private final Set<Session> sessions = ConcurrentHashMap.newKeySet();
     private final ScheduledExecutorService thread =
         Executors.newSingleThreadScheduledExecutor(task -> Thread.ofPlatform().name("game").unstarted(task));
@@ -64,6 +67,10 @@ public final class GameLoop implements AutoCloseable {
                     rules.forget(session);
                 }
             }
+            if (++updates % UPDATES_PER_TICK == 0) {
+                rules.tick();
+            }
+            rules.syncWorld();
         } catch (RuntimeException e) {
             log.error("A game update failed", e);
         }

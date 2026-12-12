@@ -1,16 +1,27 @@
 package dev.midnightcoder.server;
 
 import dev.midnightcoder.server.net.DevCertificate;
+import dev.midnightcoder.shared.world.TilePoint;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
 import java.sql.DriverManager;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import javax.imageio.ImageIO;
 
 /**
  * Makes what a test server needs in a folder: a certificate, a small cache with one table larger than a chunk and
  * one table only the server keeps, and room for an accounts database.
+ * <p>
+ * The cache's world is two 12 by 12 regions side by side, {@link #WEST_REGION} and {@link #EAST_REGION}, joined at
+ * their edges, and an island, {@link #ISLAND_REGION}, joined to nothing. Every region is grass with a pond at
+ * {@link #POND} and a rock at {@link #ROCK}.
  *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
@@ -23,6 +34,16 @@ public final class TestServers {
     public static final String ACCOUNTS_FILE = "accounts.db";
     /** Far fewer rounds than a real server uses, so tests don't wait on hashing. */
     public static final int PASSWORD_ITERATIONS = 1000;
+    public static final int WEST_REGION = 1;
+    public static final int EAST_REGION = 2;
+    public static final int ISLAND_REGION = 3;
+    public static final int MAP_SIZE = 12;
+    public static final TilePoint SPAWN = new TilePoint(6, 6);
+    public static final TilePoint POND = new TilePoint(3, 3);
+    public static final TilePoint ROCK = new TilePoint(8, 8);
+    private static final int GRASS = 0xFF00FF00;
+    private static final int WATER = 0xFF0000FF;
+    private static final int COPPER_ROCK = 0xFFA2A2A2;
 
     private TestServers() {
     }
@@ -54,6 +75,40 @@ public final class TestServers {
             statement.execute("CREATE TABLE maps (id TEXT PRIMARY KEY, png_data BLOB)");
             try (var insert = connection.prepareStatement("INSERT INTO maps VALUES ('island', ?)")) {
                 insert.setBytes(1, blob);
+                insert.executeUpdate();
+            }
+            writeWorld(connection);
+        }
+    }
+
+    private static void writeWorld(Connection connection) throws Exception {
+        try (var statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE objects (id INTEGER PRIMARY KEY, name TEXT, size INTEGER)");
+            statement.execute("INSERT INTO objects VALUES (1, 'Copper rock', 1)");
+            statement.execute("""
+                CREATE TABLE regions (id INTEGER PRIMARY KEY, name TEXT, landscape_map_id TEXT, object_map_id TEXT,
+                grid_x INTEGER, grid_y INTEGER, connected INTEGER, spawn_x INTEGER, spawn_y INTEGER)""");
+            statement.execute("""
+                INSERT INTO regions VALUES
+                (%d, 'West', 'land', 'things', 0, 0, 1, 6, 6),
+                (%d, 'East', 'land', 'things', 1, 0, 1, 6, 6),
+                (%d, 'Island', 'land', 'things', 5, 5, 0, 6, 6)""".formatted(WEST_REGION, EAST_REGION, ISLAND_REGION));
+        }
+        var land = new BufferedImage(MAP_SIZE, MAP_SIZE, BufferedImage.TYPE_INT_ARGB);
+        var things = new BufferedImage(MAP_SIZE, MAP_SIZE, BufferedImage.TYPE_INT_ARGB);
+        for (var x = 0; x < MAP_SIZE; x++) {
+            for (var y = 0; y < MAP_SIZE; y++) {
+                land.setRGB(x, y, GRASS);
+            }
+        }
+        land.setRGB(POND.x(), POND.y(), WATER);
+        things.setRGB(ROCK.x(), ROCK.y(), COPPER_ROCK);
+        try (var insert = connection.prepareStatement("INSERT INTO maps VALUES (?, ?)")) {
+            for (var map : List.of(Map.entry("land", land), Map.entry("things", things))) {
+                var png = new ByteArrayOutputStream();
+                ImageIO.write(map.getValue(), "png", png);
+                insert.setString(1, map.getKey());
+                insert.setBytes(2, png.toByteArray());
                 insert.executeUpdate();
             }
         }

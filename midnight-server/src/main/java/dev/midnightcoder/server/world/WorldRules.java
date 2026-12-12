@@ -1,0 +1,154 @@
+package dev.midnightcoder.server.world;
+
+import dev.midnightcoder.shared.net.ClientPacket;
+import dev.midnightcoder.shared.net.ServerPacket;
+import dev.midnightcoder.shared.world.PathFinder;
+import dev.midnightcoder.shared.world.TilePoint;
+import dev.midnightcoder.shared.world.WalkGoal;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BiConsumer;
+
+/**
+ * Who is in the world and where: places players, takes routes, steps everyone a tile each tick, carries them across
+ * region edges, and tells each player where they and everyone around them stand. Used only on the game thread.
+ *
+ * @param <K> what a player is known by, such as their session
+ * @author Glabay | The Midnight Coder
+ * @project MidnightRPG
+ * @social Discord: Glabay
+ * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
+ * @since 2026-12-12
+ */
+public final class WorldRules<K> {
+    private static final Logger log = LoggerFactory.getLogger(WorldRules.class);
+
+    private final ServerWorld world;
+    private final Map<K, Presence> players = new LinkedHashMap<>();
+    private int nextIndex = 1;
+
+    public WorldRules(ServerWorld world) {
+        this.world = world;
+    }
+
+    /** Adds a player who has just logged in; nobody sees them until the game places them. */
+    public Presence enter(K key, String username) {
+        var presence = new Presence(nextIndex++, username);
+        players.put(key, presence);
+        return presence;
+    }
+
+    public void leave(K key) {
+        players.remove(key);
+    }
+
+    /** Puts the player on the tile, or the nearest they can stand on; a region that doesn't exist is ignored. */
+    public void place(K key, ClientPacket.Place place) {
+        var presence = players.get(key);
+        if (presence == null) {
+            return;
+        }
+        presence.acknowledge(place.seq());
+        world.region(place.regionId()).ifPresentOrElse(
+            region -> presence.placeAt(region, inside(region, place.tile())),
+            () -> log.debug("{} asked to be placed in region {}, which doesn't exist", presence.username(), place.regionId()));
+    }
+
+    private static TilePoint inside(ServerRegion region, TilePoint tile) {
+        return region.collision().inBounds(tile.x(), tile.y()) ? region.nearestWalkable(tile) : region.spawn();
+    }
+
+    /**
+     * Sets the player off along the route. A route starting where the server doesn't have them yet, because a step
+     * crossed it on the way, picks up from their tile; the steps are checked as they are taken.
+     */
+    public void walk(K key, ClientPacket.WalkRoute walk) {
+        var presence = players.get(key);
+        if (presence == null || !presence.isPlaced()) {
+            return;
+        }
+        presence.acknowledge(walk.seq());
+        var steps = walk.steps();
+        if (steps.isEmpty()) {
+            presence.stop();
+            return;
+        }
+        var route = new ArrayList<TilePoint>();
+        if (!walk.start().equals(presence.tile())) {
+            var at = steps.indexOf(presence.tile());
+            if (at >= 0) {
+                steps = steps.subList(at + 1, steps.size());
+            } else {
+                var region = presence.region();
+                route.addAll(PathFinder.find(region.collision(), region.width(), region.height(), presence.tile(),
+                    WalkGoal.tile(walk.start())));
+            }
+        }
+        route.addAll(steps);
+        presence.walk(route);
+    }
+
+    /** Steps every walking player one tile, then carries those who stopped on a region's edge across it. */
+    public void tick() {
+        for (var presence : players.values()) {
+            if (!presence.isPlaced()) {
+                continue;
+            }
+            var next = presence.nextStep();
+            if (next != null) {
+                step(presence, next);
+            }
+            if (!presence.isWalking()) {
+                world.crossingFrom(presence.region(), presence.tile())
+                    .ifPresent(place -> presence.placeAt(place.region(), place.tile()));
+            }
+        }
+    }
+
+    private static void step(Presence presence, TilePoint next) {
+        var tile = presence.tile();
+        if (presence.region().collision().canStep(tile.x(), tile.y(), next.x(), next.y())) {
+            presence.stepTo(next);
+        } else {
+            log.debug("Stopped {} at {}: can't step to {}", presence.username(), tile, next);
+            presence.stop();
+        }
+    }
+
+    /** Tells each placed player where they and the others in their region stand, when that has changed. */
+    public void sync(BiConsumer<K, ServerPacket.PlayerSync> send) {
+        for (var entry : players.entrySet()) {
+            var presence = entry.getValue();
+            if (!presence.isPlaced()) {
+                continue;
+            }
+            var sync = new ServerPacket.PlayerSync(presence.ack(), presence.region().id(), presence.tile(),
+                presence.isWalking(), othersAround(presence));
+            if (!sync.equals(presence.lastSync())) {
+                presence.synced(sync);
+                send.accept(entry.getKey(), sync);
+            }
+        }
+    }
+
+    /** @return the other players in the region, nearest first, as many as one sync can carry */
+    private List<ServerPacket.OtherPlayer> othersAround(Presence presence) {
+        return players.values().stream()
+            .filter(other -> other != presence && other.isPlaced() && other.region() == presence.region())
+            .sorted(Comparator.comparingInt((Presence other) -> other.tile().chebyshevDistance(presence.tile()))
+                .thenComparingInt(Presence::index))
+            .limit(ServerPacket.PlayerSync.MAX_OTHERS)
+            .map(Presence::asOther)
+            .toList();
+    }
+
+    public int count() {
+        return players.size();
+    }
+}

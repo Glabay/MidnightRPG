@@ -65,7 +65,7 @@ class CacheSyncTest {
     void emptyCache() throws Exception {
         client.send(new ClientPacket.CacheCheck(List.of()));
         var plan = assertInstanceOf(ServerPacket.CacheUpdatePlan.class, client.next());
-        assertEquals(List.of("items", "maps", "npcs"), plan.replace());
+        assertEquals(List.of("items", "maps", "npcs", "objects", "regions"), plan.replace());
         assertEquals(List.of(), plan.drop());
 
         var copy = folder.resolve("client.db");

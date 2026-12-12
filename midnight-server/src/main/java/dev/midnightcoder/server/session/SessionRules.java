@@ -4,6 +4,8 @@ import dev.midnightcoder.server.ServerConfig;
 import dev.midnightcoder.server.account.Accounts;
 import dev.midnightcoder.server.cache.CacheTransfer;
 import dev.midnightcoder.server.cache.ServerCache;
+import dev.midnightcoder.server.world.ServerWorld;
+import dev.midnightcoder.server.world.WorldRules;
 import dev.midnightcoder.shared.net.ClientPacket;
 import dev.midnightcoder.shared.net.Protocol;
 import dev.midnightcoder.shared.net.ServerPacket;
@@ -35,11 +37,13 @@ public final class SessionRules {
     private final ServerConfig.Timeouts timeouts;
     private final ServerCache cache;
     private final LoginRules logins;
+    private final WorldRules<Session> world;
 
-    public SessionRules(ServerConfig.Timeouts timeouts, ServerCache cache, Accounts accounts) {
+    public SessionRules(ServerConfig.Timeouts timeouts, ServerCache cache, Accounts accounts, ServerWorld world) {
         this.timeouts = timeouts;
         this.cache = cache;
         this.logins = new LoginRules(accounts);
+        this.world = new WorldRules<>(world);
     }
 
     public void handle(Session session, ClientPacket packet, long nowNanos) {
@@ -56,7 +60,12 @@ public final class SessionRules {
                 logins.register(session, register, nowNanos);
             case ClientPacket.Login login when session.state() == SessionState.LOGIN -> logins.login(session, login, nowNanos);
             case ClientPacket.SaveGame save when session.state() == SessionState.IN_GAME -> logins.save(session, save);
-            case ClientPacket.Logout _ when session.state() == SessionState.IN_GAME -> logins.logout(session, nowNanos);
+            case ClientPacket.WalkRoute walk when session.state() == SessionState.IN_GAME -> world.walk(session, walk);
+            case ClientPacket.Place place when session.state() == SessionState.IN_GAME -> world.place(session, place);
+            case ClientPacket.Logout _ when session.state() == SessionState.IN_GAME -> {
+                world.leave(session);
+                logins.logout(session, nowNanos);
+            }
             case ClientPacket.Handshake _, ClientPacket.CacheCheck _, ClientPacket.CacheVerified _, ClientPacket.Register _,
                  ClientPacket.Login _, ClientPacket.SaveGame _, ClientPacket.Logout _, ClientPacket.WalkRoute _,
                  ClientPacket.Place _ -> refuse(session, packet);
@@ -65,12 +74,27 @@ public final class SessionRules {
 
     /** Acts on a login the accounts thread has finished checking. */
     public void collectLogin(Session session, long nowNanos) {
+        var before = session.state();
         logins.collect(session, nowNanos);
+        if (before != SessionState.IN_GAME && session.state() == SessionState.IN_GAME) {
+            session.account().ifPresent(account -> world.enter(session, account.username()));
+        }
     }
 
-    /** Lets go of what a closed session held, such as its account. */
+    /** Lets go of what a closed session held, such as its account and its place in the world. */
     public void forget(Session session) {
+        world.leave(session);
         logins.forget(session);
+    }
+
+    /** Steps every walking player on by a tile. */
+    public void tick() {
+        world.tick();
+    }
+
+    /** Tells each player in the world where they and those around them stand, if that changed. */
+    public void syncWorld() {
+        world.sync(Session::send);
     }
 
     /** Sends the next chunks of the session's cache update, as many as the connection takes and the cap allows. */

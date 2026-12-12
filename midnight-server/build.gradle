@@ -29,6 +29,7 @@ dependencies {
     runtimeOnly 'org.slf4j:slf4j-simple:2.0.17'
 
     // A certificate and a small cache for servers started in tests, here and in the game's tests.
+    testFixturesImplementation(project(":midnight-shared"))
     testFixturesImplementation 'org.xerial:sqlite-jdbc:3.47.1.0'
 
     testImplementation platform('org.junit:junit-bom:6.0.0')
