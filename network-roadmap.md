@@ -410,6 +410,36 @@ cache has sprites for them.
 - **Load testing:** a headless bot client that logs in many accounts and walks around.
 - **Versioning:** the protocol version in the handshake, and a client "please update" message.
 
+**Progress:** each part is in; reconnecting and the bots wait on a playtest.
+
+- **Reconnect:** a player whose connection drops without logging out stays in the world for 30 seconds, and until any
+  fight they were in is over. Each login gives the game a one-time `ResumeToken`: a random 32-byte secret that is never
+  logged or shown. The game holds it in memory. When the connection drops in play, the game goes back to the login
+  screen with "Connection lost. Reconnecting...", connects again, and sends `Resume` with the token. The server saves
+  the waiting character and loads it straight back, so the player carries on where they stood. The game keeps the
+  save it just wrote, which is newer than the server's, and sends it on. Logging in with the password during the
+  grace takes the character back the same way, instead of being refused as already logged in. Neither works while the
+  character is still in a fight: the player is told how many seconds are left. Taking a character back isn't counted
+  as a second login attempt.
+- **Graceful shutdown:** the server stops listening, then tells every connection "The server is shutting down. Your
+  progress has been saved." and closes it. A save the game had already sent is still kept, and everyone still in the
+  world is saved, before the accounts database closes.
+- **Protection:** a connection that sends more than 50 packets in a 0.6-second tick is disconnected with a reason, and
+  nothing more it sends is queued. Each address may have 4 connections open at once and try 10 logins a minute; both
+  are settings in `server.properties` (`connections.perAddress`, `login.attemptsPerMinute`). A connection past the
+  limit is closed before any TLS work. The frame size limit, the deadlines for each stage before login, the idle
+  timeout, and Netty's 10-second TLS handshake timeout were already in place.
+- **Observability:** once a minute the server logs how many players are in the game and connected, the average and
+  slowest game update, and packets in and out a second. Any update over 100 ms is warned of.
+- **Load testing:** the `midnight-bots` module logs bots in, named `bot1`, `bot2` and so on. It reads the server's
+  address and certificate from `config/client.properties`, and computes its cache checksums from
+  `midnight_cache/cache.db`. The bots' password comes from the `MIDNIGHT_BOT_PASSWORD` environment variable, never the
+  code. Each bot registers, or logs in if it already exists, then walks to a nearby tile every three seconds. A summary
+  is logged every ten seconds. Run it with `gradlew :midnight-bots:run --args="50"`, after raising the server's
+  per-address limits for this machine.
+- **Versioning:** the handshake already turns away a game on another protocol version, telling an older game to
+  update. The version stays at 1 until the first public release, and is raised with every packet change after that.
+
 ---
 
 ## Packet catalogue (first draft)
@@ -532,7 +562,7 @@ New with networking:
   - An in-process server on a random port, with a headless test client that runs the whole lifecycle from
     handshake to `WorldEnter`.
   - Two test clients see each other, and chat reaches the right one.
-- **Load:** the bot client from N8.
+- **Load:** the bots in `midnight-bots`, tested against an in-process server; a large run waits on a playtest.
 
 ---
 
