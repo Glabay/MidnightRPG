@@ -1,0 +1,101 @@
+# Cache tool roadmap: regions, tiles and the world map
+
+The cache tool should let you view the whole world, and draw regions tile by tile from the tiles in the cache.
+
+## Where things stand
+
+- **Regions are data.** The game (`World`, `WorldGrid`) and the server (`ServerWorld`) both read the `regions` table,
+  so a region added to the cache appears in the game with no code changes.
+- **Every region is 96 × 114 tiles**, on a grid: walking off the east edge of `(x, y)` leads into `(x + 1, y)`.
+  Nine regions form a 3 × 3 block from `(0, 0)` to `(2, 2)`; Tutorial Island sits apart at `(-9, -9)`.
+- **A region is two pictures**, a ground map and an object map, kept in the `maps` table as PNGs. Each pixel's colour
+  stands for one tile.
+- **Which colour means which tile is kept in code, three times:**
+  - the game's `TileColor` lists the colours;
+  - the game's `TileLoader` gives each its picture, a cell of the first two sprite sheets or an image file in
+    `src/main/resources/world/tiles`;
+  - the server's `MapColors` says which are walkable, blocked, or an object.
+
+  The `textures` table's `color_hex` is unused.
+- **The tool's `RegionEditor`** is a form (name, map IDs, grid position, arrival tile). **`MapEditor`** shows a map's
+  PNG and can replace it.
+
+## Decisions
+
+- Tile definitions live in a new `tiles` table in the cache, the one source for the tool, the game and the server.
+- The region editor paints both layers, ground and objects.
+- The swatch of pinned tiles is kept in the tool's own settings, not the cache.
+- New regions are 96 × 114 and placed by grid position. New ground defaults to grass.
+- Maps stay colour-per-pixel PNGs, so existing maps and how they load don't change.
+
+## C1 – Tile definitions in the cache
+
+**Size:** M.
+
+- A `tiles` table: id, name, map colour (ARGB), layer (ground or object), walkable, and what it shows: a texture for
+  ground, or an object id for objects.
+- Filled from today's `TileColor`, `TileLoader` and `MapColors`, with a test that every colour in every map has a
+  definition, and that the definitions agree with `MapColors` on what's walkable.
+- The ground tiles drawn from image files (grass, stone path, wooden floor, farm plot, walls) are moved into the
+  cache's sprites and textures, so every tile's picture comes from the cache.
+- A **Tiles** editor in the tool: view, edit and add tiles, with a preview, refusing a colour already in use.
+
+**Done when:** the cache describes every tile the maps use, and the tool can show and edit them.
+
+## C2 – Region canvas
+
+**Size:** L.
+
+- A region opens in a canvas drawn with the real textures: zoom, pan, and a grid.
+- Paint the ground or object layer, with the other faded beneath.
+- Tools: pencil, fill, rectangle, line, eyedropper; undo and redo.
+- **Swatch:** pinned tiles kept in the tool's settings, beside a searchable list of every tile grouped by layer.
+- Overlays: blocked tiles, the arrival tile (draggable), and NPC spawns.
+- Saving writes both PNGs back into the cache.
+
+**Done when:** a region can be repainted in the tool and the game shows the change.
+
+## C3 – New regions
+
+**Size:** S.
+
+- "New region": a name and a free grid position; makes a 96 × 114 grass ground map, an empty object map, and an
+  arrival tile in the middle, then opens it in the canvas.
+- "Delete region": removes it and its maps, refused while NPC spawns or other data still point at it.
+
+**Done when:** a region made in the tool can be walked into in the game.
+
+## C4 – World map popup
+
+**Size:** M.
+
+- A window with every region in its grid place, drawn with real textures and named, with zoom and pan. Detail drops
+  as you zoom out, so it stays smooth.
+- Tutorial Island is shown as the separate island it is.
+- Clicking a region opens it in the canvas; clicking an empty cell offers to make a region there.
+- Borders where one side is walkable and the other blocked are marked, as players would meet an invisible wall.
+
+**Done when:** the whole world can be viewed, and reached for editing, from one window.
+
+## C5 – The game and server read tiles from the cache
+
+**Size:** M.
+
+- `TileColor`, `TileLoader`'s list and `MapColors` give way to the `tiles` table.
+- Tests show the server's walkable and blocked tiles, and the game's pictures, are the same as before for every
+  existing map.
+
+**Done when:** a tile added in the tool works in the game and on the server with no code change.
+
+## Extras
+
+- Copy and paste a selection, and keep stamps (a house, a pond) to place again.
+- Export a region, or the world map, as a PNG.
+- A minimap in the region canvas.
+
+## Risks
+
+- **Changing the cache** changes its checksums: every player's game downloads the changed tables on its next
+  connection, which already works.
+- **The `tiles` table is shared** by the server, the game and the tool. The C1 checks and the C5 tests keep them in
+  agreement.
