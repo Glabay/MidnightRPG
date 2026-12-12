@@ -3,9 +3,7 @@ package dev.midnightcoder.rpg.ui.interfaces;
 import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.engine.renderer.ui.components.UIPanel;
 import dev.midnightcoder.engine.util.Vec2i;
-import dev.midnightcoder.rpg.content.tutorial.Tutorial;
-import dev.midnightcoder.rpg.content.tutorial.TutorialStep;
-import dev.midnightcoder.rpg.entity.mob.player.Player;
+import dev.midnightcoder.rpg.client.ClientEvent;
 
 import java.awt.*;
 import java.util.ArrayList;
@@ -29,38 +27,40 @@ public class TutorialHUD extends UIPanel {
     private static final Color BORDER = new Color(200, 170, 90);
     private static final Color TIP = new Color(210, 210, 210);
 
-    private final Tutorial tutorial;
-    private final Player player;
+    private ClientEvent.TutorialShown shown;
     private final Font titleFont = new Font("Verdana", Font.BOLD, 12);
     private final Font objectiveFont = new Font("Verdana", Font.BOLD, 12);
     private final Font tipFont = new Font("Verdana", Font.PLAIN, 11);
 
-    public TutorialHUD(Tutorial tutorial, Player player) {
+    public TutorialHUD() {
         super(new Vec2i(8, 40), new Vec2i(WIDTH, 60));
-        this.tutorial = tutorial;
-        this.player = player;
-        display();
+    }
+
+    public void show(ClientEvent.TutorialShown shown) {
+        this.shown = shown;
+        visible = true;
+    }
+
+    public void hide() {
+        shown = null;
+        visible = false;
     }
 
     @Override
     public void update() {
-        if (isVisible() && player.getTutorialProgress().isComplete()) {
-            display();
-        }
     }
 
     @Override
     public void render(Renderer renderer) {
-        var objective = tutorial.objective(player);
         var g2d = renderer.getGraphics2D();
-        if (!isVisible() || objective == null || g2d == null) {
+        if (!isVisible() || shown == null || g2d == null) {
             return;
         }
-        var step = player.getTutorialProgress().getStep();
-        var heading = "Tutorial %d/%d: %s".formatted(step.number(), TutorialStep.values().length, step.getTitle());
+        var objective = shown.objective();
+        var heading = "Tutorial %d/%d: %s".formatted(shown.stepNumber(), shown.stepCount(), shown.title());
         var textWidth = WIDTH - PADDING * 2;
         var objectiveLines = DialogueInterface.wrap(objective, textWidth, g2d.getFontMetrics(objectiveFont)::stringWidth);
-        var tip = tutorial.tip(player);
+        var tip = shown.tip();
         List<String> tipLines = tip == null ? new ArrayList<>() : DialogueInterface.wrap(tip, textWidth, g2d.getFontMetrics(tipFont)::stringWidth);
 
         var height = PADDING * 2 + LINE_HEIGHT * (1 + objectiveLines.size() + tipLines.size()) + (tipLines.isEmpty() ? 0 : 4);

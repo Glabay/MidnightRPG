@@ -12,6 +12,7 @@ import dev.midnightcoder.rpg.client.SlotContents;
 import dev.midnightcoder.rpg.content.combat.CombatOptions;
 import dev.midnightcoder.rpg.content.skills.gathering.GatheringAction;
 import dev.midnightcoder.rpg.content.tutorial.TutorialStep;
+import dev.midnightcoder.rpg.content.tutorial.TutorialTarget;
 import dev.midnightcoder.rpg.dialogue.DialogueManager;
 import dev.midnightcoder.rpg.drop.DropManager;
 import dev.midnightcoder.rpg.entity.combat.CombatStyle;
@@ -240,6 +241,30 @@ class GameWorldTest {
         assertEquals(CombatType.MAGIC, player.getCombat().getCombatType());
         CombatOptions.toggleAutocast(player, spell.getId());
         assertNull(player.getCombat().getAutocastSpell());
+    }
+
+    @Test
+    @DisplayName("the tutorial panel is told each new step, and is hidden once the tutorial is finished")
+    void tutorialReachesTheScreen() {
+        world.update(DELTA);
+        var first = lastTutorialShown();
+        assertEquals(TutorialStep.MEET_POKEY.number(), first.stepNumber());
+        assertTrue(first.objective().startsWith("Talk to"), first.objective());
+        assertFalse(first.lockedZones().isEmpty(), "areas for later lessons start locked");
+        assertEquals(new TutorialTarget.Npc(NpcId.POKEY), first.target());
+
+        events.clear();
+        world.update(DELTA);
+        assertTrue(events.stream().noneMatch(ClientEvent.TutorialShown.class::isInstance), "nothing is sent when nothing changed");
+
+        player.getTutorialProgress().finish();
+        world.update(DELTA);
+        assertTrue(events.contains(new ClientEvent.TutorialHidden()));
+    }
+
+    private ClientEvent.TutorialShown lastTutorialShown() {
+        return events.stream().filter(ClientEvent.TutorialShown.class::isInstance).map(ClientEvent.TutorialShown.class::cast)
+            .reduce((_, later) -> later).orElseThrow();
     }
 
     private List<ClientEvent.ContainerChanged> changes(ContainerKind kind) {

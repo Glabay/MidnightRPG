@@ -1,6 +1,7 @@
 package dev.midnightcoder.rpg.content.tutorial;
 
 import dev.midnightcoder.cache.CacheReader;
+import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.dialogue.DialogueManager;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
@@ -31,6 +32,7 @@ public class Tutorial {
     private final Consumer<Player> sailToMainland;
     /** Updates left before each player can be told again that an area is locked. */
     private final Map<Player, Integer> lockedMessageCooldowns = new WeakHashMap<>();
+    private final Map<Player, ClientEvent> shownTo = new WeakHashMap<>();
 
     /**
      * @param sailToMainland moves a player who finished the tutorial off the island
@@ -120,6 +122,27 @@ public class Tutorial {
     public String tip(Player player) {
         var progress = player.getTutorialProgress();
         return progress.isComplete() || progress.needsBriefing() ? null : progress.getStep().getTip();
+    }
+
+    /** Tells the player's screen what their tutorial panel and overlay show, when that changed since last time. */
+    public void syncClient(Player player) {
+        var shown = shownFor(player);
+        if (!shown.equals(shownTo.get(player))) {
+            shownTo.put(player, shown);
+            player.getInterfaces().send(shown);
+        }
+    }
+
+    private ClientEvent shownFor(Player player) {
+        var progress = player.getTutorialProgress();
+        if (progress.isComplete() || !isOnIsland(player)) {
+            return new ClientEvent.TutorialHidden();
+        }
+        var step = progress.getStep();
+        var target = progress.needsBriefing() ? new TutorialTarget.Npc(step.getGuideNpcId()) : step.getTarget();
+        var locked = progress.getZones().stream().filter(progress::isLocked).toList();
+        return new ClientEvent.TutorialShown(step.number(), TutorialStep.values().length, step.getTitle(),
+            objective(player), tip(player), locked, target);
     }
 
     private String guideName(int npcId) {

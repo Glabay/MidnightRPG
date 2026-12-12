@@ -2,9 +2,9 @@ package dev.midnightcoder.rpg.ui;
 
 import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.engine.window.WindowConfig;
-import dev.midnightcoder.rpg.content.tutorial.Tutorial;
-import dev.midnightcoder.rpg.content.tutorial.TutorialProgress;
+import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.content.tutorial.TutorialTarget;
+import dev.midnightcoder.rpg.content.tutorial.TutorialZone;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.object.GameObject;
@@ -13,6 +13,7 @@ import dev.midnightcoder.rpg.scene.impl.GameScreen;
 import java.awt.*;
 import java.awt.geom.AffineTransform;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -36,9 +37,15 @@ public class TutorialOverlay {
     private static final Font ZONE_FONT = new Font("Verdana", Font.BOLD, 12);
 
     private final GameScreen gameScreen;
+    private ClientEvent.TutorialShown shown;
 
     public TutorialOverlay(GameScreen gameScreen) {
         this.gameScreen = gameScreen;
+    }
+
+    /** @param shown what to draw, or {@code null} to draw nothing */
+    public void show(ClientEvent.TutorialShown shown) {
+        this.shown = shown;
     }
 
     /**
@@ -46,24 +53,20 @@ public class TutorialOverlay {
      */
     public void render(Renderer renderer) {
         var g2d = renderer.getGraphics2D();
-        var player = gameScreen.getPlayer();
-        var progress = player.getTutorialProgress();
-        if (g2d == null || progress.isComplete() || !Tutorial.isOnIsland(player)) {
+        var shown = this.shown;
+        if (g2d == null || shown == null) {
             return;
         }
         var camera = gameScreen.getCurrentMap().getCamera();
         var cameraX = (int) camera.getX();
         var cameraY = (int) camera.getY();
-        renderZones(g2d, progress, cameraX, cameraY);
-        findTarget(player, progress).ifPresent(point -> renderArrow(g2d, point.x - cameraX, point.y - cameraY));
+        renderZones(g2d, shown.lockedZones(), cameraX, cameraY);
+        findTarget(gameScreen.getPlayer(), shown.target()).ifPresent(point -> renderArrow(g2d, point.x - cameraX, point.y - cameraY));
     }
 
-    private void renderZones(Graphics2D g2d, TutorialProgress progress, int cameraX, int cameraY) {
+    private void renderZones(Graphics2D g2d, List<TutorialZone> lockedZones, int cameraX, int cameraY) {
         g2d.setFont(ZONE_FONT);
-        for (var zone : progress.getZones()) {
-            if (!progress.isLocked(zone)) {
-                continue;
-            }
+        for (var zone : lockedZones) {
             var x = zone.minX() * TILE_SIZE - cameraX;
             var y = zone.minY() * TILE_SIZE - cameraY;
             var width = (zone.maxX() - zone.minX() + 1) * TILE_SIZE;
@@ -80,9 +83,7 @@ public class TutorialOverlay {
     /**
      * @return the world position, in pixels, of the top middle of what the player should head for
      */
-    private Optional<Point> findTarget(Player player, TutorialProgress progress) {
-        var step = progress.getStep();
-        var target = progress.needsBriefing() ? new TutorialTarget.Npc(step.getGuideNpcId()) : step.getTarget();
+    private Optional<Point> findTarget(Player player, TutorialTarget target) {
         var nearest = Comparator.<Point>comparingDouble(point -> point.distanceSq(player.getX(), player.getY()));
         return switch (target) {
             case TutorialTarget.None _ -> Optional.empty();

@@ -2,6 +2,8 @@ package dev.midnightcoder.rpg.client;
 
 import dev.midnightcoder.cache.model.SkillRecipeDefinition;
 import dev.midnightcoder.rpg.content.shop.Shop;
+import dev.midnightcoder.rpg.content.tutorial.TutorialTarget;
+import dev.midnightcoder.rpg.content.tutorial.TutorialZone;
 import dev.midnightcoder.rpg.entity.combat.CombatStyle;
 import dev.midnightcoder.rpg.entity.combat.CombatType;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
@@ -47,6 +49,24 @@ public sealed interface ClientEvent {
      */
     record CombatSettingsChanged(CombatType type, CombatStyle style, int autocastSpellId) implements ClientEvent {
         public static final int NO_SPELL = -1;
+    }
+
+    /**
+     * What the tutorial panel and the island overlay show: the step, what to do, and where.
+     *
+     * @param tip         extra help, or {@code null}
+     * @param lockedZones the island's areas the player may not enter yet
+     * @param target      what the arrow points at
+     */
+    record TutorialShown(int stepNumber, int stepCount, String title, String objective, String tip,
+                         List<TutorialZone> lockedZones, TutorialTarget target) implements ClientEvent {
+        public TutorialShown {
+            lockedZones = List.copyOf(lockedZones);
+        }
+    }
+
+    /** The player finished the tutorial or isn't on the island, so the tutorial panel and overlay go. */
+    record TutorialHidden() implements ClientEvent {
     }
 
     /** A line for the player's chat box, such as "You get some logs." */

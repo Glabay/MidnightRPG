@@ -387,7 +387,7 @@ public class GameScreen extends Scene {
     private void loadHeadsUpDisplays() {
         // - TopBar  | Health: [===99/99===]          | CENTER HUD |              |
         topHUD = new TopHUD(player, stats);
-        tutorialHUD = new TutorialHUD(gameWorld.getTutorial(), player);
+        tutorialHUD = new TutorialHUD();
 
         // - Anything central | Equipment, bank/storage, settings
         var itemOptionHandler = new ItemOptionHandler(gameWorld);
@@ -492,6 +492,14 @@ public class GameScreen extends Scene {
             case ClientEvent.HealthChanged change -> stats.apply(change);
             case ClientEvent.CombatSettingsChanged change -> stats.apply(change);
             case ClientEvent.MessageShown(var text) -> chatHUD.addMessage(text);
+            case ClientEvent.TutorialShown shown -> {
+                tutorialHUD.show(shown);
+                tutorialOverlay.show(shown);
+            }
+            case ClientEvent.TutorialHidden _ -> {
+                tutorialHUD.hide();
+                tutorialOverlay.show(null);
+            }
             case ClientEvent.InfoShown info -> dialogueInterface.showInfo(info);
             case ClientEvent.DialogueShown frame -> dialogueInterface.show(frame);
             case ClientEvent.DialogueClosed _ -> dialogueInterface.hide();

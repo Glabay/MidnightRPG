@@ -156,6 +156,7 @@ public class GameWorld implements GameContext {
         checkRegionCrossing();
         applyPendingRegionChange();
         player.syncClient();
+        tutorial.syncClient(player);
     }
 
     /**
