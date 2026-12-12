@@ -104,6 +104,49 @@ class ChatRulesTest {
         assertEquals("alice " + new ServerPacket.GameMessage(ChatRules.TOO_FAST), heard.getLast());
     }
 
+    @Test
+    @DisplayName("a private message reaches the player named, in any region and in any case, and the sender sees it sent")
+    void whisper() {
+        placed("alice", WEST_REGION);
+        placed("Bob", EAST_REGION);
+        chat.whisper("alice", "bOB", " hey ", 0);
+        assertEquals(List.of("alice " + new ServerPacket.PrivateMessageSent("Bob", "hey"),
+            "Bob " + new ServerPacket.PrivateMessageReceived("alice", "hey")), sync());
+    }
+
+    @Test
+    @DisplayName("a message to nobody, or to a player on the tutorial, is answered as if they were offline")
+    void offline() {
+        placed("alice", WEST_REGION);
+        placed("bob", WEST_REGION);
+        onIsland.add("bob");
+        chat.whisper("alice", "bob", "hey", 0);
+        chat.whisper("alice", "nobody", "hey", 0);
+        var offline = "alice " + new ServerPacket.GameMessage(ChatRules.OFFLINE);
+        assertEquals(List.of(offline, offline), sync());
+    }
+
+    @Test
+    @DisplayName("a player on the tutorial or muted can't send one, and it counts against the chat limit")
+    void whisperLimits() {
+        placed("alice", WEST_REGION);
+        placed("bob", WEST_REGION);
+        onIsland.add("alice");
+        chat.whisper("alice", "bob", "hey", 0);
+        assertEquals(List.of("alice " + new ServerPacket.GameMessage(ChatRules.ON_ISLAND)), sync());
+        onIsland.clear();
+        muted.add("alice");
+        chat.whisper("alice", "bob", "hey", 0);
+        assertEquals(List.of("alice " + new ServerPacket.GameMessage(ChatRules.MUTED)), sync());
+        muted.clear();
+        chat.say("alice", "one", 0);
+        chat.say("alice", "two", 0);
+        chat.whisper("alice", "bob", "three", 0);
+        sync();
+        chat.whisper("alice", "bob", "four", 0);
+        assertEquals(List.of("alice " + new ServerPacket.GameMessage(ChatRules.TOO_FAST)), sync());
+    }
+
     private void placed(String name, int regionId) {
         places.enter(name, name);
         places.place(name, regionId, new TilePoint(5, 5));

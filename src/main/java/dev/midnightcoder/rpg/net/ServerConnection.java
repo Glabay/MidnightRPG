@@ -217,6 +217,13 @@ public final class ServerConnection implements AutoCloseable {
         }
     }
 
+    /** Sends the text to the player of that username, if this one is logged in. */
+    public void whisper(String to, String text) {
+        if (status instanceof ConnectionStatus.LoggedIn) {
+            send(new ClientPacket.PrivateMessage(to, text));
+        }
+    }
+
     /** Says the text aloud for the player's region, if they're logged in. */
     public void say(String text) {
         if (status instanceof ConnectionStatus.LoggedIn) {
@@ -321,6 +328,8 @@ public final class ServerConnection implements AutoCloseable {
             case ConnectionEvent.Received(ServerPacket.InfoShown info) -> keepItemUpdate(info);
             case ConnectionEvent.Received(ServerPacket.LogoutRefused refused) -> keepItemUpdate(refused);
             case ConnectionEvent.Received(ServerPacket.PublicChatMessage said) -> keepItemUpdate(said);
+            case ConnectionEvent.Received(ServerPacket.PrivateMessageReceived received) -> keepItemUpdate(received);
+            case ConnectionEvent.Received(ServerPacket.PrivateMessageSent sent) -> keepItemUpdate(sent);
             case ConnectionEvent.Received(ServerPacket.LoggedOut _) -> {
                 if (status instanceof ConnectionStatus.LoggedIn) {
                     backToLogin();

@@ -11,12 +11,15 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.BiConsumer;
 
 /**
- * Public chat: what a player says reaches everyone in their region, themselves included. Players still on the
- * tutorial can neither say anything nor hear it, a muted player can't speak, and nobody may speak faster than
- * {@link ChatLimit} allows. What is said is never logged. Used only on the game thread.
+ * Public chat, and private messages. What a player says aloud reaches everyone in their region, themselves included;
+ * a private message reaches one player anywhere, by name. Players still on the tutorial can neither send nor receive
+ * either, a muted player can't send, and nobody may send faster than {@link ChatLimit} allows. A message to a player
+ * who can't have it is answered as if they were offline, so nobody learns who is on the tutorial. What is said is
+ * never logged. Used only on the game thread.
  *
  * @param <K> what a player is known by, such as their session
  * @author Glabay | The Midnight Coder
@@ -30,6 +33,7 @@ public final class ChatRules<K> {
     static final String ON_ISLAND = "You can't chat until you've finished the tutorial.";
     static final String MUTED = "You are muted, so you can't chat.";
     static final String TOO_FAST = "You're sending messages too quickly. Slow down a little.";
+    static final String OFFLINE = "That player is offline.";
 
     /** What chat needs to know of a player. */
     public interface Players<K> {
@@ -58,23 +62,8 @@ public final class ChatRules<K> {
         if (speaker == null) {
             return;
         }
-        var chatter = chatter(key);
-        if (!players.finishedTutorial(key)) {
-            chatter.tell(ON_ISLAND);
-            return;
-        }
-        if (players.muted(key)) {
-            chatter.tell(MUTED);
-            return;
-        }
-        var cleaned = ChatText.clean(text);
+        var cleaned = allowed(key, speaker, text, nowNanos);
         if (cleaned.isEmpty()) {
-            log.debug("{} sent a chat message that isn't allowed", speaker.username());
-            return;
-        }
-        if (!chatter.limit.allow(nowNanos)) {
-            log.debug("{} is chatting too fast", speaker.username());
-            chatter.tell(TOO_FAST);
             return;
         }
         var message = new ServerPacket.PublicChatMessage(speaker.username(), cleaned.get());
@@ -83,6 +72,53 @@ public final class ChatRules<K> {
                 chatter(listener).outbox.add(message);
             }
         });
+    }
+
+    /** The player sends the text to the player of that username, whose name is matched ignoring case. */
+    public void whisper(K key, String to, String text, long nowNanos) {
+        var sender = world.presence(key).orElse(null);
+        if (sender == null) {
+            return;
+        }
+        var cleaned = allowed(key, sender, text, nowNanos);
+        if (cleaned.isEmpty()) {
+            return;
+        }
+        var recipient = world.players().stream()
+            .filter(other -> players.finishedTutorial(other))
+            .flatMap(other -> world.presence(other).filter(found -> found.username().equalsIgnoreCase(to))
+                .map(found -> Map.entry(other, found.username())).stream())
+            .findFirst();
+        if (recipient.isEmpty()) {
+            chatter(key).tell(OFFLINE);
+            return;
+        }
+        chatter(recipient.get().getKey()).outbox.add(new ServerPacket.PrivateMessageReceived(sender.username(), cleaned.get()));
+        chatter(key).outbox.add(new ServerPacket.PrivateMessageSent(recipient.get().getValue(), cleaned.get()));
+    }
+
+    /** @return the text to pass on, cleaned; empty, with the sender told why where they should be, if it may not */
+    private Optional<String> allowed(K key, Presence sender, String text, long nowNanos) {
+        var chatter = chatter(key);
+        if (!players.finishedTutorial(key)) {
+            chatter.tell(ON_ISLAND);
+            return Optional.empty();
+        }
+        if (players.muted(key)) {
+            chatter.tell(MUTED);
+            return Optional.empty();
+        }
+        var cleaned = ChatText.clean(text);
+        if (cleaned.isEmpty()) {
+            log.debug("{} sent a chat message that isn't allowed", sender.username());
+            return Optional.empty();
+        }
+        if (!chatter.limit.allow(nowNanos)) {
+            log.debug("{} is chatting too fast", sender.username());
+            chatter.tell(TOO_FAST);
+            return Optional.empty();
+        }
+        return cleaned;
     }
 
     /** Sends each player what was said to them, and any refusal, since the last sync. */

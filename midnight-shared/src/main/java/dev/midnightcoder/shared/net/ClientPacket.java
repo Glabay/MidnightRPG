@@ -232,6 +232,10 @@ public sealed interface ClientPacket {
     record PublicChat(String text) implements ClientPacket {
     }
 
+    /** A message for one player, by their username, wherever they are. */
+    record PrivateMessage(String to, String text) implements ClientPacket {
+    }
+
     /** The player closed the bank or shop. */
     record CloseWindow() implements ClientPacket {
     }
@@ -363,7 +367,13 @@ public sealed interface ClientPacket {
             in -> new DialogueChoose(in.readInt(), in.readInt())),
         new PacketCodec<>(32, PublicChat.class,
             (packet, out) -> Bytes.writeString(out, packet.text(), ChatText.MAX_BYTES),
-            in -> new PublicChat(Bytes.readString(in, ChatText.MAX_BYTES)))
+            in -> new PublicChat(Bytes.readString(in, ChatText.MAX_BYTES))),
+        new PacketCodec<>(33, PrivateMessage.class,
+            (packet, out) -> {
+                Bytes.writeString(out, packet.to(), MAX_USERNAME_BYTES);
+                Bytes.writeString(out, packet.text(), ChatText.MAX_BYTES);
+            },
+            in -> new PrivateMessage(Bytes.readString(in, MAX_USERNAME_BYTES), Bytes.readString(in, ChatText.MAX_BYTES)))
     );
 
     private static void writeMove(ByteBuf out, int slot, int itemId, int amount) {

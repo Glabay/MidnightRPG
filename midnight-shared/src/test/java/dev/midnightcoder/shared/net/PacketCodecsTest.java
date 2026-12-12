@@ -80,7 +80,8 @@ class PacketCodecsTest {
             new ClientPacket.CloseWindow(),
             new ClientPacket.DialogueContinue(3),
             new ClientPacket.DialogueChoose(4, 1),
-            new ClientPacket.PublicChat("Hello, world"));
+            new ClientPacket.PublicChat("Hello, world"),
+            new ClientPacket.PrivateMessage("Zezima", "Hello, you"));
     }
 
     static List<ServerPacket> serverPackets() {
@@ -129,6 +130,8 @@ class PacketCodecsTest {
             new ServerPacket.LoggedOut(),
             new ServerPacket.LogoutRefused(4),
             new ServerPacket.PublicChatMessage("Zezima", "Selling lobbies"),
+            new ServerPacket.PrivateMessageReceived("Zezima", "hey"),
+            new ServerPacket.PrivateMessageSent("Bob", "hey back"),
             new ServerPacket.ShopStock(List.of(new ServerPacket.StockLine(0, 10, 10), new ServerPacket.StockLine(29, 3, 0))));
     }
 

@@ -264,6 +264,8 @@ public class GameScreen extends Scene {
                     chatHUD.addPublic(said.speaker(), said.text());
                     scene.showChat(said.speaker(), said.text());
                 }
+                case ServerPacket.PrivateMessageReceived received -> chatHUD.addPrivateFrom(received.from(), received.text());
+                case ServerPacket.PrivateMessageSent sent -> chatHUD.addPrivateTo(sent.to(), sent.text());
                 default -> { }
             }
         }

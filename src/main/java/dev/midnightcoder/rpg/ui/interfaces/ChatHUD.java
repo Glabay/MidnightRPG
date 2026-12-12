@@ -93,6 +93,16 @@ public class ChatHUD extends UIPanel {
         add(ChatLog.Channel.PUBLIC, speaker + ": " + text);
     }
 
+    /** A private message another player sent. */
+    public void addPrivateFrom(String from, String text) {
+        add(ChatLog.Channel.PRIVATE, "From " + from + ": " + text);
+    }
+
+    /** A private message the player sent, once it reached the other player. */
+    public void addPrivateTo(String to, String text) {
+        add(ChatLog.Channel.PRIVATE, "To " + to + ": " + text);
+    }
+
     private void add(ChatLog.Channel channel, String text) {
         log.add(channel, text);
         if (!visible) {

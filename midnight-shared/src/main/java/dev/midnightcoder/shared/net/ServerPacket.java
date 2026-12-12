@@ -316,6 +316,14 @@ public sealed interface ServerPacket {
     record PublicChatMessage(String speaker, String text) implements ServerPacket {
     }
 
+    /** A private message another player sent this one. */
+    record PrivateMessageReceived(String from, String text) implements ServerPacket {
+    }
+
+    /** The player's private message reached the player named, as the server spells their name. */
+    record PrivateMessageSent(String to, String text) implements ServerPacket {
+    }
+
     /** The server let the player log out: the connection is back at the login screen. */
     record LoggedOut() implements ServerPacket {
     }
@@ -573,6 +581,20 @@ public sealed interface ServerPacket {
                 Bytes.writeString(out, packet.text(), ChatText.MAX_BYTES);
             },
             in -> new PublicChatMessage(Bytes.readString(in, ClientPacket.MAX_USERNAME_BYTES),
+                Bytes.readString(in, ChatText.MAX_BYTES))),
+        new PacketCodec<>(33, PrivateMessageReceived.class,
+            (packet, out) -> {
+                Bytes.writeString(out, packet.from(), ClientPacket.MAX_USERNAME_BYTES);
+                Bytes.writeString(out, packet.text(), ChatText.MAX_BYTES);
+            },
+            in -> new PrivateMessageReceived(Bytes.readString(in, ClientPacket.MAX_USERNAME_BYTES),
+                Bytes.readString(in, ChatText.MAX_BYTES))),
+        new PacketCodec<>(34, PrivateMessageSent.class,
+            (packet, out) -> {
+                Bytes.writeString(out, packet.to(), ClientPacket.MAX_USERNAME_BYTES);
+                Bytes.writeString(out, packet.text(), ChatText.MAX_BYTES);
+            },
+            in -> new PrivateMessageSent(Bytes.readString(in, ClientPacket.MAX_USERNAME_BYTES),
                 Bytes.readString(in, ChatText.MAX_BYTES)))
     );
 

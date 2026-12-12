@@ -148,6 +148,8 @@ public final class SessionRules {
             case ClientPacket.DialogueChoose pick when session.state() == SessionState.IN_GAME -> dialogues.choose(session, pick);
             case ClientPacket.PublicChat said when session.state() == SessionState.IN_GAME ->
                 chat.say(session, said.text(), nowNanos);
+            case ClientPacket.PrivateMessage message when session.state() == SessionState.IN_GAME ->
+                chat.whisper(session, message.to(), message.text(), nowNanos);
             case ClientPacket.Logout _ when session.state() == SessionState.IN_GAME -> logout(session, nowNanos);
             case ClientPacket.Handshake _, ClientPacket.CacheCheck _, ClientPacket.CacheVerified _, ClientPacket.Register _,
                  ClientPacket.Login _, ClientPacket.SaveGame _, ClientPacket.Logout _, ClientPacket.WalkRoute _,
@@ -157,7 +159,8 @@ public final class SessionRules {
                  ClientPacket.Consume _, ClientPacket.ObjectOption _, ClientPacket.Light _,
                  ClientPacket.Make _, ClientPacket.NpcOption _, ClientPacket.BankTransfer _,
                  ClientPacket.DepositBackpack _, ClientPacket.ShopTrade _, ClientPacket.CloseWindow _,
-                 ClientPacket.DialogueContinue _, ClientPacket.DialogueChoose _, ClientPacket.PublicChat _ ->
+                 ClientPacket.DialogueContinue _, ClientPacket.DialogueChoose _, ClientPacket.PublicChat _,
+                 ClientPacket.PrivateMessage _ ->
                     refuse(session, packet);
         }
     }

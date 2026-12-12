@@ -88,6 +88,17 @@ class ChatHUDTest {
         assertEquals(List.of(new ChatLog.Line(ChatLog.Channel.PUBLIC, "Bob: hi")), chat.shownLines());
     }
 
+    @Test
+    @DisplayName("private messages both ways go in the Private tab, named by who they're from or to")
+    void privateMessages() {
+        chat.addPrivateFrom("Bob", "hey");
+        chat.addPrivateTo("Bob", "hey back");
+        chat.addMessage("You get some logs.");
+        click(chat.position.getX() + 4 + 2 * 74 + 10, chat.position.getY() + 10);
+        assertEquals(List.of(new ChatLog.Line(ChatLog.Channel.PRIVATE, "From Bob: hey"),
+            new ChatLog.Line(ChatLog.Channel.PRIVATE, "To Bob: hey back")), chat.shownLines());
+    }
+
     private void type(String text, int key) {
         keyboard.typed = text;
         keyboard.pressed.add(key);
