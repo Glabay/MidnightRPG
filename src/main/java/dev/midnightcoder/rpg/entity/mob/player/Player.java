@@ -13,6 +13,7 @@ import dev.midnightcoder.rpg.entity.combat.PlayerCombat;
 import dev.midnightcoder.rpg.entity.mob.Mob;
 import dev.midnightcoder.rpg.entity.mob.TileMotion;
 import dev.midnightcoder.rpg.entity.skill.SkillSet;
+import dev.midnightcoder.rpg.item.ServerItems;
 import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.shared.inventory.container.Backpack;
 import dev.midnightcoder.shared.inventory.container.Bank;
@@ -31,6 +32,7 @@ import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
@@ -66,6 +68,8 @@ public class Player extends Mob {
     private final PlayerInterfaces interfaces = new PlayerInterfaces();
     private final ContainerSync containerSync = new ContainerSync();
     private final StatsSync statsSync = new StatsSync();
+    /** Where item requests go once the server owns the player's items; until then the game acts on them itself. */
+    private ServerItems serverItems;
     private SkillingAction skillingAction;
     private StepRule extraStepRule = (fromX, fromY, toX, toY) -> true;
     private Interaction interaction;
@@ -320,6 +324,15 @@ public class Player extends Mob {
         return equipment;
     }
 
+    /** @return where item requests go, when the server owns the player's items */
+    public Optional<ServerItems> serverItems() {
+        return Optional.ofNullable(serverItems);
+    }
+
+    public void setServerItems(ServerItems serverItems) {
+        this.serverItems = serverItems;
+    }
+
     /** Tells the player's screen what changed in their backpack, equipment, bank, skills and health. */
     public void syncClient() {
         containerSync.sync(this);
@@ -444,6 +457,10 @@ public class Player extends Mob {
             sendMessage(missing.get());
             return;
         }
+        if (serverItems != null) {
+            serverItems.equip(slot, item.getId());
+            return;
+        }
         backpack.removeFromSlot(slot);
         // The slot just freed always has room for whatever was swapped out.
         equipment.equip(item).ifPresent(previous -> {
@@ -460,6 +477,10 @@ public class Player extends Mob {
         }
         if (!backpack.hasRoomFor(item)) {
             sendMessage("You don't have enough backpack space to remove that.");
+            return;
+        }
+        if (serverItems != null) {
+            serverItems.unequip(slot);
             return;
         }
         equipment.unequip(slot).ifPresent(backpack::add);

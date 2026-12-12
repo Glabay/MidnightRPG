@@ -28,8 +28,12 @@ import dev.midnightcoder.rpg.assets.audio.MusicTrack;
 import dev.midnightcoder.rpg.content.bank.Banking;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.item.ItemOptionHandler;
+import dev.midnightcoder.rpg.net.ConnectionItems;
+import dev.midnightcoder.rpg.net.ItemSync;
 import dev.midnightcoder.rpg.net.MovementSync;
+import dev.midnightcoder.rpg.net.PlayerContainers;
 import dev.midnightcoder.rpg.net.ServerConnection;
+import dev.midnightcoder.shared.net.ServerPacket;
 import dev.midnightcoder.rpg.scene.GameStartMode;
 import dev.midnightcoder.rpg.ui.MobOverlays;
 import dev.midnightcoder.rpg.ui.TutorialOverlay;
@@ -63,6 +67,8 @@ public class GameScreen extends Scene {
     private final GameServices gameServices;
     private final ServerConnection connection;
     private final MovementSync movement;
+    private final ItemSync items;
+    private PlayerContainers playerContainers;
 
     private GameWorld gameWorld;
     private Player player;
@@ -108,6 +114,7 @@ public class GameScreen extends Scene {
         this.gameServices = gameServices;
         this.connection = connection;
         this.movement = new MovementSync(connection::move);
+        this.items = new ItemSync(connection::requestItems);
     }
 
     @Override
@@ -122,6 +129,8 @@ public class GameScreen extends Scene {
         selection = new Selection(scene);
         gameWorld.setRegionWatcher(this::show);
         player = gameWorld.start(startMode == GameStartMode.NEW_GAME, username);
+        player.setServerItems(new ConnectionItems(connection::requestItems));
+        playerContainers = new PlayerContainers(player, gameServices.cacheReader());
         tutorialOverlay = new TutorialOverlay(scene);
 
         loadHeadsUpDisplays();
@@ -147,6 +156,7 @@ public class GameScreen extends Scene {
      * where the server has them when the two disagree.
      */
     private void syncWithServer() {
+        syncItems();
         connection.takePlayerSync().ifPresent(sync -> {
             movement.receive(sync);
             scene.showOthers(sync.regionId(), sync.others());
@@ -158,6 +168,19 @@ public class GameScreen extends Scene {
         movement.correction(region.getId(), player.getTile(), player.isWalking()).ifPresent(correction ->
             gameWorld.travelTo(new World.Destination(correction.regionId(),
                 new Vec2i(correction.tile().x(), correction.tile().y()))));
+    }
+
+    /** Takes in what the server said of the player's items, and claims what the game's own rules changed. */
+    private void syncItems() {
+        for (var update : connection.takeItemUpdates()) {
+            switch (update) {
+                case ServerPacket.ContainerUpdate container -> items.receive(container);
+                case ServerPacket.GroundItemUpdate ground -> gameServices.groundItemManager().show(ground);
+                case ServerPacket.GameMessage message -> player.sendMessage(message.text());
+                default -> { }
+            }
+        }
+        items.update(playerContainers);
     }
 
     private void handleEntityClicks() {

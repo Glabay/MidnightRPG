@@ -23,7 +23,7 @@ public class GroundItem extends Entity {
     private static final AtomicInteger NEXT_UID = new AtomicInteger(1);
 
     private final Item item;
-    private final int uid = NEXT_UID.getAndIncrement();
+    private final int uid;
 
     private Vec2i position;
     private Player owner;
@@ -33,7 +33,13 @@ public class GroundItem extends Entity {
     private boolean isExpired = false;
 
     public GroundItem(Item item) {
+        this(item, NEXT_UID.getAndIncrement());
+    }
+
+    /** @param uid the server's number for the item, when the server owns ground items */
+    public GroundItem(Item item, int uid) {
         this.item = item;
+        this.uid = uid;
         this.TTL = DEFAULT_TTL_SECONDS;
         this.width = 32;
         this.height = 32;
@@ -92,7 +98,10 @@ public class GroundItem extends Entity {
                     player.getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
                     return;
                 }
-                if (player.addItem(item)) {
+                var server = player.serverItems();
+                if (server.isPresent()) {
+                    server.get().take(uid);
+                } else if (player.addItem(item)) {
                     isExpired = true;
                 }
                 else {

@@ -69,6 +69,11 @@ public final class ItemOptionHandler {
     }
 
     private void drop(Player player, int slot) {
+        var server = player.serverItems();
+        if (server.isPresent()) {
+            server.get().drop(slot, player.getBackpack().getItemFromSlot(slot).getId());
+            return;
+        }
         var item = player.getBackpack().removeFromSlot(slot);
         var tile = player.getTilePosition();
         context.getGameServices().groundItemManager().addGroundItem(
