@@ -50,9 +50,7 @@ public class PngMapLoader extends MapLoader {
 
         for (int x = 0; x < width; x++) {
             for (int y = 0; y < height; y++) {
-                var pixel = image.getRGB(x, y);
-                var hexStr = String.format("0x%08X", pixel);
-                var tileType = TileColorRegistry.getInstance().getTileType(hexStr);
+                var tileType = TileColorRegistry.getInstance().getTileType(image.getRGB(x, y));
                 if (tileType == null)
                     continue;
                 tileMap.setTile(x, y, new Tile(x, y, tileType));
@@ -74,8 +72,7 @@ public class PngMapLoader extends MapLoader {
         var objects = new ArrayList<GameObject>();
         for (int x = 0; x < image.getWidth(); x++) {
             for (int y = 0; y < image.getHeight(); y++) {
-                var hexStr = String.format("0x%08X", image.getRGB(x, y));
-                if (TileColorRegistry.getInstance().getTileType(hexStr) instanceof GameObjectTile objectTile) {
+                if (TileColorRegistry.getInstance().getTileType(image.getRGB(x, y)) instanceof GameObjectTile objectTile) {
                     log.debug("Creating object {} at ({}, {})", objectTile.getObjectId(), x, y);
                     objects.add(new GameObject(objectTile.getObjectId(), currentMap, new Vec2i(x, y), context));
                 }

@@ -29,6 +29,5 @@ public class AssetManager {
     private void loadTiles() {
         log.info("Loading tile assets");
         TileLoader.getInstance().loadTiles();
-        TileLoader.getInstance().loadSkillingObjectTiles();
     }
 }

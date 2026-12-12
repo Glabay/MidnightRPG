@@ -12,7 +12,8 @@ import java.util.Map;
  * @since 2026-05-01
  */
 public class TileColorRegistry {
-    private final Map<String, TileType> tileTypeRegistry = new HashMap<>();
+    /** Tile kinds by the opaque ARGB colour they are painted with. */
+    private final Map<Integer, TileType> tileTypeRegistry = new HashMap<>();
 
     private static TileColorRegistry instance;
 
@@ -28,12 +29,13 @@ public class TileColorRegistry {
         return instance;
     }
 
-    public void register(TileColor color, TileType tileType) {
-        tileTypeRegistry.put(color.getColorCode(), tileType);
+    public void register(int argb, TileType tileType) {
+        tileTypeRegistry.put(argb, tileType);
     }
 
-    public TileType getTileType(String colorCode) {
-        return tileTypeRegistry.get(colorCode);
+    /** @return the kind of tile painted with this colour, or null for a colour with none */
+    public TileType getTileType(int argb) {
+        return tileTypeRegistry.get(argb);
     }
 
     public int getRegistrySize() {
