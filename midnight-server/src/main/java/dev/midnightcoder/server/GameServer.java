@@ -1,18 +1,22 @@
 package dev.midnightcoder.server;
 
+import dev.midnightcoder.server.cache.ServerCache;
 import dev.midnightcoder.server.net.ServerChannels;
 import dev.midnightcoder.server.session.GameLoop;
 import dev.midnightcoder.server.session.SessionRules;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
+import io.netty.channel.ChannelOption;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.MultiThreadIoEventLoopGroup;
+import io.netty.channel.WriteBufferWaterMark;
 import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 
+import java.io.IOException;
+import java.sql.SQLException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import javax.net.ssl.SSLException;
 import java.net.InetSocketAddress;
 
 /**
@@ -41,9 +45,10 @@ public final class GameServer implements AutoCloseable {
         this.channel = channel;
     }
 
-    /** Starts the game loop and listens for clients, returning once the port is bound. */
-    public static GameServer start(ServerConfig config) throws SSLException, InterruptedException {
-        var loop = new GameLoop(new SessionRules(config));
+    /** Loads the cache, starts the game loop and listens for clients, returning once the port is bound. */
+    public static GameServer start(ServerConfig config) throws IOException, SQLException, InterruptedException {
+        var cache = ServerCache.load(config.cache());
+        var loop = new GameLoop(new SessionRules(config.timeouts(), cache));
         var channels = new ServerChannels(config, loop);
         var acceptor = new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory());
         var workers = new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory());
@@ -52,6 +57,8 @@ public final class GameServer implements AutoCloseable {
                 .group(acceptor, workers)
                 .channel(NioServerSocketChannel.class)
                 .childHandler(channels)
+                // Room for a few cache chunks in flight before the game thread holds back the rest.
+                .childOption(ChannelOption.WRITE_BUFFER_WATER_MARK, new WriteBufferWaterMark(512 * 1024, 1024 * 1024))
                 .bind(config.host(), config.port())
                 .sync()
                 .channel();

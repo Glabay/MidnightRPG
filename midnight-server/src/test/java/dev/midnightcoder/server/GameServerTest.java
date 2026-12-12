@@ -40,15 +40,21 @@ class GameServerTest {
 
     @BeforeEach
     void start() throws Exception {
-        DevCertificate.write(folder);
+        server = GameServer.start(TestServers.config(folder, HANDSHAKE_TIMEOUT));
         certificate = folder.resolve(DevCertificate.CERTIFICATE_FILE);
-        server = GameServer.start(new ServerConfig("127.0.0.1", 0, certificate, folder.resolve(DevCertificate.KEY_FILE),
-            HANDSHAKE_TIMEOUT, Duration.ofSeconds(30), Duration.ofSeconds(10)));
     }
 
     @AfterEach
     void stop() {
         server.close();
+    }
+
+    @Test
+    @DisplayName("a server without its cache refuses to start")
+    void needsItsCache(@TempDir Path empty) throws Exception {
+        var config = TestServers.config(empty, HANDSHAKE_TIMEOUT);
+        java.nio.file.Files.delete(config.cache());
+        assertThrows(java.nio.file.NoSuchFileException.class, () -> GameServer.start(config));
     }
 
     @Test
@@ -146,7 +152,10 @@ class GameServerTest {
         properties.setProperty("port", "43594");
         properties.setProperty("tls.certificate", "tls/cert.pem");
         properties.setProperty("tls.privateKey", "tls/key.pem");
+        properties.setProperty("cache.path", "../midnight_cache/cache.db");
         properties.setProperty("handshake.timeoutSeconds", "10");
+        properties.setProperty("cacheCheck.timeoutSeconds", "60");
+        properties.setProperty("cacheUpdate.timeoutSeconds", "900");
         properties.setProperty("idle.timeoutSeconds", "30");
         properties.setProperty("heartbeat.intervalSeconds", "5");
         var file = folder.resolve("server.properties");
@@ -156,7 +165,8 @@ class GameServerTest {
         var config = ServerConfig.load(file);
         assertEquals(43594, config.port());
         assertEquals(folder.resolve("tls/key.pem"), config.privateKey());
-        assertEquals(Duration.ofSeconds(5), config.heartbeatInterval());
+        assertEquals(Duration.ofSeconds(5), config.timeouts().heartbeatInterval());
+        assertEquals(folder.getParent().resolve("midnight_cache/cache.db"), config.cache());
 
         properties.remove("port");
         try (var writer = java.nio.file.Files.newBufferedWriter(file)) {

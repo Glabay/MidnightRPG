@@ -32,6 +32,7 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     // The connection tests talk to a real server, started in the test.
     testImplementation(project(":midnight-server"))
+    testImplementation(testFixtures(project(":midnight-server")))
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 

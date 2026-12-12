@@ -7,26 +7,34 @@ import java.time.Duration;
 import java.util.Properties;
 
 /**
- * Where the server listens, its TLS certificate and key, and how long it waits on clients.
+ * Where the server listens, its TLS certificate and key, its cache, and how long it waits on clients.
  *
- * @param host              the address to listen on
- * @param port              the port to listen on; 0 picks a free one
- * @param certificate       the server's certificate chain, in PEM
- * @param privateKey        the certificate's private key, in unencrypted PKCS#8 PEM
- * @param handshakeTimeout  how long a new connection has to complete the handshake
- * @param idleTimeout       how long a connection may send nothing, not even a heartbeat, before it's closed
- * @param heartbeatInterval how long the server stays quiet before sending a heartbeat
+ * @param host        the address to listen on
+ * @param port        the port to listen on; 0 picks a free one
+ * @param certificate the server's certificate chain, in PEM
+ * @param privateKey  the certificate's private key, in unencrypted PKCS#8 PEM
+ * @param cache       the cache file, which the server only reads
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
  * @social Discord: Glabay
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-11
  */
-public record ServerConfig(String host, int port, Path certificate, Path privateKey,
-                           Duration handshakeTimeout, Duration idleTimeout, Duration heartbeatInterval) {
+public record ServerConfig(String host, int port, Path certificate, Path privateKey, Path cache, Timeouts timeouts) {
 
     /**
-     * Reads the configuration from a properties file. The TLS paths are relative to the file's folder.
+     * @param handshake         how long a new connection has to complete the handshake
+     * @param cacheCheck        how long the client has to send its cache checksums
+     * @param cacheUpdate       how long the client has to receive and confirm a cache update
+     * @param idle              how long a connection may send nothing, not even a heartbeat, before it's closed
+     * @param heartbeatInterval how long the server stays quiet before sending a heartbeat
+     */
+    public record Timeouts(Duration handshake, Duration cacheCheck, Duration cacheUpdate, Duration idle,
+                           Duration heartbeatInterval) {
+    }
+
+    /**
+     * Reads the configuration from a properties file. The TLS and cache paths are relative to the file's folder.
      */
     public static ServerConfig load(Path file) throws IOException {
         var properties = new Properties();
@@ -39,9 +47,13 @@ public record ServerConfig(String host, int port, Path certificate, Path private
             Integer.parseInt(required(properties, file, "port")),
             folder.resolve(required(properties, file, "tls.certificate")),
             folder.resolve(required(properties, file, "tls.privateKey")),
-            seconds(properties, file, "handshake.timeoutSeconds"),
-            seconds(properties, file, "idle.timeoutSeconds"),
-            seconds(properties, file, "heartbeat.intervalSeconds"));
+            folder.resolve(required(properties, file, "cache.path")).normalize(),
+            new Timeouts(
+                seconds(properties, file, "handshake.timeoutSeconds"),
+                seconds(properties, file, "cacheCheck.timeoutSeconds"),
+                seconds(properties, file, "cacheUpdate.timeoutSeconds"),
+                seconds(properties, file, "idle.timeoutSeconds"),
+                seconds(properties, file, "heartbeat.intervalSeconds")));
     }
 
     private static String required(Properties properties, Path file, String key) {

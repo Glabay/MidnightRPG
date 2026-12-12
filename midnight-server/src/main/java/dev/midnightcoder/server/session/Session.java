@@ -1,11 +1,13 @@
 package dev.midnightcoder.server.session;
 
+import dev.midnightcoder.server.cache.CacheTransfer;
 import dev.midnightcoder.shared.net.ClientPacket;
 import dev.midnightcoder.shared.net.ServerPacket;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFutureListener;
 
 import java.time.Duration;
+import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
@@ -25,6 +27,7 @@ public final class Session {
     private SessionState state = SessionState.HANDSHAKE;
     private long stateEnteredNanos;
     private boolean closing;
+    private CacheTransfer transfer;
 
     public Session(Channel channel, long nowNanos) {
         this.channel = channel;
@@ -56,6 +59,23 @@ public final class Session {
 
     void send(ServerPacket packet) {
         channel.writeAndFlush(packet);
+    }
+
+    /** @return whether the connection can take more without piling up in memory */
+    boolean isWritable() {
+        return channel.isWritable();
+    }
+
+    Optional<CacheTransfer> transfer() {
+        return Optional.ofNullable(transfer);
+    }
+
+    void startTransfer(CacheTransfer transfer) {
+        this.transfer = transfer;
+    }
+
+    void endTransfer() {
+        transfer = null;
     }
 
     /** Sends a last packet, then closes the connection once it has gone; nothing more from the client is read. */

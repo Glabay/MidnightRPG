@@ -55,6 +55,7 @@ public final class GameLoop implements AutoCloseable {
                     rules.handle(session, packet, now);
                 }
                 if (!session.isClosing()) {
+                    rules.sendChunks(session);
                     rules.checkDeadline(session, now);
                 }
             }

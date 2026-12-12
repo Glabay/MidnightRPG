@@ -40,8 +40,9 @@ public final class ServerChannels extends ChannelInitializer<SocketChannel> {
     protected void initChannel(SocketChannel channel) {
         var pipeline = channel.pipeline();
         pipeline.addLast("tls", tls.newHandler(channel.alloc()));
+        var timeouts = config.timeouts();
         pipeline.addLast("idle", new IdleStateHandler(
-            config.idleTimeout().toMillis(), config.heartbeatInterval().toMillis(), 0, TimeUnit.MILLISECONDS));
+            timeouts.idle().toMillis(), timeouts.heartbeatInterval().toMillis(), 0, TimeUnit.MILLISECONDS));
         PacketCodecs.install(pipeline, ClientPacket.REGISTRY, ServerPacket.REGISTRY, ServerPacket.class);
         pipeline.addLast("session", new SessionHandler(loop));
     }

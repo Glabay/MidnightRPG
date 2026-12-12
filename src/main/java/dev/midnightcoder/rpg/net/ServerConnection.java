@@ -148,6 +148,8 @@ public final class ServerConnection implements AutoCloseable {
             case Event.Received(ServerPacket.Disconnect disconnect) ->
                 ended ? current : new ConnectionStatus.Offline(disconnect.reason(), true);
             case Event.Received(ServerPacket.Heartbeat _) -> current;
+            case Event.Received(ServerPacket.CacheUpdatePlan _), Event.Received(ServerPacket.CacheChunk _),
+                 Event.Received(ServerPacket.CacheReady _) -> current;
             case Event.Failed(var message) -> ended ? current : new ConnectionStatus.Offline(message, true);
             case Event.Closed _ -> ended ? current : new ConnectionStatus.Offline("The server closed the connection.", true);
         };

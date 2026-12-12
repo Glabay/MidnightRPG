@@ -1,7 +1,7 @@
 package dev.midnightcoder.rpg.net;
 
 import dev.midnightcoder.server.GameServer;
-import dev.midnightcoder.server.ServerConfig;
+import dev.midnightcoder.server.TestServers;
 import dev.midnightcoder.server.net.DevCertificate;
 import dev.midnightcoder.shared.net.ClientPacket;
 import dev.midnightcoder.shared.net.Protocol;
@@ -42,10 +42,8 @@ class ServerConnectionTest {
 
     @BeforeEach
     void start() throws Exception {
-        DevCertificate.write(folder);
+        server = GameServer.start(TestServers.config(folder, Duration.ofSeconds(10)));
         certificate = folder.resolve(DevCertificate.CERTIFICATE_FILE);
-        server = GameServer.start(new ServerConfig("127.0.0.1", 0, certificate, folder.resolve(DevCertificate.KEY_FILE),
-            Duration.ofSeconds(10), Duration.ofSeconds(30), Duration.ofSeconds(10)));
     }
 
     @AfterEach

@@ -1,5 +1,6 @@
 plugins {
     id 'application'
+    id 'java-test-fixtures'
 }
 
 java {
@@ -17,6 +18,8 @@ repositories {
 
 dependencies {
     implementation(project(":midnight-shared"))
+    implementation(project(":midnight-cache"))
+    implementation 'org.xerial:sqlite-jdbc:3.47.1.0'
 
     implementation 'io.netty:netty-handler:4.2.22.Final'
     implementation 'org.slf4j:slf4j-api:2.0.17'
@@ -24,6 +27,9 @@ dependencies {
     implementation 'org.bouncycastle:bcpkix-jdk18on:1.87'
 
     runtimeOnly 'org.slf4j:slf4j-simple:2.0.17'
+
+    // A certificate and a small cache for servers started in tests, here and in the game's tests.
+    testFixturesImplementation 'org.xerial:sqlite-jdbc:3.47.1.0'
 
     testImplementation platform('org.junit:junit-bom:6.0.0')
     testImplementation 'org.junit.jupiter:junit-jupiter'
