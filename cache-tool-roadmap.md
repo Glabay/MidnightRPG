@@ -104,6 +104,17 @@ The cache tool should let you view the whole world, and draw regions tile by til
 
 **Done when:** a region made in the tool can be walked into in the game.
 
+**Progress:** built; not yet walked into in the game.
+- **Making one:** Add → Region, or a click on a free cell of the world map, opens `NewRegionDialog`. It suggests a free
+  cell beside a connected region, nearest the middle, and names the neighbours the region will join.
+- **What it makes:** `RegionPlanner` makes a 96 × 114 grass ground map, an empty object map and an arrival tile in
+  the middle, then the region opens for painting.
+- **Removing one** is allowed for the newest region only, as ids are list positions that NPC spawns and players' saves
+  refer to. It is refused while NPC spawns point at the region, and for Tutorial Island and Highmoor, which the code
+  names. Its maps go with it.
+- **Players** saved in a removed region start on Tutorial Island; the server already did this.
+- **Saving:** both making and removing stay in memory until the cache is saved.
+
 ## C4 – World map popup
 
 **Size:** M.
@@ -115,6 +126,17 @@ The cache tool should let you view the whole world, and draw regions tile by til
 - Borders where one side is walkable and the other blocked are marked, as players would meet an invisible wall.
 
 **Done when:** the whole world can be viewed, and reached for editing, from one window.
+
+**Progress:** built; not yet tried on screen.
+- **Opening it:** World → World map (Ctrl+M).
+- **Layout:** `WorldLayout` puts connected regions in their grid places, with a ring of free cells around them.
+  Regions that aren't connected, such as Tutorial Island, are shown in a column on the left.
+- **Drawing:** zoomed out, each region is its `Overviews` picture, one pixel per tile in the tile picture's average
+  colour. From 12 pixels a tile up, the tiles on screen are drawn with their pictures.
+- **Using it:** drag to move, the wheel to zoom. Click a region to paint it; saving it refreshes the map. Click a
+  free cell to make a region there.
+- **Edges:** `EdgeCheck` marks in red each tile along a shared edge that is open on one side and blocked on the
+  other. The toolbar counts them, and its tooltip lists them.
 
 ## C5 – The game and server read tiles from the cache
 
