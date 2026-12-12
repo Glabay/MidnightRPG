@@ -110,6 +110,12 @@ public final class CombatRules<K> {
         players.presence(key).ifPresent(presence -> presence.showHealth(fighter.health, max));
     }
 
+    /** @return the player's health now, if they are in the game */
+    public OptionalInt health(K key) {
+        var fighter = fighters.get(key);
+        return fighter == null ? OptionalInt.empty() : OptionalInt.of(fighter.health);
+    }
+
     /** @return the health of a player who is leaving, to be kept */
     public OptionalInt leave(K key) {
         fights.values().removeIf(fight -> fight.target.equals(key));

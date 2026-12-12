@@ -60,6 +60,7 @@ public final class SessionRules {
     private final WindowRules<Session> windows;
     private final TutorialRules<Session> tutorial;
     private final DialogueRules<Session> dialogues;
+    private final SaveTimer saveTimer = new SaveTimer(SaveTimer.SAVE_TICKS);
 
     public SessionRules(ServerConfig.Timeouts timeouts, ServerCache cache, Accounts accounts, GameData data) {
         this.timeouts = timeouts;
@@ -203,7 +204,10 @@ public final class SessionRules {
 
     private void saveProgress(Session session) {
         items.owned(session).ifPresent(owned -> accounts.saveItems(owned.accountId(), owned.items().stored()));
-        skills.owned(session).ifPresent(owned -> accounts.saveSkills(owned.accountId(), owned.skills().stored()));
+        skills.owned(session).ifPresent(owned -> {
+            accounts.saveSkills(owned.accountId(), owned.skills().stored());
+            combat.health(session).ifPresent(health -> accounts.saveHealth(owned.accountId(), health));
+        });
     }
 
     /** Keeps the items, skills and health of a player who is leaving the game. */
@@ -219,6 +223,9 @@ public final class SessionRules {
      * changed.
      */
     public void tick() {
+        if (saveTimer.tick()) {
+            world.players().forEach(this::saveProgress);
+        }
         world.tick();
         combat.tick();
         npcs.tick(world.occupiedRegions(), combat::gone);

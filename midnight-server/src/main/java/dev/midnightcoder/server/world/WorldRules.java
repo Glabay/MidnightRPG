@@ -63,6 +63,11 @@ public final class WorldRules<K> {
         players.remove(key);
     }
 
+    /** @return every player in the world, placed or not yet */
+    public List<K> players() {
+        return List.copyOf(players.keySet());
+    }
+
     /** @return where the player is, if they are in the world */
     public Optional<Presence> presence(K key) {
         return Optional.ofNullable(players.get(key));
