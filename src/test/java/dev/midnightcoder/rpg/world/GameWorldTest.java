@@ -12,6 +12,7 @@ import dev.midnightcoder.rpg.client.SlotContents;
 import dev.midnightcoder.rpg.client.scene.ClientScene;
 import dev.midnightcoder.rpg.client.scene.NpcView;
 import dev.midnightcoder.rpg.content.combat.CombatOptions;
+import dev.midnightcoder.rpg.content.shop.Shop;
 import dev.midnightcoder.rpg.content.skills.gathering.GatheringAction;
 import dev.midnightcoder.rpg.content.tutorial.TutorialStep;
 import dev.midnightcoder.rpg.content.tutorial.TutorialTarget;
@@ -184,6 +185,30 @@ class GameWorldTest {
         events.clear();
         world.update(DELTA);
         assertTrue(changes(ContainerKind.BACKPACK).isEmpty(), "nothing is sent when nothing changed");
+    }
+
+    @Test
+    @DisplayName("the open shop's stock reaches the screen, and goes when the shop closes")
+    void shopStockReachesTheScreen() {
+        var definition = cache.getShops().getFirst();
+        var shop = new Shop(definition, id -> cache.getItemDefinition(id).orElseThrow());
+        var containers = new ClientContainers();
+        player.getInterfaces().openShop(shop, null);
+        world.update(DELTA);
+        changes(ContainerKind.SHOP).forEach(containers::apply);
+        assertTrue(events.contains(new ClientEvent.ShopOpened(definition.getName())));
+        assertEquals(shop.getStock().size(), containers.size(ContainerKind.SHOP));
+        for (var slot = 0; slot < shop.getStock().size(); slot++) {
+            var line = shop.getStock().get(slot);
+            assertEquals(line.getDefinition().getId(), containers.get(ContainerKind.SHOP, slot).getId());
+            assertEquals(line.getAmount(), containers.get(ContainerKind.SHOP, slot).getQuantity());
+        }
+
+        events.clear();
+        player.getInterfaces().closeWindow();
+        world.update(DELTA);
+        changes(ContainerKind.SHOP).forEach(containers::apply);
+        assertEquals(0, containers.size(ContainerKind.SHOP));
     }
 
     @Test

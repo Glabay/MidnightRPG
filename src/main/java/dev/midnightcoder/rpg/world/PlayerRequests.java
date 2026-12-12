@@ -1,6 +1,7 @@
 package dev.midnightcoder.rpg.world;
 
 import dev.midnightcoder.rpg.entity.Entity;
+import dev.midnightcoder.rpg.entity.combat.CombatTimer;
 import dev.midnightcoder.rpg.entity.ground.GroundItem;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
@@ -44,6 +45,24 @@ public final class PlayerRequests {
         var from = player.getTile();
         world.getTutorial().blocksEntry(player, from.x(), from.y(), tile.x(), tile.y());
         player.walkHere(tile);
+    }
+
+    public void save(Player player) {
+        world.save();
+        player.sendMessage("Your game has been saved.");
+    }
+
+    /**
+     * @return whether the player may log out: not until a few seconds after their last fight
+     */
+    public boolean logout(Player player) {
+        var combatTimer = player.getCombatTimer();
+        if (combatTimer.isInCombat()) {
+            player.sendMessage("You can't log out until %d seconds after combat. (%ds left)"
+                .formatted(CombatTimer.COOLDOWN_SECONDS, combatTimer.secondsRemaining()));
+            return false;
+        }
+        return true;
     }
 
     /**

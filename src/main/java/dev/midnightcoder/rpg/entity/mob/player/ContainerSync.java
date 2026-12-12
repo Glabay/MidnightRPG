@@ -3,6 +3,7 @@ package dev.midnightcoder.rpg.entity.mob.player;
 import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.client.ContainerKind;
 import dev.midnightcoder.rpg.client.SlotContents;
+import dev.midnightcoder.rpg.content.shop.Shop;
 import dev.midnightcoder.rpg.item.EquipmentSlot;
 import dev.midnightcoder.rpg.item.Item;
 
@@ -34,6 +35,9 @@ public final class ContainerSync {
             EquipmentSlot.values().length));
         var bank = player.getBank();
         send(player, ContainerKind.BANK, contents(bank::getItem, bank.size()));
+        var stock = player.getInterfaces().getOpenShop().map(Shop::getStock).orElse(List.of());
+        send(player, ContainerKind.SHOP, contents(slot -> Item.of(stock.get(slot).getDefinition().getId(), stock.get(slot).getAmount()),
+            stock.size()));
     }
 
     /** Forgets what was sent, so the next sync sends every container whole, as for a newly attached screen. */

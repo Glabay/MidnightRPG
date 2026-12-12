@@ -99,7 +99,7 @@ class PlayerInterfacesTest {
         interfaces.openShop(shop, null);
         assertFalse(interfaces.isBankOpen());
         assertSame(shop, interfaces.getOpenShop().orElseThrow());
-        assertEquals(new ClientEvent.ShopOpened(shop), sent.getLast());
+        assertEquals(new ClientEvent.ShopOpened(shop.getDefinition().getName()), sent.getLast());
     }
 
     @Test

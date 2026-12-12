@@ -6,7 +6,6 @@ import dev.midnightcoder.engine.renderer.ui.components.UIPanel;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.rpg.client.ClientContainers;
 import dev.midnightcoder.rpg.client.ContainerKind;
-import dev.midnightcoder.rpg.content.shop.Shop;
 import dev.midnightcoder.rpg.content.shop.ShopTrading;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.item.Item;
@@ -46,7 +45,7 @@ public class ShopHUD extends UIPanel {
     private final Font titleFont = new Font("Verdana", Font.BOLD, 16);
     private final Font hintFont = new Font("Verdana", Font.PLAIN, 12);
 
-    private Shop shop;
+    private String name;
 
     public ShopHUD(Player player, GameScreen gameScreen, AWTMouseInputHandler mouse, ShopTrading trading) {
         super(new Vec2i(212, 120), new Vec2i(GRID_LEFT * 2 + COLUMNS * SLOT_PITCH - 4, GRID_TOP + ROWS * SLOT_PITCH + 34));
@@ -70,20 +69,16 @@ public class ShopHUD extends UIPanel {
     }
 
     private Item stockItem(int cell) {
-        if (shop == null || cell >= shop.getStock().size()) {
-            return null;
-        }
-        var line = shop.getStock().get(cell);
-        return new Item(line.getDefinition(), line.getAmount());
+        return containers.get(ContainerKind.SHOP, cell);
     }
 
-    public void open(Shop shop) {
-        this.shop = shop;
+    public void open(String name) {
+        this.name = name;
         visible = true;
     }
 
     public void close() {
-        shop = null;
+        name = null;
         visible = false;
     }
 
@@ -92,7 +87,7 @@ public class ShopHUD extends UIPanel {
         if (!isVisible()) {
             return;
         }
-        if (shop == null) {
+        if (name == null) {
             return;
         }
         slots.forEach(slot -> slot.update(this));
@@ -101,7 +96,7 @@ public class ShopHUD extends UIPanel {
 
     @Override
     public void render(Renderer renderer) {
-        if (!isVisible() || shop == null) {
+        if (!isVisible() || name == null) {
             return;
         }
         var g2d = renderer.getGraphics2D();
@@ -112,7 +107,7 @@ public class ShopHUD extends UIPanel {
 
         renderer.setFont(titleFont);
         renderer.setColor(BORDER);
-        renderer.renderText(shop.getDefinition().getName(), position.getX() + GRID_LEFT, position.getY() + 28);
+        renderer.renderText(name, position.getX() + GRID_LEFT, position.getY() + 28);
         slots.forEach(slot -> slot.render(renderer));
         buttons.render(renderer);
 

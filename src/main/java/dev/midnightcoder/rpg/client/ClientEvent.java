@@ -1,7 +1,6 @@
 package dev.midnightcoder.rpg.client;
 
 import dev.midnightcoder.cache.model.SkillRecipeDefinition;
-import dev.midnightcoder.rpg.content.shop.Shop;
 import dev.midnightcoder.rpg.content.tutorial.TutorialTarget;
 import dev.midnightcoder.rpg.content.tutorial.TutorialZone;
 import dev.midnightcoder.rpg.entity.combat.CombatStyle;
@@ -143,7 +142,7 @@ public sealed interface ClientEvent {
     }
 
     /** The shop whose stock to show; a server will send the stock itself instead. */
-    record ShopOpened(Shop shop) implements ClientEvent {
+    record ShopOpened(String name) implements ClientEvent {
     }
 
     /** The bank or shop closed, and with it any amount being asked for. */

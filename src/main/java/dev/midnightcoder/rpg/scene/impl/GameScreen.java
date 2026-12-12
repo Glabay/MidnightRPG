@@ -14,7 +14,6 @@ import dev.midnightcoder.rpg.client.scene.SceneView;
 import dev.midnightcoder.rpg.client.scene.Selection;
 import dev.midnightcoder.rpg.content.combat.CombatOptions;
 import dev.midnightcoder.rpg.content.shop.ShopTrading;
-import dev.midnightcoder.rpg.entity.combat.CombatTimer;
 import dev.midnightcoder.rpg.MidnightRPG;
 import dev.midnightcoder.rpg.content.tutorial.Tutorial;
 import dev.midnightcoder.engine.input.keyboard.KeyboardInputManager;
@@ -348,21 +347,14 @@ public class GameScreen extends Scene {
     }
 
     public void saveGame() {
-        gameWorld.save();
-        player.sendMessage("Your game has been saved.");
+        requests.save(player);
     }
 
-    /**
-     * Logs out to the login screen, unless the player has been in combat in the last few seconds.
-     */
+    /** Goes back to the login screen, if the game lets the player leave. */
     public void logout() {
-        var combatTimer = player.getCombatTimer();
-        if (combatTimer.isInCombat()) {
-            player.sendMessage("You can't log out until %d seconds after combat. (%ds left)"
-                .formatted(CombatTimer.COOLDOWN_SECONDS, combatTimer.secondsRemaining()));
-            return;
+        if (requests.logout(player)) {
+            MidnightRPG.getInstance().logout();
         }
-        MidnightRPG.getInstance().logout();
     }
 
     public SettingsHUD getSettingsHUD() {
@@ -410,9 +402,9 @@ public class GameScreen extends Scene {
                 bankHUD.open();
                 showBackpack();
             }
-            case ClientEvent.ShopOpened(var shop) -> {
+            case ClientEvent.ShopOpened(var name) -> {
                 closeWindows();
-                shopHUD.open(shop);
+                shopHUD.open(name);
                 showBackpack();
             }
             case ClientEvent.WindowClosed _ -> closeWindows();

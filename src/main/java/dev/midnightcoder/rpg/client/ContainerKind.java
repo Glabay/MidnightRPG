@@ -12,5 +12,7 @@ package dev.midnightcoder.rpg.client;
 public enum ContainerKind {
     BACKPACK,
     EQUIPMENT,
-    BANK
+    BANK,
+    /** The stock of the shop the player has open, empty when none is. */
+    SHOP
 }

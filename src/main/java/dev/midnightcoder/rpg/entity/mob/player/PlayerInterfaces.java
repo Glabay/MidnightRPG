@@ -88,7 +88,7 @@ public final class PlayerInterfaces {
     public void openShop(Shop shop, NPC shopkeeper) {
         pendingAmount = null;
         window = new Window.ShopWindow(Objects.requireNonNull(shop), shopkeeper);
-        send(new ClientEvent.ShopOpened(shop));
+        send(new ClientEvent.ShopOpened(shop.getDefinition().getName()));
     }
 
     /** Closes the bank or shop, if one is open, and drops any amount it was asking for. */
