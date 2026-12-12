@@ -68,6 +68,32 @@ The cache tool should let you view the whole world, and draw regions tile by til
 
 **Done when:** a region can be repainted in the tool and the game shows the change.
 
+**Progress:** done, and tried on screen: it draws correctly and zooms smoothly.
+- **Opening it:** "Paint this region" in the region editor opens `RegionWindow`, with the `TilePalette` on the left,
+  the `RegionCanvas` in the middle, the tools above and a status line below.
+- **Painting:** a brush is a tile, or "Empty" to clear objects. Choosing one switches to its layer, and the other layer
+  is drawn faded.
+- **Tools:**
+
+  | Tool | Key |
+  | :--- | :--- |
+  | Pencil | B |
+  | Fill | G |
+  | Rectangle | R |
+  | Line | L |
+  | Pick tile | I |
+  | Arrival tile | A |
+
+  A right click picks a tile with any tool.
+- **Moving around:** the wheel zooms around the pointer; a middle drag, or Space and a left drag, moves.
+- **Undo and redo:** Ctrl+Z and Ctrl+Y, 200 strokes deep.
+- **Overlays:** grid, blocked tiles (the server's rule) and NPC spawns. The arrival tile is the green square.
+- **The swatch** is kept in the user's Java `Preferences`, not the cache.
+- **Saving** (Ctrl+S) writes both maps as PNGs and the arrival tile into the cache, and saves the whole cache. Closing
+  with unsaved changes asks first, and nothing reaches the region until it is saved.
+- **Tests:** the tool's first tests cover shapes, undo, the viewport, the draft's reading and writing, the swatch, and
+  the blocked rule.
+
 ## C3 – New regions
 
 **Size:** S.
