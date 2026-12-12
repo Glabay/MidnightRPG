@@ -5,6 +5,7 @@ import dev.midnightcoder.server.TestServers;
 import dev.midnightcoder.server.net.DevCertificate;
 import dev.midnightcoder.shared.net.ClientPacket;
 import dev.midnightcoder.shared.net.Protocol;
+import dev.midnightcoder.shared.net.ServerPacket;
 import dev.midnightcoder.shared.net.TableChecksum;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -162,6 +163,40 @@ class ServerConnectionTest {
         assertEquals(new ClientConfig("127.0.0.1", server.port(), certificate), ClientConfig.load(file));
         connection = ServerConnection.open(file, CURRENT, cache);
         assertInstanceOf(ConnectionStatus.Connected.class, await(ConnectionStatus.Connected.class::isInstance));
+    }
+
+    @Test
+    @DisplayName("a player registers, saves, logs out and logs back in to the same save on one connection")
+    void accounts() {
+        connection = ServerConnection.open(config(server.port(), certificate), CURRENT, cache);
+        await(ConnectionStatus.Connected.class::isInstance);
+        connection.register("Zezima", "correct horse");
+        assertEquals(new ConnectionStatus.LoggingIn(), connection.status());
+        await(ConnectionStatus.LoggedIn.class::isInstance);
+        assertEquals(new ServerPacket.LoginAccepted("Zezima", true, new byte[0]), connection.takeLoginResult().orElseThrow());
+        assertTrue(connection.takeLoginResult().isEmpty(), "each answer is taken once");
+
+        var save = deflate("SQLite format 3\0player data");
+        connection.save(save);
+        connection.logout();
+        assertEquals(new ConnectionStatus.Connected(false), connection.status());
+
+        connection.login("zezima", "wrong horse");
+        await(ConnectionStatus.Connected.class::isInstance);
+        assertEquals(new ServerPacket.LoginRefused("Invalid username or password."), connection.takeLoginResult().orElseThrow());
+        connection.login("zezima", "correct horse");
+        assertEquals(new ConnectionStatus.LoggedIn("Zezima"), await(ConnectionStatus.LoggedIn.class::isInstance));
+        assertEquals(new ServerPacket.LoginAccepted("Zezima", false, save), connection.takeLoginResult().orElseThrow());
+    }
+
+    private static byte[] deflate(String text) {
+        var deflater = new java.util.zip.Deflater();
+        deflater.setInput(text.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        deflater.finish();
+        var buffer = new byte[1024];
+        var length = deflater.deflate(buffer);
+        deflater.end();
+        return java.util.Arrays.copyOf(buffer, length);
     }
 
     private List<TableChecksum> serverTables() {

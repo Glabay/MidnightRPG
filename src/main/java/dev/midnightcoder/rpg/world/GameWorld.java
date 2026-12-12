@@ -63,11 +63,12 @@ public class GameWorld implements GameContext {
     /**
      * Creates the player, from their save or as a new character with a starter pack.
      *
-     * @param newGame whether to start fresh even when a save exists
+     * @param newGame  whether to start fresh even when a save exists
+     * @param username the account's name, which the player goes by
      */
-    public Player start(boolean newGame) {
-        if (newGame || !loadExistingGame()) {
-            startNewGame();
+    public Player start(boolean newGame, String username) {
+        if (newGame || !loadExistingGame(username)) {
+            startNewGame(username);
         }
         gameServices.groundItemManager().switchRegion(currentRegionId());
         player.setExtraStepRule((fromX, fromY, toX, toY) -> tutorial.allowsStep(player, fromX, fromY, toX, toY));
@@ -78,10 +79,10 @@ public class GameWorld implements GameContext {
         return player;
     }
 
-    private void startNewGame() {
+    private void startNewGame(String username) {
         var island = world.region(RegionId.TUTORIAL_ISLAND);
         currentMap = island;
-        player = new Player("Glabay", currentMap, gameServices);
+        player = new Player(username, currentMap, gameServices);
         var arrival = world.arrivalPoint(RegionId.TUTORIAL_ISLAND).tile();
         player.moveTo(island, island.nearestWalkable(arrival));
     }
@@ -89,7 +90,7 @@ public class GameWorld implements GameContext {
     /**
      * @return false when there is no save to load, or it could not be read
      */
-    private boolean loadExistingGame() {
+    private boolean loadExistingGame(String username) {
         var saves = gameServices.saveManager();
         if (!saves.hasSave()) {
             log.info("No save found, starting a new game");
@@ -102,7 +103,7 @@ public class GameWorld implements GameContext {
         }
         var region = world.region(saves.loadRegionId());
         currentMap = region;
-        player = new Player(savedProfile.username(), currentMap, gameServices);
+        player = new Player(username, currentMap, gameServices);
         player.loadPlayerSettings(savedProfile);
         // An object may stand where the player was saved, such as a fire they lit.
         player.moveTo(region, region.nearestWalkable(player.getTilePosition()));

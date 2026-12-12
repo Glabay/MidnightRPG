@@ -49,6 +49,7 @@ public final class ServerConnection implements AutoCloseable {
     static final Duration IDLE_TIMEOUT = Duration.ofSeconds(30);
     static final Duration HEARTBEAT_INTERVAL = Duration.ofSeconds(10);
     private static final int CONNECT_TIMEOUT_MILLIS = 5000;
+    private static final Duration CLOSE_WAIT = Duration.ofSeconds(2);
     private static final String UPDATE_FAILED = "Couldn't update the game's data.";
 
     private final Queue<ConnectionEvent> events;
@@ -58,6 +59,8 @@ public final class ServerConnection implements AutoCloseable {
     private ConnectionStatus status;
     private CompletableFuture<List<TableChecksum>> checking;
     private CacheDownload download;
+    /** The server's answer to the last login, until the game takes it. */
+    private ServerPacket loginResult;
 
     private ServerConnection(Queue<ConnectionEvent> events, EventLoopGroup group, Channel channel, ClientCache cache,
                              ConnectionStatus status) {
@@ -140,6 +143,46 @@ public final class ServerConnection implements AutoCloseable {
         return status;
     }
 
+    /** Logs in to an account; the answer comes from {@link #takeLoginResult()}. Only once connected. */
+    public void login(String username, String password) {
+        startLogin(new ClientPacket.Login(username, password));
+    }
+
+    /** Creates an account and logs in to it; the answer comes from {@link #takeLoginResult()}. Only once connected. */
+    public void register(String username, String password) {
+        startLogin(new ClientPacket.Register(username, password));
+    }
+
+    private void startLogin(ClientPacket attempt) {
+        if (!(status instanceof ConnectionStatus.Connected)) {
+            throw new IllegalStateException("Can't log in while " + status);
+        }
+        status = new ConnectionStatus.LoggingIn();
+        send(attempt);
+    }
+
+    /** @return the server's answer to the last login, either LoginAccepted or LoginRefused, once */
+    public Optional<ServerPacket> takeLoginResult() {
+        var result = Optional.ofNullable(loginResult);
+        loginResult = null;
+        return result;
+    }
+
+    /** Sends the player's compressed save to keep with their account, if they're logged in. */
+    public void save(byte[] save) {
+        if (status instanceof ConnectionStatus.LoggedIn) {
+            send(new ClientPacket.SaveGame(save));
+        }
+    }
+
+    /** Leaves the game for the login screen; the connection stays open for the next login. */
+    public void logout() {
+        if (status instanceof ConnectionStatus.LoggedIn) {
+            send(new ClientPacket.Logout());
+            status = new ConnectionStatus.Connected(false);
+        }
+    }
+
     private void handle(ConnectionEvent event) {
         switch (event) {
             case ConnectionEvent.Received(ServerPacket.HandshakeAccepted _) -> {
@@ -166,8 +209,15 @@ public final class ServerConnection implements AutoCloseable {
                     download.install();
                 }
             }
-            case ConnectionEvent.Received(ServerPacket.Heartbeat _), ConnectionEvent.Received(ServerPacket.LoginAccepted _),
-                 ConnectionEvent.Received(ServerPacket.LoginRefused _) -> { }
+            case ConnectionEvent.Received(ServerPacket.LoginAccepted accepted) -> {
+                status = new ConnectionStatus.LoggedIn(accepted.username());
+                loginResult = accepted;
+            }
+            case ConnectionEvent.Received(ServerPacket.LoginRefused refused) -> {
+                status = new ConnectionStatus.Connected(false);
+                loginResult = refused;
+            }
+            case ConnectionEvent.Received(ServerPacket.Heartbeat _) -> { }
             case ConnectionEvent.Received(ServerPacket.Disconnect disconnect) ->
                 end(new ConnectionStatus.Offline(disconnect.reason(), true));
             case ConnectionEvent.Failed(var message) -> end(new ConnectionStatus.Offline(message, true));
@@ -224,7 +274,8 @@ public final class ServerConnection implements AutoCloseable {
             cache.abandon();
         }
         if (channel != null) {
-            channel.close();
+            // Waits so a last save already sent still goes out before the game exits.
+            channel.close().awaitUninterruptibly(CLOSE_WAIT.toMillis());
         }
         if (group != null) {
             group.shutdownGracefully(0, 1, TimeUnit.SECONDS);

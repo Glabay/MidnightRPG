@@ -83,7 +83,7 @@ class GameWorldTest {
         world = new GameWorld(services);
         dialogues.setContext(world);
         world.setRegionWatcher(regionEvents::add);
-        player = world.start(true);
+        player = world.start(true, "Glabay");
         player.getInterfaces().setClient(events::add);
         region = (Region) world.getCurrentMap();
     }

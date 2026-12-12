@@ -19,16 +19,23 @@ import dev.midnightcoder.rpg.item.ItemManager;
 import dev.midnightcoder.rpg.net.ClientCache;
 import dev.midnightcoder.rpg.net.ConnectionStatus;
 import dev.midnightcoder.rpg.net.ServerConnection;
+import dev.midnightcoder.rpg.save.SaveFiles;
 import dev.midnightcoder.rpg.save.SaveManager;
 import dev.midnightcoder.rpg.scene.GameStartMode;
 import dev.midnightcoder.rpg.scene.SceneManager;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
 import dev.midnightcoder.rpg.scene.impl.LoadingScreen;
 import dev.midnightcoder.rpg.scene.impl.LoginScreen;
+import dev.midnightcoder.rpg.scene.login.LoginActions;
 import dev.midnightcoder.rpg.ui.UIManager;
 import dev.midnightcoder.shared.net.ClientPacket;
 import dev.midnightcoder.shared.net.Protocol;
+import dev.midnightcoder.shared.net.ServerPacket;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.*;
@@ -41,6 +48,7 @@ import java.util.Optional;
  * @since 2026-04-30
  */
 public class MidnightRPG implements Game {
+    private static final Logger log = LoggerFactory.getLogger(MidnightRPG.class);
     private static MidnightRPG instance;
 
 
@@ -54,6 +62,9 @@ public class MidnightRPG implements Game {
     private ServerConnection connection;
     private long connectionStartedNanos;
     private ClientCache clientCache;
+    private LoginScreen loginScreen;
+    /** Why the player is being sent back to the login screen, when it wasn't their choice. */
+    private String sentBackBecause;
 
     /** Where the game is on its way to the login screen. */
     private enum Stage {
@@ -96,11 +107,23 @@ public class MidnightRPG implements Game {
     }
 
     private void showLoginScreen() {
-        sceneManager.setScene(new LoginScreen(input, () -> connection.status(),
-            this::startNewGame,
-            this::loadGame,
-            this::quitGame
-        ));
+        loginScreen = new LoginScreen(input, () -> connection.status(), new LoginActions() {
+            @Override
+            public void login(String username, String password) {
+                connection.login(username, password);
+            }
+
+            @Override
+            public void register(String username, String password) {
+                connection.register(username, password);
+            }
+
+            @Override
+            public void quit() {
+                quitGame();
+            }
+        });
+        sceneManager.setScene(loginScreen);
     }
 
     @Override
@@ -109,17 +132,74 @@ public class MidnightRPG implements Game {
         switch (stage) {
             case CONNECTING -> awaitData();
             case LOADING_DATA -> loadData();
-            case MENU -> watchForUpdates();
+            case MENU -> {
+                watchForUpdates();
+                collectLogin();
+            }
         }
         if (gameScreen == null && stage != Stage.LOADING_DATA) {
             retryIfOffline();
+        }
+        if (gameScreen != null && !(connection.status() instanceof ConnectionStatus.LoggedIn)) {
+            // The game is played online: without the server there's no one to keep the player's progress.
+            sentBackBecause = connection.status().message();
+            logoutRequested = true;
         }
         sceneManager.update(delta);
         if (logoutRequested) {
             logoutRequested = false;
             gameScreen = null;
-            // Unloading the game screen saves the game.
+            // Unloading the game screen saves the game, which sends the save to the server before logging out.
             showLoginScreen();
+            connection.logout();
+            if (sentBackBecause != null) {
+                loginScreen.tell(sentBackBecause);
+                sentBackBecause = null;
+            }
+        }
+    }
+
+    /** Enters the game once the server accepts the login, or tells the player why it didn't. */
+    private void collectLogin() {
+        connection.takeLoginResult().ifPresent(result -> {
+            if (result instanceof ServerPacket.LoginRefused(var reason)) {
+                loginScreen.refused(reason);
+            } else if (result instanceof ServerPacket.LoginAccepted accepted) {
+                enterGame(accepted);
+            }
+        });
+    }
+
+    /** Puts the account's save where the game reads it, or clears it for a new character, and starts playing. */
+    private void enterGame(ServerPacket.LoginAccepted accepted) {
+        var mode = accepted.save().length == 0 ? GameStartMode.NEW_GAME : GameStartMode.LOAD_GAME;
+        try {
+            if (mode == GameStartMode.NEW_GAME) {
+                Files.deleteIfExists(SaveManager.SAVE_FILE);
+            } else {
+                SaveFiles.unpack(accepted.save(), SaveManager.SAVE_FILE);
+            }
+        } catch (IOException e) {
+            log.error("Couldn't write the save the server sent", e);
+            connection.logout();
+            loginScreen.tell("Your saved game couldn't be loaded. Please try again.");
+            return;
+        }
+        gameScreen = createGameScreen(mode, accepted.username());
+        sceneManager.setScene(gameScreen);
+    }
+
+    /** Sends the save just written to the server, which keeps it with the account. */
+    private void uploadSave() {
+        try {
+            var save = SaveFiles.pack(SaveManager.SAVE_FILE);
+            if (save.length > ClientPacket.MAX_SAVE_BYTES) {
+                log.error("The save is too large to send ({} bytes packed)", save.length);
+                return;
+            }
+            connection.save(save);
+        } catch (IOException e) {
+            log.error("Couldn't read the save to send it", e);
         }
     }
 
@@ -211,24 +291,9 @@ public class MidnightRPG implements Game {
         }
     }
 
-    private void startNewGame() {
-        gameScreen = createGameScreen(GameStartMode.NEW_GAME);
-        sceneManager.setScene(gameScreen);
-    }
-
-    private void loadGame() {
-        gameScreen = createGameScreen(GameStartMode.LOAD_GAME);
-        sceneManager.setScene(gameScreen);
-    }
-
-    private GameScreen createGameScreen(GameStartMode mode) {
-        // The game reads the cache as it plays, so a check that might still replace it is called off.
-        if (connection.status() instanceof ConnectionStatus.CheckingCache || connection.status() instanceof ConnectionStatus.UpdatingCache) {
-            connection.close();
-        }
+    private GameScreen createGameScreen(GameStartMode mode, String username) {
         gameServices = createGameServices();
-        GameScreen screen = new GameScreen(uiManager, input, mouse, mode, gameServices);
-        return screen;
+        return new GameScreen(uiManager, input, mouse, mode, username, gameServices);
     }
 
     private GameServices createGameServices() {
@@ -238,7 +303,7 @@ public class MidnightRPG implements Game {
         ItemManager itemManager = new ItemManager(cacheReader);
         NpcManager npcManager = new NpcManager(cacheReader);
         DialogueManager dialogueManager = new DialogueManager(cacheReader);
-        SaveManager saveManager = new SaveManager();
+        SaveManager saveManager = new SaveManager(this::uploadSave);
         return new GameServices(
                 cacheReader,
                 itemManager,

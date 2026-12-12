@@ -53,6 +53,21 @@ public sealed interface ConnectionStatus {
         }
     }
 
+    /** The server is checking the player's name and password. */
+    record LoggingIn() implements ConnectionStatus {
+        @Override
+        public String message() {
+            return "Logging in...";
+        }
+    }
+
+    record LoggedIn(String username) implements ConnectionStatus {
+        @Override
+        public String message() {
+            return "Logged in as %s.".formatted(username);
+        }
+    }
+
     /** The server won't talk to this version of the game; trying again won't help. */
     record Rejected(String message) implements ConnectionStatus {
     }

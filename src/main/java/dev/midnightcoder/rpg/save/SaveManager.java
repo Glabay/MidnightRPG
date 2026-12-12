@@ -33,13 +33,22 @@ public class SaveManager {
     private static final Logger log = LoggerFactory.getLogger(SaveManager.class);
     private static final String DB_DIR = "./saves";
     private static final String DB_PATH = DB_DIR + "/player.db";
+    /** The save file, which the game sends to the server after each save. */
+    public static final Path SAVE_FILE = Path.of(DB_PATH);
     private static final String JDBC_URL = "jdbc:sqlite:" + DB_PATH;
 
     private static SaveManager instance;
 
     private Connection connection;
+    private final Runnable afterSave;
 
     public SaveManager() {
+        this(() -> { });
+    }
+
+    /** @param afterSave runs after each {@link #saveGame(Player)}, with the file complete on disk */
+    public SaveManager(Runnable afterSave) {
+        this.afterSave = afterSave;
         instance = this;
     }
 
@@ -134,6 +143,7 @@ public class SaveManager {
         if (player.getCurrentMap() instanceof Region region) {
             saveRegionId(region.getId());
         }
+        afterSave.run();
     }
 
     private void createLocationTable() throws SQLException {
