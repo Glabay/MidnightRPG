@@ -1,10 +1,10 @@
 package dev.midnightcoder.rpg.content.skills.firemaking;
 
+import dev.midnightcoder.shared.skill.SkillChecks;
 import dev.midnightcoder.cache.model.FireLogDefinition;
 import dev.midnightcoder.rpg.content.skills.SkillingAction;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.shared.skill.SkillType;
-import dev.midnightcoder.shared.inventory.Inventory;
 import dev.midnightcoder.rpg.GameContext;
 import dev.midnightcoder.rpg.util.GameTick;
 
@@ -32,15 +32,6 @@ public final class AddLogsAction extends SkillingAction {
         this.logs = context.getGameServices().cacheReader().getFireLogs();
     }
 
-    /**
-     * The first log type the player carries and has the level to burn.
-     */
-    static Optional<FireLogDefinition> findLog(List<FireLogDefinition> logs, Inventory inventory, int level) {
-        return logs.stream()
-            .filter(log -> log.getLevelRequired() <= level)
-            .filter(log -> inventory.contains(log.getItemId(), 1))
-            .findFirst();
-    }
 
     @Override
     protected boolean canStart() {
@@ -48,7 +39,7 @@ public final class AddLogsAction extends SkillingAction {
             player.sendMessage("The fire is already burning as high as it can.");
             return false;
         }
-        if (findLog(logs, player.getBackpack(), getLevel(SkillType.FIREMAKING)).isEmpty()) {
+        if (SkillChecks.findLog(logs, player.getBackpack(), getLevel(SkillType.FIREMAKING)).isEmpty()) {
             player.sendMessage("You have no logs you can add to the fire.");
             return false;
         }
@@ -62,7 +53,7 @@ public final class AddLogsAction extends SkillingAction {
 
     @Override
     protected boolean performCycle() {
-        var log = findLog(logs, player.getBackpack(), getLevel(SkillType.FIREMAKING));
+        var log = SkillChecks.findLog(logs, player.getBackpack(), getLevel(SkillType.FIREMAKING));
         if (log.isEmpty()) {
             player.sendMessage("You have no more logs to add.");
             return false;
@@ -84,7 +75,7 @@ public final class AddLogsAction extends SkillingAction {
 
     @Override
     public int getIconItemId() {
-        return findLog(logs, player.getBackpack(), getLevel(SkillType.FIREMAKING))
+        return SkillChecks.findLog(logs, player.getBackpack(), getLevel(SkillType.FIREMAKING))
             .map(FireLogDefinition::getItemId)
             .orElse(-1);
     }

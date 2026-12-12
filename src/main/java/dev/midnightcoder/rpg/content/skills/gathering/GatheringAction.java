@@ -3,7 +3,7 @@ package dev.midnightcoder.rpg.content.skills.gathering;
 import dev.midnightcoder.rpg.content.tutorial.TutorialEvent;
 import dev.midnightcoder.cache.model.SkillResourceDefinition;
 import dev.midnightcoder.cache.model.SkillToolDefinition;
-import dev.midnightcoder.rpg.content.skills.SkillChecks;
+import dev.midnightcoder.shared.skill.SkillChecks;
 import dev.midnightcoder.rpg.content.skills.SkillingAction;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.object.GameObject;

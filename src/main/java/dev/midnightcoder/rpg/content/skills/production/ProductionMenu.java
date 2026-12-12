@@ -1,5 +1,6 @@
 package dev.midnightcoder.rpg.content.skills.production;
 
+import dev.midnightcoder.shared.skill.Recipes;
 import dev.midnightcoder.cache.model.SkillRecipeDefinition;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.object.GameObject;
@@ -27,7 +28,7 @@ public final class ProductionMenu {
      * @param verb    the option the player chose, such as "Smith" or "Fletch"
      */
     public static void open(Player player, GameObject station, List<SkillRecipeDefinition> recipes, String verb, GameContext context) {
-        var choices = ProductionAction.offerable(recipes, player.getBackpack());
+        var choices = Recipes.offerable(recipes, player.getBackpack());
         if (choices.isEmpty()) {
             player.sendMessage("You have nothing to %s here.".formatted(verb.toLowerCase()));
             return;

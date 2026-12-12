@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.content.skills.firemaking;
+package dev.midnightcoder.shared.skill;
 
 import dev.midnightcoder.cache.model.FireLogDefinition;
 import dev.midnightcoder.cache.model.ItemDefinition;
@@ -12,7 +12,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Unit tests for which log {@link AddLogsAction} feeds into a fire.
+ * Unit tests for which log {@link SkillChecks#findLog} feeds into a fire.
  *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
@@ -20,8 +20,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-11
  */
-@DisplayName("AddLogsAction Tests")
-class AddLogsActionTest {
+@DisplayName("Fire log choice Tests")
+class FireLogChoiceTest {
     private static final int LOGS = 10;
     private static final int OAK_LOGS = 21;
 
@@ -45,19 +45,19 @@ class AddLogsActionTest {
     @Test
     @DisplayName("skips logs the player is not carrying")
     void skipsMissingLogs() {
-        assertEquals(OAK_LOGS, AddLogsAction.findLog(logs, carrying(OAK_LOGS), 20).orElseThrow().getItemId());
+        assertEquals(OAK_LOGS, SkillChecks.findLog(logs, carrying(OAK_LOGS), 20).orElseThrow().getItemId());
     }
 
     @Test
     @DisplayName("skips logs above the player's level")
     void skipsLogsAboveLevel() {
-        assertTrue(AddLogsAction.findLog(logs, carrying(OAK_LOGS), 14).isEmpty());
-        assertEquals(LOGS, AddLogsAction.findLog(logs, carrying(LOGS, OAK_LOGS), 14).orElseThrow().getItemId());
+        assertTrue(SkillChecks.findLog(logs, carrying(OAK_LOGS), 14).isEmpty());
+        assertEquals(LOGS, SkillChecks.findLog(logs, carrying(LOGS, OAK_LOGS), 14).orElseThrow().getItemId());
     }
 
     @Test
     @DisplayName("finds nothing in a backpack without logs")
     void nothingWithoutLogs() {
-        assertTrue(AddLogsAction.findLog(logs, carrying(24), 99).isEmpty());
+        assertTrue(SkillChecks.findLog(logs, carrying(24), 99).isEmpty());
     }
 }

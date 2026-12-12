@@ -1,6 +1,8 @@
-package dev.midnightcoder.rpg.content.skills;
+package dev.midnightcoder.shared.skill;
 
+import dev.midnightcoder.cache.model.FireLogDefinition;
 import dev.midnightcoder.cache.model.SkillToolDefinition;
+import dev.midnightcoder.shared.inventory.Inventory;
 import dev.midnightcoder.shared.item.Item;
 
 import java.util.Collection;
@@ -9,7 +11,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Formulas shared by skills that roll for success with a tool each cycle, such as gathering and firemaking.
+ * Formulas shared by skills that roll for success with a tool each cycle, such as gathering and firemaking, the
+ * same in the game and on the server.
  *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
@@ -39,5 +42,15 @@ public final class SkillChecks {
             .filter(tool -> tool.getLevelRequired() <= level)
             .filter(tool -> carried.stream().anyMatch(item -> item.getId() == tool.getItemId()))
             .max(Comparator.comparingInt(SkillToolDefinition::getPower));
+    }
+
+    /**
+     * The first log type the player carries and has the level to burn, as fed into a fire.
+     */
+    public static Optional<FireLogDefinition> findLog(List<FireLogDefinition> logs, Inventory inventory, int level) {
+        return logs.stream()
+            .filter(log -> log.getLevelRequired() <= level)
+            .filter(log -> inventory.contains(log.getItemId(), 1))
+            .findFirst();
     }
 }

@@ -1,8 +1,7 @@
-package dev.midnightcoder.rpg.content.skills.production;
+package dev.midnightcoder.shared.skill;
 
 import dev.midnightcoder.cache.model.ItemDefinition;
 import dev.midnightcoder.cache.model.SkillRecipeDefinition;
-import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.shared.inventory.container.Backpack;
 import dev.midnightcoder.shared.item.Item;
 import org.junit.jupiter.api.DisplayName;
@@ -14,7 +13,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Unit tests for the cache-driven recipe logic in {@link ProductionAction}.
+ * Unit tests for the cache-driven recipe logic in {@link Recipes}.
  *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
@@ -22,8 +21,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-11
  */
-@DisplayName("ProductionAction Tests")
-class ProductionActionTest {
+@DisplayName("Recipes Tests")
+class RecipesTest {
     private static final int RAW_FISH = 24;
     private static final int COOKED_FISH = 25;
     private static final int BURNT_FISH = 26;
@@ -53,10 +52,10 @@ class ProductionActionTest {
         @DisplayName("rises from even at the requirement to certain at the no-fail level")
         void scalesBetweenRequirementAndNoFail() {
             var recipe = cookFish(1, 21);
-            assertEquals(0.5, ProductionAction.successChance(1, recipe), 1e-9);
-            assertEquals(0.75, ProductionAction.successChance(11, recipe), 1e-9);
-            assertEquals(1.0, ProductionAction.successChance(21, recipe), 1e-9);
-            assertEquals(1.0, ProductionAction.successChance(60, recipe), 1e-9);
+            assertEquals(0.5, Recipes.successChance(1, recipe), 1e-9);
+            assertEquals(0.75, Recipes.successChance(11, recipe), 1e-9);
+            assertEquals(1.0, Recipes.successChance(21, recipe), 1e-9);
+            assertEquals(1.0, Recipes.successChance(60, recipe), 1e-9);
         }
 
         @Test
@@ -64,13 +63,13 @@ class ProductionActionTest {
         void noFailItemAlwaysSucceeds() {
             var recipe = cookFish(10, 50);
             recipe.setFailItemId(-1);
-            assertEquals(1.0, ProductionAction.successChance(10, recipe), 1e-9);
+            assertEquals(1.0, Recipes.successChance(10, recipe), 1e-9);
         }
 
         @Test
         @DisplayName("is zero below the requirement")
         void zeroBelowRequirement() {
-            assertEquals(0.0, ProductionAction.successChance(4, cookFish(5, 20)), 1e-9);
+            assertEquals(0.0, Recipes.successChance(4, cookFish(5, 20)), 1e-9);
         }
     }
 
@@ -83,8 +82,8 @@ class ProductionActionTest {
         void offersCarriedIngredients() {
             var platebody = cookFish(1, 1);
             platebody.setInputAmount(5);
-            assertEquals(1, ProductionAction.offerable(List.of(platebody), backpackWith(RAW_FISH)).size());
-            assertTrue(ProductionAction.offerable(List.of(platebody), backpackWith(COOKED_FISH)).isEmpty());
+            assertEquals(1, Recipes.offerable(List.of(platebody), backpackWith(RAW_FISH)).size());
+            assertTrue(Recipes.offerable(List.of(platebody), backpackWith(COOKED_FISH)).isEmpty());
         }
 
         @Test
@@ -96,9 +95,9 @@ class ProductionActionTest {
             bronze.setSecondaryItemId(13);
             bronze.setOutputItemId(17);
             var backpack = backpackWith(12);
-            assertTrue(ProductionAction.offerable(List.of(bronze), backpack).isEmpty());
+            assertTrue(Recipes.offerable(List.of(bronze), backpack).isEmpty());
             backpack.add(new Item(new ItemDefinition(13), 1));
-            assertEquals(1, ProductionAction.offerable(List.of(bronze), backpack).size());
+            assertEquals(1, Recipes.offerable(List.of(bronze), backpack).size());
         }
     }
 
@@ -131,7 +130,7 @@ class ProductionActionTest {
         }
 
         private static String problem(Backpack backpack, int level) {
-            return ProductionAction.missingRequirement(platebody(), backpack, level, "smith", id -> "item" + id).orElse("");
+            return Recipes.missingRequirement(platebody(), backpack, level, "smith", id -> "item" + id).orElse("");
         }
 
         @Test
@@ -155,7 +154,7 @@ class ProductionActionTest {
         @Test
         @DisplayName("is satisfied with level, tool and ingredients")
         void satisfied() {
-            assertTrue(ProductionAction.missingRequirement(platebody(), bars(5, true), 20, "smith", id -> "").isEmpty());
+            assertTrue(Recipes.missingRequirement(platebody(), bars(5, true), 20, "smith", id -> "").isEmpty());
         }
     }
 }

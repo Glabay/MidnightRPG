@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.content.skills;
+package dev.midnightcoder.shared.skill;
 
 import dev.midnightcoder.cache.model.ItemDefinition;
 import dev.midnightcoder.cache.model.SkillToolDefinition;

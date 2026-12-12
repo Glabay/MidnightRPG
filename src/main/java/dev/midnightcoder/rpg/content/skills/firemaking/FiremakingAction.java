@@ -4,7 +4,7 @@ import dev.midnightcoder.rpg.content.tutorial.TutorialEvent;
 import dev.midnightcoder.cache.model.FireLogDefinition;
 import dev.midnightcoder.cache.model.SkillToolDefinition;
 import dev.midnightcoder.engine.util.Vec2i;
-import dev.midnightcoder.rpg.content.skills.SkillChecks;
+import dev.midnightcoder.shared.skill.SkillChecks;
 import dev.midnightcoder.rpg.content.skills.SkillingAction;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.shared.skill.SkillType;
