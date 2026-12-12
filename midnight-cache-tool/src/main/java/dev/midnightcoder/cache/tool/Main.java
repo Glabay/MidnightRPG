@@ -2,6 +2,8 @@ package dev.midnightcoder.cache.tool;
 
 import dev.midnightcoder.cache.CacheManager;
 import dev.midnightcoder.cache.editors.*;
+import dev.midnightcoder.cache.regions.NewRegionDialog;
+import dev.midnightcoder.cache.regions.RegionWindow;
 import javafx.application.Application;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -10,6 +12,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
+import java.util.Optional;
 public class Main extends Application {
     private final CacheManager cacheManager = new CacheManager();
 
@@ -208,7 +211,8 @@ public class Main extends Application {
             case "ammunition_index" -> editorContainer.setCenter(new AmmunitionEditor(cacheManager.getAmmunition().get(index), cacheManager).getView());
             case "spell_index" -> editorContainer.setCenter(new SpellEditor(cacheManager.getSpells().get(index), cacheManager).getView());
             case "tile_index" -> editorContainer.setCenter(new TileEditor(cacheManager.getTiles().get(index), cacheManager).getView());
-            case "region_index" -> editorContainer.setCenter(new RegionEditor(cacheManager.getRegions().get(index), cacheManager).getView());
+            case "region_index" -> editorContainer.setCenter(new RegionEditor(cacheManager.getRegions().get(index), cacheManager,
+                this::regionRemoved).getView());
             case "npc_spawn_index" -> editorContainer.setCenter(new NpcSpawnEditor(cacheManager.getNpcSpawns().get(index), cacheManager).getView());
             case "shop_index" -> editorContainer.setCenter(new ShopEditor(cacheManager.getShops().get(index), cacheManager).getView());
         }
@@ -238,6 +242,10 @@ public class Main extends Application {
     }
 
     private void addNewEntry(String category) {
+        if (category.equals("region_index")) {
+            newRegion();
+            return;
+        }
         switch (category) {
             case "sprite_index" -> addNewSprite();
             case "item_index" -> cacheManager.addItem();
@@ -256,13 +264,15 @@ public class Main extends Application {
             case "weapon_index" -> cacheManager.addWeapon();
             case "ammunition_index" -> cacheManager.addAmmunition();
             case "tile_index" -> cacheManager.addTile();
-            case "region_index" -> cacheManager.addRegion();
             case "npc_spawn_index" -> cacheManager.addNpcSpawn();
             case "shop_index" -> cacheManager.addShop();
             case "spell_index" -> cacheManager.addSpell();
         }
         refreshTree();
-        // Select the newly added item
+        selectLast(category);
+    }
+
+    private void selectLast(String category) {
         var categoryNode = findCategoryNode(category);
         if (categoryNode != null) {
             categoryNode.setExpanded(true);
@@ -270,6 +280,21 @@ public class Main extends Application {
                 treeView.getSelectionModel().select(categoryNode.getChildren().getLast());
             }
         }
+    }
+
+    private void newRegion() {
+        var window = treeView.getScene().getWindow();
+        NewRegionDialog.ask(window, cacheManager, Optional.empty()).ifPresent(region -> {
+            refreshTree();
+            selectLast("region_index");
+            RegionWindow.open(window, region, cacheManager);
+        });
+    }
+
+    private void regionRemoved() {
+        refreshTree();
+        findCategoryNode("region_index").setExpanded(true);
+        editorContainer.setCenter(new Label("The region was removed. Save the cache to keep the change."));
     }
 
     private void showSpriteEditor(int index) {

@@ -89,7 +89,7 @@ public final class RegionWindow extends Stage {
         setOnCloseRequest(this::closing);
         updateTitle();
         showStatus(null);
-        tiles.stream().filter(tile -> tile.argb() == 0xFF00FF00).findFirst().map(Brush::of).ifPresent(palette::choose);
+        tiles.stream().filter(tile -> tile.argb() == RegionPlanner.GRASS).findFirst().map(Brush::of).ifPresent(palette::choose);
     }
 
     /** Opens the region for painting, or says why it can't be. */

@@ -2,11 +2,15 @@ package dev.midnightcoder.cache.editors;
 
 import dev.midnightcoder.cache.CacheManager;
 import dev.midnightcoder.cache.model.RegionDefinition;
+import dev.midnightcoder.cache.regions.RegionPlanner;
 import dev.midnightcoder.cache.regions.RegionWindow;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 
 import java.util.UUID;
@@ -24,7 +28,10 @@ import java.util.function.Predicate;
 public class RegionEditor implements Editor {
     private final VBox root = new VBox(10);
 
-    public RegionEditor(RegionDefinition def, CacheManager cacheManager) {
+    /**
+     * @param onRemoved told when the region is removed
+     */
+    public RegionEditor(RegionDefinition def, CacheManager cacheManager, Runnable onRemoved) {
         root.setPadding(new Insets(10));
         Predicate<String> isCachedMap = value -> isCachedMap(cacheManager, value);
         root.getChildren().addAll(
@@ -39,7 +46,7 @@ public class RegionEditor implements Editor {
             EditorFields.checkBox("Connected to neighbours", def.isConnected(), def::setConnected),
             EditorFields.integer("Arrival tile X", def.getSpawnX(), def::setSpawnX),
             EditorFields.integer("Arrival tile Y", def.getSpawnY(), def::setSpawnY),
-            paintButton(def, cacheManager)
+            new HBox(10, paintButton(def, cacheManager), removeButton(def, cacheManager, onRemoved))
         );
     }
 
@@ -47,6 +54,32 @@ public class RegionEditor implements Editor {
         var button = new Button("Paint this region");
         button.setOnAction(_ -> RegionWindow.open(root.getScene().getWindow(), def, cacheManager));
         return button;
+    }
+
+    private Button removeButton(RegionDefinition def, CacheManager cacheManager, Runnable onRemoved) {
+        var button = new Button("Remove region");
+        button.setOnAction(_ -> {
+            var refusal = RegionPlanner.whyNotDelete(cacheManager.getRegions(), cacheManager.getNpcSpawns(), def);
+            if (refusal.isPresent()) {
+                tell(Alert.AlertType.INFORMATION, "Can't remove " + def.getName(), refusal.get());
+                return;
+            }
+            var sure = tell(Alert.AlertType.CONFIRMATION, "Remove " + def.getName() + "?",
+                "Its two maps go with it. Players saved there will start on Tutorial Island. Save the cache to keep this.");
+            if (sure) {
+                RegionPlanner.delete(cacheManager.getRegions(), cacheManager.getMaps(), def);
+                onRemoved.run();
+            }
+        });
+        return button;
+    }
+
+    /** @return whether the person pressed OK */
+    private boolean tell(Alert.AlertType type, String header, String text) {
+        var alert = new Alert(type, text);
+        alert.initOwner(root.getScene().getWindow());
+        alert.setHeaderText(header);
+        return alert.showAndWait().filter(ButtonType.OK::equals).isPresent();
     }
 
     private static boolean isCachedMap(CacheManager cacheManager, String value) {
