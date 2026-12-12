@@ -44,6 +44,7 @@ public final class SessionRules {
     static final String TOO_NEW = "The server hasn't been updated for your version of the game yet. Please try again later.";
     static final String TOO_SLOW = "The connection took too long to start.";
     static final String LOGIN_TOO_SLOW = "You took too long to log in.";
+    static final String TOO_MANY_PACKETS = "The game sent too much too fast, so the server closed the connection.";
     static final String UPDATE_FAILED = "Your game's data didn't update correctly. Please try again.";
     /** Caps how much of a cache update one session sends per update, so one download can't hog the game thread. */
     private static final int MAX_CHUNKS_PER_UPDATE = 16;
@@ -316,6 +317,14 @@ public final class SessionRules {
     }
 
     /** Closes sessions that have stayed too long in a state with a deadline. */
+    /** Disconnects a session whose client sent more packets than a connection may. */
+    public void checkBudget(Session session) {
+        if (session.overBudget()) {
+            log.warn("{} sent more than {} packets in a tick; disconnecting it", session, PacketBudget.MAX_PACKETS);
+            session.disconnect(TOO_MANY_PACKETS);
+        }
+    }
+
     public void checkDeadline(Session session, long nowNanos) {
         var state = session.state();
         deadline(state).ifPresent(deadline -> {

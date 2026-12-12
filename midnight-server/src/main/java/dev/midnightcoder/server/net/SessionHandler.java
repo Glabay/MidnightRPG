@@ -41,7 +41,7 @@ final class SessionHandler extends SimpleChannelInboundHandler<ClientPacket> {
 
     @Override
     protected void channelRead0(ChannelHandlerContext context, ClientPacket packet) {
-        session.receive(packet);
+        session.receive(packet, System.nanoTime());
     }
 
     @Override

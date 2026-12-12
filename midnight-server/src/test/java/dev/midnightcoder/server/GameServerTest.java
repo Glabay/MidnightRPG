@@ -104,6 +104,19 @@ class GameServerTest {
     }
 
     @Test
+    @DisplayName("a client that sends far more packets than a player could is disconnected with the reason")
+    void packetFlood() throws Exception {
+        try (var client = new TestClient(server.port(), certificate)) {
+            client.send(new ClientPacket.Handshake(Protocol.VERSION, "test"));
+            assertEquals(new ServerPacket.HandshakeAccepted(), client.next());
+            client.flood(new ClientPacket.Heartbeat(), 200);
+            var disconnect = assertInstanceOf(ServerPacket.Disconnect.class, client.next(ServerPacket.Disconnect.class));
+            assertTrue(disconnect.reason().contains("too much too fast"), disconnect.reason());
+            assertTrue(client.closesWithin(2000));
+        }
+    }
+
+    @Test
     @DisplayName("a client that never says hello is disconnected after the deadline")
     void handshakeDeadline() throws Exception {
         try (var client = new TestClient(server.port(), certificate)) {

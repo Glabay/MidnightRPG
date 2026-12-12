@@ -70,6 +70,14 @@ final class TestClient implements AutoCloseable {
         channel.writeAndFlush(packet).syncUninterruptibly();
     }
 
+    /** Sends the packet that many times in one flush, without waiting: the server may close the connection midway. */
+    void flood(ClientPacket packet, int times) {
+        for (var i = 0; i < times; i++) {
+            channel.write(packet);
+        }
+        channel.flush();
+    }
+
     /** Writes bytes straight onto the encrypted connection, past the packet and frame encoders. */
     void sendRaw(ByteBuf bytes) {
         channel.pipeline().context("frame-encoder").writeAndFlush(bytes).syncUninterruptibly();

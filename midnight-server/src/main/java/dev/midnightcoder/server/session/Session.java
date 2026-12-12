@@ -28,6 +28,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 public final class Session {
     private final Channel channel;
     private final Queue<ClientPacket> received = new ConcurrentLinkedQueue<>();
+    private final PacketBudget budget = new PacketBudget();
+    private volatile boolean overBudget;
     private SessionState state = SessionState.HANDSHAKE;
     private long stateEnteredNanos;
     private boolean closing;
@@ -41,9 +43,21 @@ public final class Session {
         this.stateEnteredNanos = nowNanos;
     }
 
-    /** Called on a Netty thread when a packet arrives. */
-    public void receive(ClientPacket packet) {
+    /** Called on a Netty thread when a packet arrives. Past the budget nothing more is taken from the connection. */
+    public void receive(ClientPacket packet, long nowNanos) {
+        if (overBudget) {
+            return;
+        }
+        if (!budget.take(nowNanos)) {
+            overBudget = true;
+            return;
+        }
         received.add(packet);
+    }
+
+    /** @return whether the client sent more packets than a connection may */
+    boolean overBudget() {
+        return overBudget;
     }
 
     /** @return the next packet received, or {@code null} when there are none */

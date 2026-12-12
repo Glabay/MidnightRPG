@@ -61,6 +61,7 @@ public final class GameLoop implements AutoCloseable {
                     rules.collectLogin(session, now);
                     rules.sendChunks(session);
                     rules.checkDeadline(session, now);
+                    rules.checkBudget(session);
                 }
                 if (session.isClosed()) {
                     sessions.remove(session);
