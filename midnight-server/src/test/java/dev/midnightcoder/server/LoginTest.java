@@ -114,7 +114,7 @@ class LoginTest {
         second.send(new ClientPacket.Login("Zezima", PASSWORD));
         assertInstanceOf(ServerPacket.LoginAccepted.class, second.next());
         first.send(new ClientPacket.Login("Zezima", PASSWORD));
-        assertEquals(new ServerPacket.LoginRefused(LoginGuard.ALREADY_ONLINE), first.next());
+        assertEquals(new ServerPacket.LoginRefused(LoginGuard.ALREADY_ONLINE), first.next(ServerPacket.LoginRefused.class));
     }
 
     @Test

@@ -171,6 +171,7 @@ public final class SessionRules {
         if (before != SessionState.IN_GAME && session.state() == SessionState.IN_GAME) {
             session.account().ifPresent(account -> {
                 world.enter(session, account.username());
+                world.placeAtLogin(session, account.place());
                 items.enter(session, account.accountId(), account.newAccount(), account.items());
                 skills.enter(session, account.accountId(), account.newAccount(), account.skills());
                 combat.enter(session, account.health());
@@ -202,7 +203,13 @@ public final class SessionRules {
         return skill -> owned.map(found -> found.skills().level(skill)).orElse(1);
     }
 
+    private void savePlace(Session session) {
+        session.account().ifPresent(account -> world.place(session)
+            .ifPresent(place -> accounts.savePlace(account.accountId(), place)));
+    }
+
     private void saveProgress(Session session) {
+        savePlace(session);
         items.owned(session).ifPresent(owned -> accounts.saveItems(owned.accountId(), owned.items().stored()));
         skills.owned(session).ifPresent(owned -> {
             accounts.saveSkills(owned.accountId(), owned.skills().stored());
@@ -212,6 +219,7 @@ public final class SessionRules {
 
     /** Keeps the items, skills and health of a player who is leaving the game. */
     private void keepProgress(Session session) {
+        savePlace(session);
         var health = combat.leave(session);
         skills.owned(session).ifPresent(owned -> health.ifPresent(left -> accounts.saveHealth(owned.accountId(), left)));
         items.leave(session).ifPresent(owned -> accounts.saveItems(owned.accountId(), owned.items().stored()));

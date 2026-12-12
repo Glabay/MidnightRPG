@@ -3,6 +3,7 @@ package dev.midnightcoder.server.world;
 import dev.midnightcoder.shared.net.ClientPacket;
 import dev.midnightcoder.shared.net.ServerPacket;
 import dev.midnightcoder.shared.world.PathFinder;
+import dev.midnightcoder.shared.world.RegionId;
 import dev.midnightcoder.shared.world.TilePoint;
 import dev.midnightcoder.shared.world.WalkGoal;
 import org.slf4j.Logger;
@@ -83,6 +84,31 @@ public final class WorldRules<K> {
         world.region(place.regionId()).ifPresentOrElse(
             region -> presence.placeAt(region, inside(region, place.tile())),
             () -> log.debug("{} asked to be placed in region {}, which doesn't exist", presence.username(), place.regionId()));
+    }
+
+    /**
+     * Puts a player who just logged in where they last stood, or, for a new player or a place that no longer
+     * exists, at Tutorial Island's arrival point.
+     */
+    public void placeAtLogin(K key, Optional<StoredPlace> stored) {
+        var presence = players.get(key);
+        if (presence == null) {
+            return;
+        }
+        var region = stored.flatMap(place -> world.region(place.regionId()));
+        if (region.isPresent()) {
+            presence.placeAt(region.get(), inside(region.get(), stored.get().tile()));
+            return;
+        }
+        world.region(RegionId.TUTORIAL_ISLAND).ifPresentOrElse(
+            island -> presence.placeAt(island, island.nearestWalkable(island.spawn())),
+            () -> log.error("There is no Tutorial Island to start {} on", presence.username()));
+    }
+
+    /** @return where the player stands, to be kept; nothing before they are placed */
+    public Optional<StoredPlace> place(K key) {
+        return presence(key).filter(Presence::isPlaced)
+            .map(presence -> new StoredPlace(presence.region().id(), presence.tile()));
     }
 
     private static TilePoint inside(ServerRegion region, TilePoint tile) {

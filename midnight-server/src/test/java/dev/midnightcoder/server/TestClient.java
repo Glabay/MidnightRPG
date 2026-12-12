@@ -83,6 +83,16 @@ final class TestClient implements AutoCloseable {
         return packet;
     }
 
+    /** @return the next packet of that type, passing over the game's updates sent before it */
+    <P extends ServerPacket> P next(Class<P> type) throws InterruptedException {
+        while (true) {
+            var packet = next();
+            if (type.isInstance(packet)) {
+                return type.cast(packet);
+            }
+        }
+    }
+
     /** @return whether the server closed the connection within the time */
     boolean closesWithin(long millis) {
         return channel.closeFuture().awaitUninterruptibly(millis);

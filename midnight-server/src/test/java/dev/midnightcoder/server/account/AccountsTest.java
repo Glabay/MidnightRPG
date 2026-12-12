@@ -3,7 +3,10 @@ package dev.midnightcoder.server.account;
 import dev.midnightcoder.server.item.StoredItem;
 import dev.midnightcoder.server.skill.StoredSkill;
 import dev.midnightcoder.server.tutorial.StoredTutorial;
+import dev.midnightcoder.server.world.StoredPlace;
 import dev.midnightcoder.shared.tutorial.TutorialStep;
+import dev.midnightcoder.shared.world.RegionId;
+import dev.midnightcoder.shared.world.TilePoint;
 import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.shared.inventory.ContainerKind;
 
@@ -146,15 +149,34 @@ class AccountsTest {
         assertEquals(Optional.of(kept), ((LoginOutcome.LoggedIn) accounts.login("Zezima", "correct horse").join()).tutorial());
     }
 
-    /** A compressed save, as the game makes them, whose tutorial is on the step, briefed. */
+    /** A compressed save, as the game makes them, whose tutorial is on the step, briefed, standing in Highmoor at (44, 60). */
     private byte[] tutorialSave(TutorialStep step) throws Exception {
         var file = folder.resolve("player.db");
         try (var connection = DriverManager.getConnection("jdbc:sqlite:" + file);
              var statement = connection.createStatement()) {
             statement.execute("CREATE TABLE tutorial (id INT PRIMARY KEY, step TEXT, briefed INT, complete INT)");
             statement.execute("INSERT INTO tutorial VALUES (1, '%s', 1, 0)".formatted(step.name()));
+            statement.execute("CREATE TABLE location (id INT NOT NULL PRIMARY KEY, region_id INT NOT NULL)");
+            statement.execute("INSERT INTO location VALUES (1, %d)".formatted(RegionId.HIGHMOOR));
+            statement.execute("CREATE TABLE position (x INT NOT NULL DEFAULT 0, y INT NOT NULL DEFAULT 0)");
+            statement.execute("INSERT INTO position VALUES (%d, %d)".formatted(44 * 32, 60 * 32));
         }
         return deflate(Files.readAllBytes(file));
+    }
+
+    @Test
+    @DisplayName("a player's place is first taken from the save, in tiles, then kept by the server")
+    void place() throws Exception {
+        var registered = (LoginOutcome.LoggedIn) accounts.register("Zezima", "correct horse").join();
+        assertEquals(Optional.empty(), registered.place());
+        accounts.save(registered.accountId(), tutorialSave(TutorialStep.CATCH_FISH)).join();
+
+        var fromSave = new StoredPlace(RegionId.HIGHMOOR, new TilePoint(44, 60));
+        assertEquals(Optional.of(fromSave), ((LoginOutcome.LoggedIn) accounts.login("Zezima", "correct horse").join()).place());
+
+        var kept = new StoredPlace(RegionId.TUTORIAL_ISLAND, new TilePoint(3, 4));
+        accounts.savePlace(registered.accountId(), kept).join();
+        assertEquals(Optional.of(kept), ((LoginOutcome.LoggedIn) accounts.login("Zezima", "correct horse").join()).place());
     }
 
     @Test

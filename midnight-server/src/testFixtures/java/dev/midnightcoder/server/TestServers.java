@@ -36,7 +36,8 @@ public final class TestServers {
     public static final String ACCOUNTS_FILE = "accounts.db";
     /** Far fewer rounds than a real server uses, so tests don't wait on hashing. */
     public static final int PASSWORD_ITERATIONS = 1000;
-    public static final int WEST_REGION = 1;
+    /** Region 0, as Tutorial Island is in the real world, so new players start here, on {@link #SPAWN}. */
+    public static final int WEST_REGION = 0;
     public static final int EAST_REGION = 2;
     public static final int ISLAND_REGION = 3;
     public static final int MAP_SIZE = 12;

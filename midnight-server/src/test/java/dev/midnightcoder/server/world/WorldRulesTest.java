@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.Optional;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -55,6 +56,24 @@ class WorldRulesTest {
         assertFalse(west.collision().isWalkable(TestServers.ROCK.x(), TestServers.ROCK.y()), "a rock");
         assertTrue(west.collision().isWalkable(5, 5), "grass");
         assertEquals(TestServers.MAP_SIZE, west.width());
+    }
+
+    @Test
+    @DisplayName("a returning player is placed where they left, and a new one, or one whose region is gone, at the island's arrival")
+    void placeAtLogin() {
+        rules.enter("alice", "alice");
+        rules.placeAtLogin("alice", Optional.of(new StoredPlace(TestServers.EAST_REGION, new TilePoint(5, 5))));
+        assertEquals(Optional.of(new StoredPlace(TestServers.EAST_REGION, new TilePoint(5, 5))), rules.place("alice"));
+
+        rules.enter("bob", "bob");
+        assertEquals(Optional.empty(), rules.place("bob"), "nobody is anywhere until placed");
+        rules.placeAtLogin("bob", Optional.empty());
+        // The test world's West region stands in for Tutorial Island.
+        assertEquals(Optional.of(new StoredPlace(WEST_REGION, TestServers.SPAWN)), rules.place("bob"));
+
+        rules.enter("carol", "carol");
+        rules.placeAtLogin("carol", Optional.of(new StoredPlace(99, new TilePoint(5, 5))));
+        assertEquals(Optional.of(new StoredPlace(WEST_REGION, TestServers.SPAWN)), rules.place("carol"));
     }
 
     @Test

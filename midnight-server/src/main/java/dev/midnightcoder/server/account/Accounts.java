@@ -3,6 +3,7 @@ package dev.midnightcoder.server.account;
 import dev.midnightcoder.server.item.StoredItem;
 import dev.midnightcoder.server.skill.StoredSkill;
 import dev.midnightcoder.server.tutorial.StoredTutorial;
+import dev.midnightcoder.server.world.StoredPlace;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -68,7 +69,7 @@ public final class Accounts implements AutoCloseable {
                     .<LoginOutcome>map(account -> {
                         log.info("Registered {}", account);
                         return new LoginOutcome.LoggedIn(account.id(), account.username(), true, new byte[0], List.of(), List.of(),
-                            OptionalInt.empty(), Optional.empty());
+                            OptionalInt.empty(), Optional.empty(), Optional.empty());
                     })
                     .orElseGet(() -> new LoginOutcome.Refused("That username is taken."));
             } catch (SQLException e) {
@@ -95,9 +96,10 @@ public final class Accounts implements AutoCloseable {
                 }
                 store.recordLogin(account.id());
                 var save = store.loadSave(account.id());
+                var kept = kept(account.id(), save);
                 return new LoginOutcome.LoggedIn(account.id(), account.username(), false, save,
                     store.loadItems(account.id()), store.loadSkills(account.id()), store.loadHealth(account.id()),
-                    tutorial(account.id(), save));
+                    kept.tutorial(), kept.place());
             } catch (SQLException e) {
                 log.error("Couldn't check a login", e);
                 return new LoginOutcome.Refused(FAILED);
@@ -144,18 +146,39 @@ public final class Accounts implements AutoCloseable {
         }, thread);
     }
 
-    /** @return the tutorial progress the server keeps, or else the one in the account's save, kept from now on */
-    private Optional<StoredTutorial> tutorial(long accountId, byte[] save) throws SQLException {
-        var kept = store.loadTutorial(accountId);
-        if (kept.isPresent() || save.length == 0) {
-            return kept;
+    /**
+     * @return the tutorial progress and place the server keeps, or else, for an account from before it kept them,
+     * the ones in the account's save, kept from now on
+     */
+    private OldSave.Contents kept(long accountId, byte[] save) throws SQLException {
+        var tutorial = store.loadTutorial(accountId);
+        var place = store.loadPlace(accountId);
+        if ((tutorial.isPresent() && place.isPresent()) || save.length == 0) {
+            return new OldSave.Contents(tutorial, place);
         }
-        var fromSave = SaveTutorial.read(accountId, save);
-        if (fromSave.isPresent()) {
-            store.storeTutorial(accountId, fromSave.get());
+        var old = OldSave.read(accountId, save);
+        if (tutorial.isEmpty() && old.tutorial().isPresent()) {
+            tutorial = old.tutorial();
+            store.storeTutorial(accountId, tutorial.get());
             log.info("Took the tutorial progress of account {} from its save", accountId);
         }
-        return fromSave;
+        if (place.isEmpty() && old.place().isPresent()) {
+            place = old.place();
+            store.storePlace(accountId, place.get());
+            log.info("Took the place of account {} from its save", accountId);
+        }
+        return new OldSave.Contents(tutorial, place);
+    }
+
+    /** Keeps where the account's player stands. */
+    public CompletableFuture<Void> savePlace(long accountId, StoredPlace place) {
+        return CompletableFuture.runAsync(() -> {
+            try {
+                store.storePlace(accountId, place);
+            } catch (SQLException e) {
+                log.error("Couldn't store the place of account {}", accountId, e);
+            }
+        }, thread);
     }
 
     /** Keeps the account's tutorial progress. */

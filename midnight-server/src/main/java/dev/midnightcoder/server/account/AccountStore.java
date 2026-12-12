@@ -3,9 +3,11 @@ package dev.midnightcoder.server.account;
 import dev.midnightcoder.server.item.StoredItem;
 import dev.midnightcoder.server.skill.StoredSkill;
 import dev.midnightcoder.server.tutorial.StoredTutorial;
+import dev.midnightcoder.server.world.StoredPlace;
 import dev.midnightcoder.shared.inventory.ContainerKind;
 import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.shared.tutorial.TutorialStep;
+import dev.midnightcoder.shared.world.TilePoint;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -88,6 +90,13 @@ public final class AccountStore implements AutoCloseable {
                 CREATE TABLE IF NOT EXISTS health (
                     account_id INTEGER PRIMARY KEY REFERENCES accounts(id),
                     current INTEGER NOT NULL
+                )""");
+            statement.execute("""
+                CREATE TABLE IF NOT EXISTS places (
+                    account_id INTEGER PRIMARY KEY REFERENCES accounts(id),
+                    region INTEGER NOT NULL,
+                    x INTEGER NOT NULL,
+                    y INTEGER NOT NULL
                 )""");
             statement.execute("""
                 CREATE TABLE IF NOT EXISTS tutorial (
@@ -272,6 +281,30 @@ public final class AccountStore implements AutoCloseable {
             "INSERT INTO health (account_id, current) VALUES (?, ?) ON CONFLICT(account_id) DO UPDATE SET current = excluded.current")) {
             upsert.setLong(1, accountId);
             upsert.setInt(2, health);
+            upsert.executeUpdate();
+        }
+    }
+
+    /** @return where the account's player last stood; empty if the server never kept it */
+    public Optional<StoredPlace> loadPlace(long accountId) throws SQLException {
+        try (var select = connection.prepareStatement("SELECT region, x, y FROM places WHERE account_id = ?")) {
+            select.setLong(1, accountId);
+            try (var row = select.executeQuery()) {
+                return row.next()
+                    ? Optional.of(new StoredPlace(row.getInt("region"), new TilePoint(row.getInt("x"), row.getInt("y"))))
+                    : Optional.empty();
+            }
+        }
+    }
+
+    public void storePlace(long accountId, StoredPlace place) throws SQLException {
+        try (var upsert = connection.prepareStatement("""
+            INSERT INTO places (account_id, region, x, y) VALUES (?, ?, ?, ?)
+            ON CONFLICT(account_id) DO UPDATE SET region = excluded.region, x = excluded.x, y = excluded.y""")) {
+            upsert.setLong(1, accountId);
+            upsert.setInt(2, place.regionId());
+            upsert.setInt(3, place.tile().x());
+            upsert.setInt(4, place.tile().y());
             upsert.executeUpdate();
         }
     }
