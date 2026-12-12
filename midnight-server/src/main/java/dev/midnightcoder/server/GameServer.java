@@ -11,6 +11,7 @@ import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.net.ssl.SSLException;
 import java.net.InetSocketAddress;
 
@@ -31,6 +32,7 @@ public final class GameServer implements AutoCloseable {
     private final EventLoopGroup workers;
     private final GameLoop loop;
     private final Channel channel;
+    private final AtomicBoolean closed = new AtomicBoolean();
 
     private GameServer(EventLoopGroup acceptor, EventLoopGroup workers, GameLoop loop, Channel channel) {
         this.acceptor = acceptor;
@@ -73,6 +75,9 @@ public final class GameServer implements AutoCloseable {
 
     @Override
     public void close() {
+        if (closed.getAndSet(true)) {
+            return;
+        }
         channel.close().syncUninterruptibly();
         workers.shutdownGracefully(SHUTDOWN_QUIET_MILLIS, SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).syncUninterruptibly();
         acceptor.shutdownGracefully(SHUTDOWN_QUIET_MILLIS, SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).syncUninterruptibly();

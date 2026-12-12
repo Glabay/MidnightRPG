@@ -19,6 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyPairGenerator;
+import java.security.cert.X509Certificate;
 import java.security.spec.ECGenParameterSpec;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -44,7 +45,7 @@ public final class DevCertificate {
     }
 
     /** Writes the pair into the folder given as the only argument, unless one is already there. */
-    public static void main(String[] args) throws GeneralSecurityException, IOException, OperatorCreationException {
+    public static void main(String[] args) throws GeneralSecurityException, IOException {
         if (args.length != 1) {
             throw new IllegalArgumentException("Usage: DevCertificate <folder>");
         }
@@ -58,7 +59,7 @@ public final class DevCertificate {
         log.info("Wrote a development certificate and key to {}", folder);
     }
 
-    public static void write(Path folder) throws GeneralSecurityException, IOException, OperatorCreationException {
+    public static void write(Path folder) throws GeneralSecurityException, IOException {
         var generator = KeyPairGenerator.getInstance("EC");
         generator.initialize(new ECGenParameterSpec("secp256r1"));
         var keys = generator.generateKeyPair();
@@ -69,8 +70,13 @@ public final class DevCertificate {
         builder.addExtension(Extension.subjectAlternativeName, false, new GeneralNames(new GeneralName[]{
             new GeneralName(GeneralName.dNSName, "localhost"),
             new GeneralName(GeneralName.iPAddress, "127.0.0.1")}));
-        var signer = new JcaContentSignerBuilder("SHA256withECDSA").build(keys.getPrivate());
-        var certificate = new JcaX509CertificateConverter().getCertificate(builder.build(signer));
+        X509Certificate certificate;
+        try {
+            var signer = new JcaContentSignerBuilder("SHA256withECDSA").build(keys.getPrivate());
+            certificate = new JcaX509CertificateConverter().getCertificate(builder.build(signer));
+        } catch (OperatorCreationException e) {
+            throw new GeneralSecurityException("Can't sign the development certificate", e);
+        }
 
         Files.createDirectories(folder);
         try (var writer = new JcaPEMWriter(Files.newBufferedWriter(folder.resolve(CERTIFICATE_FILE)))) {
