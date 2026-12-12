@@ -105,13 +105,13 @@ class ChatRulesTest {
     }
 
     @Test
-    @DisplayName("a private message reaches the player named, in any region and in any case, and the sender sees it sent")
+    @DisplayName("a private message reaches the player named, in any region, matched as names are, and the sender sees it sent")
     void whisper() {
         placed("alice", WEST_REGION);
-        placed("Bob", EAST_REGION);
-        chat.whisper("alice", "bOB", " hey ", 0);
-        assertEquals(List.of("alice " + new ServerPacket.PrivateMessageSent("Bob", "hey"),
-            "Bob " + new ServerPacket.PrivateMessageReceived("alice", "hey")), sync());
+        placed("Bob Smith", EAST_REGION);
+        chat.whisper("alice", "bOB_smith", " hey ", 0);
+        assertEquals(List.of("alice " + new ServerPacket.PrivateMessageSent("Bob Smith", "hey"),
+            "Bob Smith " + new ServerPacket.PrivateMessageReceived("alice", "hey")), sync());
     }
 
     @Test

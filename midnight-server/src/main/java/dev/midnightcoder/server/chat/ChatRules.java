@@ -1,5 +1,6 @@
 package dev.midnightcoder.server.chat;
 
+import dev.midnightcoder.server.account.Usernames;
 import dev.midnightcoder.server.world.Presence;
 import dev.midnightcoder.server.world.WorldRules;
 import dev.midnightcoder.shared.chat.ChatText;
@@ -74,7 +75,7 @@ public final class ChatRules<K> {
         });
     }
 
-    /** The player sends the text to the player of that username, whose name is matched ignoring case. */
+    /** The player sends the text to the player of that username, matched as names are, ignoring case and _. */
     public void whisper(K key, String to, String text, long nowNanos) {
         var sender = world.presence(key).orElse(null);
         if (sender == null) {
@@ -84,9 +85,10 @@ public final class ChatRules<K> {
         if (cleaned.isEmpty()) {
             return;
         }
+        var wanted = Usernames.key(to);
         var recipient = world.players().stream()
             .filter(other -> players.finishedTutorial(other))
-            .flatMap(other -> world.presence(other).filter(found -> found.username().equalsIgnoreCase(to))
+            .flatMap(other -> world.presence(other).filter(found -> Usernames.key(found.username()).equals(wanted))
                 .map(found -> Map.entry(other, found.username())).stream())
             .findFirst();
         if (recipient.isEmpty()) {
