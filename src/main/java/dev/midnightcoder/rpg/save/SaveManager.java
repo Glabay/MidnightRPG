@@ -27,11 +27,13 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Singleton managing the SQLite connection to ./saves/player.db for player save/load operations.
+ * Singleton managing the SQLite connection to ./saves/player.db (or the folder named by the
+ * {@code midnight.client.saves} property) for player save/load operations.
  */
 public class SaveManager {
     private static final Logger log = LoggerFactory.getLogger(SaveManager.class);
-    private static final String DB_DIR = "./saves";
+    /** A second copy of the game on the same machine needs a folder of its own, named by this property. */
+    private static final String DB_DIR = System.getProperty("midnight.client.saves", "./saves");
     private static final String DB_PATH = DB_DIR + "/player.db";
     /** The save file, which the game sends to the server after each save. */
     public static final Path SAVE_FILE = Path.of(DB_PATH);
