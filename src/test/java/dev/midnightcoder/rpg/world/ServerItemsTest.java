@@ -87,6 +87,19 @@ class ServerItemsTest {
     }
 
     @Test
+    @DisplayName("eating asks the server, which heals the player and takes the food")
+    void eatingAsksServer() {
+        var backpack = player.getBackpack();
+        backpack.add(Item.of(ItemId.COOKED_FISH));
+        var slot = backpack.findSlot(ItemId.COOKED_FISH);
+        player.showHealth(4);
+        new ItemOptionHandler(world).handleBackpackOption(player, slot, "Eat");
+        assertEquals(List.of(new ClientPacket.Consume(slot, ItemId.COOKED_FISH)), requests);
+        assertEquals(4, player.getCurrentHealth());
+        assertEquals(ItemId.COOKED_FISH, backpack.getItemFromSlot(slot).getId());
+    }
+
+    @Test
     @DisplayName("the server's backpack replaces the game's, and what the game's rules then take is claimed")
     void containers() {
         var sync = new ItemSync(requests::add);

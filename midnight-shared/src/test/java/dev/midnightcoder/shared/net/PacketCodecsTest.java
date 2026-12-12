@@ -67,7 +67,8 @@ class PacketCodecsTest {
             new ClientPacket.ExperienceGained(6, SkillType.WOODCUTTING, 25),
             new ClientPacket.Attack(3),
             new ClientPacket.ChooseCombatStyle(CombatStyle.RAPID),
-            new ClientPacket.Autocast(ClientPacket.Autocast.NO_SPELL));
+            new ClientPacket.Autocast(ClientPacket.Autocast.NO_SPELL),
+            new ClientPacket.Consume(4, 315));
     }
 
     static List<ServerPacket> serverPackets() {

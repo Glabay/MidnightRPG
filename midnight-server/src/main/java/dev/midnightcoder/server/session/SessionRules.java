@@ -91,6 +91,8 @@ public final class SessionRules {
             case ClientPacket.Unequip unequip when session.state() == SessionState.IN_GAME -> items.unequip(session, unequip);
             case ClientPacket.ItemsChanged claim when session.state() == SessionState.IN_GAME -> items.claim(session, claim);
             case ClientPacket.Attack attack when session.state() == SessionState.IN_GAME -> combat.attack(session, attack);
+            case ClientPacket.Consume consume when session.state() == SessionState.IN_GAME ->
+                items.consume(session, consume).ifPresent(healing -> combat.heal(session, healing));
             case ClientPacket.ChooseCombatStyle choice when session.state() == SessionState.IN_GAME ->
                 combat.chooseStyle(session, choice);
             case ClientPacket.Autocast autocast when session.state() == SessionState.IN_GAME -> combat.autocast(session, autocast);
@@ -104,7 +106,8 @@ public final class SessionRules {
                  ClientPacket.Login _, ClientPacket.SaveGame _, ClientPacket.Logout _, ClientPacket.WalkRoute _,
                  ClientPacket.Place _, ClientPacket.DropItem _, ClientPacket.TakeGroundItem _, ClientPacket.Equip _,
                  ClientPacket.Unequip _, ClientPacket.ItemsChanged _, ClientPacket.ExperienceGained _,
-                 ClientPacket.Attack _, ClientPacket.ChooseCombatStyle _, ClientPacket.Autocast _ -> refuse(session, packet);
+                 ClientPacket.Attack _, ClientPacket.ChooseCombatStyle _, ClientPacket.Autocast _,
+                 ClientPacket.Consume _ -> refuse(session, packet);
         }
     }
 

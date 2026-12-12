@@ -155,6 +155,10 @@ public sealed interface ClientPacket {
     record ExperienceGained(int seq, SkillType skill, int amount) implements ClientPacket {
     }
 
+    /** Eats or drinks one of the item in the backpack slot. */
+    record Consume(int slot, int itemId) implements ClientPacket {
+    }
+
     /** The player means to fight the NPC: the game walks them up to it, and the server attacks once in reach. */
     record Attack(int npcIndex) implements ClientPacket {
     }
@@ -250,7 +254,13 @@ public sealed interface ClientPacket {
         new PacketCodec<>(18, Attack.class, (packet, out) -> out.writeInt(packet.npcIndex()), in -> new Attack(in.readInt())),
         new PacketCodec<>(19, ChooseCombatStyle.class, (packet, out) -> Bytes.writeEnum(out, packet.style()),
             in -> new ChooseCombatStyle(Bytes.readEnum(in, CombatStyle.class))),
-        new PacketCodec<>(20, Autocast.class, (packet, out) -> out.writeInt(packet.spellId()), in -> new Autocast(in.readInt()))
+        new PacketCodec<>(20, Autocast.class, (packet, out) -> out.writeInt(packet.spellId()), in -> new Autocast(in.readInt())),
+        new PacketCodec<>(21, Consume.class,
+            (packet, out) -> {
+                out.writeInt(packet.slot());
+                out.writeInt(packet.itemId());
+            },
+            in -> new Consume(in.readInt(), in.readInt()))
     );
 
     private static void writeAmount(ByteBuf out, ItemAmount amount) {

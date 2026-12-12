@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.Random;
 import java.util.stream.IntStream;
 
@@ -50,6 +51,8 @@ class ItemRulesTest {
     private static final int AXE = 16;
     private static final int ARROWS = 17;
     private static final int QUEST_ITEM = 18;
+    private static final int FISH = 19;
+    private static final int POTION = 20;
     private static final int COW = 1;
     private static final TilePoint START = new TilePoint(5, 5);
     private static final int BACKPACK_SLOTS = new Backpack().getCapacity();
@@ -57,7 +60,8 @@ class ItemRulesTest {
 
     private final ItemDefinitions definitions = new ItemDefinitions(List.of(item(LOGS, false),
         equippable(SWORD, EquipmentSlot.WEAPON, false), equippable(AXE, EquipmentSlot.WEAPON, false),
-        equippable(ARROWS, EquipmentSlot.QUIVER, true), item(ItemId.COINS, true), undroppable()));
+        equippable(ARROWS, EquipmentSlot.QUIVER, true), item(ItemId.COINS, true), undroppable(),
+        food(FISH, "Cooked fish", "Eat", 3), food(POTION, "Small health potion", "Drink", 4)));
     private final Map<String, List<ServerPacket>> sent = new HashMap<>();
     private WorldRules<String> places;
     private ItemRules<String> rules;
@@ -188,6 +192,21 @@ class ItemRulesTest {
         rules.unequip("alice", new ClientPacket.Unequip(EquipmentSlot.WEAPON));
         assertNull(held("alice").equipment().getEquippedItem(EquipmentSlot.WEAPON));
         assertEquals(AXE, held("alice").backpack().getItemFromSlot(1).getId());
+    }
+
+    @Test
+    @DisplayName("food is eaten and potions drunk one at a time, healing by their amount; other items do nothing")
+    void consume() {
+        enter("alice", 1, List.of(new StoredItem(ContainerKind.BACKPACK, 0, FISH, 1),
+            new StoredItem(ContainerKind.BACKPACK, 1, POTION, 1), new StoredItem(ContainerKind.BACKPACK, 2, LOGS, 1)));
+        assertEquals(OptionalInt.of(3), rules.consume("alice", new ClientPacket.Consume(0, FISH)));
+        assertEquals(OptionalInt.of(4), rules.consume("alice", new ClientPacket.Consume(1, POTION)));
+        assertTrue(rules.consume("alice", new ClientPacket.Consume(2, LOGS)).isEmpty());
+        assertTrue(rules.consume("alice", new ClientPacket.Consume(0, FISH)).isEmpty(), "the fish is gone");
+        tick();
+        assertEquals(List.of("You eat the cooked fish.", "You drink the small health potion.", ItemRules.NOTHING_HAPPENS),
+            messages("alice"));
+        assertEquals(0, held("alice").backpack().count(FISH));
     }
 
     @Test
@@ -330,6 +349,14 @@ class ItemRulesTest {
         var definition = item(id, stackable);
         definition.setEquippable(true);
         definition.setEquipSlot(slot.ordinal());
+        return definition;
+    }
+
+    private static ItemDefinition food(int id, String name, String action, int healing) {
+        var definition = item(id, false);
+        definition.setName(name);
+        definition.getBackpackActions()[0] = action;
+        definition.setHealAmount(healing);
         return definition;
     }
 

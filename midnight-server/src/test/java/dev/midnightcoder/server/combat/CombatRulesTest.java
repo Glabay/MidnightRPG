@@ -182,6 +182,18 @@ class CombatRulesTest {
         assertEquals(1, sent("bob").stream().filter(ServerPacket.HealthUpdate.class::isInstance).count());
     }
 
+    @Test
+    @DisplayName("healing raises health up to the Hitpoints level, and no higher")
+    void healing() {
+        start(new TilePoint(9, 9), 30, OptionalInt.of(4));
+        combat.heal("alice", 3);
+        tick();
+        assertEquals(7, health("alice"));
+        combat.heal("alice", 20);
+        tick();
+        assertEquals(10, health("alice"));
+    }
+
     private ServerNpc start(TilePoint goblinAt, int goblinHealth) {
         return start(goblinAt, goblinHealth, OptionalInt.empty());
     }

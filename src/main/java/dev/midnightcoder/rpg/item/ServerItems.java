@@ -21,4 +21,7 @@ public interface ServerItems {
     void equip(int slot, int itemId);
 
     void unequip(EquipmentSlot slot);
+
+    /** Eats or drinks one of the backpack item; the server heals the player and says how much health they have. */
+    void consume(int slot, int itemId);
 }

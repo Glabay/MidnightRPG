@@ -37,4 +37,9 @@ public record ConnectionItems(Consumer<ClientPacket> send) implements ServerItem
     public void unequip(EquipmentSlot slot) {
         send.accept(new ClientPacket.Unequip(slot));
     }
+
+    @Override
+    public void consume(int slot, int itemId) {
+        send.accept(new ClientPacket.Consume(slot, itemId));
+    }
 }

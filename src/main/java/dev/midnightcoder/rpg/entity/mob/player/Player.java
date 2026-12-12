@@ -507,11 +507,16 @@ public class Player extends Mob {
     }
 
     /**
-     * Eats or drinks one of the item in a backpack slot, healing by its cached heal amount.
+     * Eats or drinks one of the item in a backpack slot, healing by its cached heal amount; when the server owns
+     * the player's items, it does this itself.
      */
     public void consume(int slot, String verb) {
         var item = backpack.getItemFromSlot(slot);
         if (item == null) {
+            return;
+        }
+        if (serverItems != null) {
+            serverItems.consume(slot, item.getId());
             return;
         }
         var healAmount = item.getDefinition().getHealAmount();

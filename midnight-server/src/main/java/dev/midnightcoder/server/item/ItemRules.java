@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.BiConsumer;
@@ -48,6 +49,7 @@ public final class ItemRules<K> {
     static final String NO_ROOM_TO_TAKE = "You don't have enough backpack space to pick that up.";
     static final String TOO_FAR = "You are too far away to pick that up.";
     /** The game picks up from a tile or two away, as far as it lets the player click from. */
+    static final String NOTHING_HAPPENS = "Nothing interesting happens.";
     private static final int REACH_SQUARED = 2 * 2;
     private static final List<ContainerKind> CONTAINERS = List.of(ContainerKind.BACKPACK, ContainerKind.EQUIPMENT,
         ContainerKind.BANK);
@@ -133,6 +135,35 @@ public final class ItemRules<K> {
         backpack.removeFromSlot(equip.slot());
         // The slot just freed always has room for whatever was swapped out.
         holder.items.equipment().equip(item).ifPresent(backpack::add);
+    }
+
+    /**
+     * Eats or drinks one of the backpack item, if it heals.
+     *
+     * @return how much it heals by; nothing if it was not there or doesn't heal
+     */
+    public OptionalInt consume(K key, ClientPacket.Consume consume) {
+        var holder = players.get(key);
+        if (holder == null) {
+            return OptionalInt.empty();
+        }
+        var backpack = holder.items.backpack();
+        var item = holding(backpack.getItems(), consume.slot(), consume.itemId());
+        if (item == null) {
+            holder.resync(ContainerKind.BACKPACK);
+            return OptionalInt.empty();
+        }
+        var definition = item.getDefinition();
+        if (definition.getHealAmount() <= 0) {
+            holder.messages.add(NOTHING_HAPPENS);
+            return OptionalInt.empty();
+        }
+        if (item.decrease(1) <= 0) {
+            backpack.removeFromSlot(consume.slot());
+        }
+        var verb = Arrays.stream(definition.getBackpackActions()).anyMatch("Drink"::equalsIgnoreCase) ? "drink" : "eat";
+        holder.messages.add("You %s the %s.".formatted(verb, definition.getName().toLowerCase(Locale.ROOT)));
+        return OptionalInt.of(definition.getHealAmount());
     }
 
     public void unequip(K key, ClientPacket.Unequip unequip) {
