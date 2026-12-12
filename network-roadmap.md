@@ -278,6 +278,10 @@ covered by an integration test that starts an in-process server.
 | **6f Dialogue and tutorial** | Drives the dialogue session and runs its actions (`open_bank`, `open_shop`, `leave_tutorial`, …). Owns tutorial progress, locked zones and events. | Shows the frames and choices the server sends, and sends the choice made. |
 | **6g Logout and death** | Enforces the combat logout timer and the 5-second cooldown. Saves on logout, on a timer, and on shutdown. Handles respawn in the home region. | Asks to log out and shows the server's answer. |
 
+**Progress:** 6a is done. The server holds every player's tile, checks and steps their routes and crosses region
+edges; the client still walks its own player, sends `WalkRoute` and `Place`, and moves to the server's tile when the
+two disagree once both have stopped. Other players are drawn with their names but can't be clicked yet.
+
 **Done when:** every row of the [parity checklist](#parity-checklist) works against the server, with two clients able
 to see each other move, fight and gather in the same region.
 
@@ -376,7 +380,7 @@ The server re-checks every intent against its own state and the cache. The clien
 | Action | Checks |
 |--------|--------|
 | Any intent | Logged in; in the right state; within the packet budget; ids in range; the referenced entity exists in the player's region |
-| Walk | Only a destination tile, which must be in the player's region; the server finds the path and takes the steps |
+| Walk | The route the client worked out, from a start tile; each step is checked against the server's collision map as it is taken, one a tick, and a step it doesn't allow stops the player. A start the server isn't on yet is walked to first. At most 512 steps. *Not yet:* tutorial locked areas and objects that come and go, such as fires, are checked only by the client |
 | Pick up | The ground item exists, is visible to this player, and is within reach; the backpack has room (`Inventory.roomFor`) |
 | Drop | The slot holds that item id; the item is droppable; the item is created at the server's position for the player |
 | Equip | The slot holds the item; the cache says it is equippable in that equipment slot; wear requirements are met |
@@ -388,7 +392,7 @@ The server re-checks every intent against its own state and the cache. The clien
 | Dialogue choice | The choice belongs to the frame the server last sent this player |
 | Chat / PM | Off Tutorial Island; not muted; within length and rate limits; the recipient is online |
 | Logout | Not in combat and not within 5 seconds of it |
-| Region change | Only through an edge crossing or a server-run action such as Pokey's boat |
+| Region change | Only through an edge crossing or a server-run action such as Pokey's boat. *For now (6a):* the client also sends `Place` for its save, the boat and respawns, and the server only checks the tile can be stood on; this goes once the server runs those journeys (6f, 6g) |
 
 ---
 
