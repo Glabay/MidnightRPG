@@ -36,6 +36,8 @@ public final class TestServers {
     public static final String ACCOUNTS_FILE = "accounts.db";
     /** Far fewer rounds than a real server uses, so tests don't wait on hashing. */
     public static final int PASSWORD_ITERATIONS = 1000;
+    /** Tests open and close connections quickly from one address, so they get more room than a real server. */
+    public static final int CONNECTIONS_PER_ADDRESS = 16;
     /** Region 0, as Tutorial Island is in the real world, so new players start here, on {@link #SPAWN}. */
     public static final int WEST_REGION = 0;
     public static final int EAST_REGION = 2;
@@ -78,7 +80,7 @@ public final class TestServers {
             folder.resolve(DevCertificate.KEY_FILE), folder.resolve(CACHE_FILE),
             new ServerConfig.Accounts(folder.resolve(ACCOUNTS_FILE), PASSWORD_ITERATIONS),
             new ServerConfig.Timeouts(handshakeTimeout, Duration.ofSeconds(10), Duration.ofSeconds(30),
-                Duration.ofSeconds(60), Duration.ofSeconds(30), Duration.ofSeconds(10)));
+                Duration.ofSeconds(60), Duration.ofSeconds(30), Duration.ofSeconds(10)), CONNECTIONS_PER_ADDRESS);
     }
 
     public static void writeCache(Path file) throws Exception {

@@ -21,7 +21,7 @@ import java.util.Properties;
  * @since 2026-12-11
  */
 public record ServerConfig(String host, int port, Path certificate, Path privateKey, Path cache, Accounts accounts,
-                           Timeouts timeouts) {
+                           Timeouts timeouts, int connectionsPerAddress) {
 
     /**
      * @param database           the accounts database, made if it isn't there
@@ -65,7 +65,8 @@ public record ServerConfig(String host, int port, Path certificate, Path private
                 seconds(properties, file, "cacheUpdate.timeoutSeconds"),
                 seconds(properties, file, "login.timeoutSeconds"),
                 seconds(properties, file, "idle.timeoutSeconds"),
-                seconds(properties, file, "heartbeat.intervalSeconds")));
+                seconds(properties, file, "heartbeat.intervalSeconds")),
+            Integer.parseInt(required(properties, file, "connections.perAddress")));
     }
 
     private static String required(Properties properties, Path file, String key) {

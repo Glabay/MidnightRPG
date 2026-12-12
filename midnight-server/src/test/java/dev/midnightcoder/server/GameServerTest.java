@@ -104,6 +104,34 @@ class GameServerTest {
     }
 
     @Test
+    @DisplayName("an address past its connection limit is closed before TLS, until one of its connections closes")
+    void connectionLimit() throws Exception {
+        server.close();
+        var config = TestServers.config(folder, HANDSHAKE_TIMEOUT);
+        server = GameServer.start(new ServerConfig(config.host(), config.port(), config.certificate(),
+            config.privateKey(), config.cache(), config.accounts(), config.timeouts(), 2));
+        try (var first = new TestClient(server.port(), certificate);
+             var _ = new TestClient(server.port(), certificate)) {
+            assertThrows(Exception.class, () -> new TestClient(server.port(), certificate).close());
+            first.close();
+            assertTrue(connectsWithin(2000), "the closed connection's place is free again");
+        }
+    }
+
+    /** @return whether a new connection got through the limit within the time */
+    private boolean connectsWithin(long millis) throws InterruptedException {
+        var deadline = System.currentTimeMillis() + millis;
+        while (System.currentTimeMillis() < deadline) {
+            try (var _ = new TestClient(server.port(), certificate)) {
+                return true;
+            } catch (Exception refused) {
+                Thread.sleep(50);
+            }
+        }
+        return false;
+    }
+
+    @Test
     @DisplayName("a client that sends far more packets than a player could is disconnected with the reason")
     void packetFlood() throws Exception {
         try (var client = new TestClient(server.port(), certificate)) {
@@ -168,6 +196,7 @@ class GameServerTest {
         properties.setProperty("cache.path", "../midnight_cache/cache.db");
         properties.setProperty("accounts.path", "../data/accounts.db");
         properties.setProperty("password.iterations", "600000");
+        properties.setProperty("connections.perAddress", "4");
         properties.setProperty("login.timeoutSeconds", "900");
         properties.setProperty("handshake.timeoutSeconds", "10");
         properties.setProperty("cacheCheck.timeoutSeconds", "60");

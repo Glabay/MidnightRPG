@@ -10,6 +10,8 @@ import io.netty.channel.socket.SocketChannel;
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
 import io.netty.handler.timeout.IdleStateHandler;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.net.ssl.SSLException;
 import java.util.concurrent.TimeUnit;
@@ -24,13 +26,17 @@ import java.util.concurrent.TimeUnit;
  * @since 2026-12-11
  */
 public final class ServerChannels extends ChannelInitializer<SocketChannel> {
+    private static final Logger log = LoggerFactory.getLogger(ServerChannels.class);
+
     private final ServerConfig config;
     private final SslContext tls;
     private final GameLoop loop;
+    private final ConnectionLimit limit;
 
     public ServerChannels(ServerConfig config, GameLoop loop) throws SSLException {
         this.config = config;
         this.loop = loop;
+        this.limit = new ConnectionLimit(config.connectionsPerAddress());
         this.tls = SslContextBuilder.forServer(config.certificate().toFile(), config.privateKey().toFile())
             .protocols("TLSv1.3")
             .build();
@@ -38,6 +44,13 @@ public final class ServerChannels extends ChannelInitializer<SocketChannel> {
 
     @Override
     protected void initChannel(SocketChannel channel) {
+        var address = channel.remoteAddress().getAddress();
+        if (!limit.take(address)) {
+            log.debug("Turned away a connection from {}: it already has {} open", address, limit.openFrom(address));
+            channel.close();
+            return;
+        }
+        channel.closeFuture().addListener(_ -> limit.release(address));
         var pipeline = channel.pipeline();
         pipeline.addLast("tls", tls.newHandler(channel.alloc()));
         var timeouts = config.timeouts();
