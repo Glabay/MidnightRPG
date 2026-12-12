@@ -104,7 +104,7 @@ class ObjectRulesTest {
     void sync() {
         var players = new WorldRules<String>(rulesWorld());
         players.enter("alice", "alice");
-        players.place("alice", new ClientPacket.Place(1, WEST_REGION, new TilePoint(6, 6)));
+        players.place("alice", WEST_REGION, new TilePoint(6, 6));
         var alice = players.presence("alice").orElseThrow();
         rules.sync("alice", alice, (_, packet) -> sent.add((ServerPacket.ObjectUpdate) packet));
         rules.deplete(west, ROCK, STUMP, 1);

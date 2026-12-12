@@ -80,7 +80,7 @@ class WorldRulesTest {
     @DisplayName("a player walks their route one tile a tick")
     void walksOneTileATick() {
         placed("alice", WEST_REGION, 5, 5);
-        rules.walk("alice", new ClientPacket.WalkRoute(2, tile(5, 5), List.of(tile(6, 5), tile(7, 5))));
+        rules.walk("alice", new ClientPacket.WalkRoute(2, WEST_REGION, tile(5, 5), List.of(tile(6, 5), tile(7, 5))));
         rules.tick();
         assertEquals(tile(6, 5), sync("alice").tile());
         assertTrue(sync("alice").walking());
@@ -94,7 +94,7 @@ class WorldRulesTest {
     @DisplayName("a step the map doesn't allow stops the player where they are")
     void blockedStep() {
         placed("alice", WEST_REGION, 2, 3);
-        rules.walk("alice", new ClientPacket.WalkRoute(2, tile(2, 3), List.of(tile(3, 3), tile(4, 3))));
+        rules.walk("alice", new ClientPacket.WalkRoute(2, WEST_REGION, tile(2, 3), List.of(tile(3, 3), tile(4, 3))));
         rules.tick();
         rules.tick();
         assertEquals(tile(2, 3), sync("alice").tile());
@@ -105,7 +105,7 @@ class WorldRulesTest {
     @DisplayName("a route skipping tiles isn't walked")
     void teleportStep() {
         placed("alice", WEST_REGION, 5, 5);
-        rules.walk("alice", new ClientPacket.WalkRoute(2, tile(5, 5), List.of(tile(9, 5))));
+        rules.walk("alice", new ClientPacket.WalkRoute(2, WEST_REGION, tile(5, 5), List.of(tile(9, 5))));
         rules.tick();
         assertEquals(tile(5, 5), sync("alice").tile());
     }
@@ -114,9 +114,9 @@ class WorldRulesTest {
     @DisplayName("a new route that starts a step behind the server picks up where the player is")
     void routeFromBehind() {
         placed("alice", WEST_REGION, 5, 5);
-        rules.walk("alice", new ClientPacket.WalkRoute(2, tile(5, 5), List.of(tile(6, 5), tile(7, 5))));
+        rules.walk("alice", new ClientPacket.WalkRoute(2, WEST_REGION, tile(5, 5), List.of(tile(6, 5), tile(7, 5))));
         rules.tick();
-        rules.walk("alice", new ClientPacket.WalkRoute(3, tile(5, 5), List.of(tile(6, 5), tile(6, 6))));
+        rules.walk("alice", new ClientPacket.WalkRoute(3, WEST_REGION, tile(5, 5), List.of(tile(6, 5), tile(6, 6))));
         rules.tick();
         assertEquals(tile(6, 6), sync("alice").tile());
     }
@@ -125,7 +125,7 @@ class WorldRulesTest {
     @DisplayName("a new route from a tile the player has left walks back to it first")
     void routeFromElsewhere() {
         placed("alice", WEST_REGION, 5, 5);
-        rules.walk("alice", new ClientPacket.WalkRoute(2, tile(4, 5), List.of(tile(4, 6))));
+        rules.walk("alice", new ClientPacket.WalkRoute(2, WEST_REGION, tile(4, 5), List.of(tile(4, 6))));
         rules.tick();
         assertEquals(tile(4, 5), sync("alice").tile());
         rules.tick();
@@ -136,9 +136,9 @@ class WorldRulesTest {
     @DisplayName("an empty route stops the player")
     void stop() {
         placed("alice", WEST_REGION, 5, 5);
-        rules.walk("alice", new ClientPacket.WalkRoute(2, tile(5, 5), List.of(tile(6, 5), tile(7, 5))));
+        rules.walk("alice", new ClientPacket.WalkRoute(2, WEST_REGION, tile(5, 5), List.of(tile(6, 5), tile(7, 5))));
         rules.tick();
-        rules.walk("alice", new ClientPacket.WalkRoute(3, tile(6, 5), List.of()));
+        rules.walk("alice", new ClientPacket.WalkRoute(3, WEST_REGION, tile(6, 5), List.of()));
         rules.tick();
         assertEquals(tile(6, 5), sync("alice").tile());
         assertFalse(sync("alice").walking());
@@ -148,8 +148,8 @@ class WorldRulesTest {
     @DisplayName("an empty route the server is a step behind stops the player on its start")
     void stopAhead() {
         placed("alice", WEST_REGION, 5, 5);
-        rules.walk("alice", new ClientPacket.WalkRoute(2, tile(5, 5), List.of(tile(6, 5), tile(7, 5))));
-        rules.walk("alice", new ClientPacket.WalkRoute(3, tile(6, 5), List.of()));
+        rules.walk("alice", new ClientPacket.WalkRoute(2, WEST_REGION, tile(5, 5), List.of(tile(6, 5), tile(7, 5))));
+        rules.walk("alice", new ClientPacket.WalkRoute(3, WEST_REGION, tile(6, 5), List.of()));
         rules.tick();
         rules.tick();
         assertEquals(tile(6, 5), sync("alice").tile());
@@ -160,7 +160,7 @@ class WorldRulesTest {
     @DisplayName("stopping on the edge of a joined region carries the player into the next")
     void crossesEdges() {
         placed("alice", WEST_REGION, 10, 4);
-        rules.walk("alice", new ClientPacket.WalkRoute(2, tile(10, 4), List.of(tile(11, 4))));
+        rules.walk("alice", new ClientPacket.WalkRoute(2, WEST_REGION, tile(10, 4), List.of(tile(11, 4))));
         rules.tick();
         var sync = sync("alice");
         assertEquals(EAST_REGION, sync.regionId());
@@ -171,7 +171,7 @@ class WorldRulesTest {
     @DisplayName("an island's edges lead nowhere")
     void islandEdges() {
         placed("alice", ISLAND_REGION, 10, 4);
-        rules.walk("alice", new ClientPacket.WalkRoute(2, tile(10, 4), List.of(tile(11, 4))));
+        rules.walk("alice", new ClientPacket.WalkRoute(2, ISLAND_REGION, tile(10, 4), List.of(tile(11, 4))));
         rules.tick();
         assertEquals(ISLAND_REGION, sync("alice").regionId());
         assertEquals(tile(11, 4), sync("alice").tile());
@@ -182,7 +182,7 @@ class WorldRulesTest {
     void placement() {
         placed("alice", WEST_REGION, TestServers.POND.x(), TestServers.POND.y());
         assertTrue(world.region(WEST_REGION).orElseThrow().collision().isWalkable(sync("alice").tile().x(), sync("alice").tile().y()));
-        rules.place("alice", new ClientPacket.Place(3, EAST_REGION, tile(500, 500)));
+        rules.place("alice", EAST_REGION, tile(500, 500));
         rules.sync(this::record);
         assertEquals(TestServers.SPAWN, sync("alice").tile());
     }
@@ -223,7 +223,7 @@ class WorldRulesTest {
 
     private void placed(String name, int regionId, int x, int y) {
         rules.enter(name, name);
-        rules.place(name, new ClientPacket.Place(1, regionId, tile(x, y)));
+        rules.place(name, regionId, tile(x, y));
         rules.sync(this::record);
     }
 

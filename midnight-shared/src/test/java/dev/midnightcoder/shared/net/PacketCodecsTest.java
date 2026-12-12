@@ -58,9 +58,8 @@ class PacketCodecsTest {
             new ClientPacket.CacheCheck(tables), new ClientPacket.CacheCheck(List.of()), new ClientPacket.CacheVerified(tables),
             new ClientPacket.Register("Zezima", "correct horse"), new ClientPacket.Login("zezima", "pässwörd"),
             new ClientPacket.SaveGame(new byte[ClientPacket.MAX_SAVE_BYTES]), new ClientPacket.Logout(),
-            new ClientPacket.WalkRoute(7, new TilePoint(10, 12), List.of(new TilePoint(11, 12), new TilePoint(12, 13))),
-            new ClientPacket.WalkRoute(8, new TilePoint(0, 65535), List.of()),
-            new ClientPacket.Place(9, 3, new TilePoint(51, 60)),
+            new ClientPacket.WalkRoute(7, 3, new TilePoint(10, 12), List.of(new TilePoint(11, 12), new TilePoint(12, 13))),
+            new ClientPacket.WalkRoute(8, 0, new TilePoint(0, 65535), List.of()),
             new ClientPacket.DropItem(19, 74), new ClientPacket.TakeGroundItem(1234), new ClientPacket.Equip(0, 15),
             new ClientPacket.Unequip(EquipmentSlot.QUIVER),
             new ClientPacket.ItemsChanged(4, ContainerKind.BACKPACK, List.of(new ItemAmount(74, 10)),
@@ -166,7 +165,7 @@ class PacketCodecsTest {
         var client = new EmbeddedChannel();
         PacketCodecs.install(client.pipeline(), ServerPacket.REGISTRY, ClientPacket.REGISTRY, ClientPacket.class);
         var steps = java.util.Collections.nCopies(ClientPacket.MAX_ROUTE_STEPS + 1, new TilePoint(1, 1));
-        assertThrows(Exception.class, () -> client.writeOutbound(new ClientPacket.WalkRoute(1, new TilePoint(1, 1), steps)));
+        assertThrows(Exception.class, () -> client.writeOutbound(new ClientPacket.WalkRoute(1, 0, new TilePoint(1, 1), steps)));
     }
 
     @Test

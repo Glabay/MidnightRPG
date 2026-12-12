@@ -200,7 +200,6 @@ class ServerConnectionTest {
         await(ConnectionStatus.Connected.class::isInstance);
         connection.register("Zezima", "correct horse");
         await(ConnectionStatus.LoggedIn.class::isInstance);
-        connection.move(new ClientPacket.Place(1, TestServers.WEST_REGION, TestServers.SPAWN));
         var backpack = awaitItems(ServerPacket.ContainerUpdate.class,
             update -> update.container() == ContainerKind.BACKPACK);
         var coins = backpack.slots().getFirst();
@@ -219,7 +218,6 @@ class ServerConnectionTest {
         await(ConnectionStatus.Connected.class::isInstance);
         connection.register("Zezima", "correct horse");
         await(ConnectionStatus.LoggedIn.class::isInstance);
-        connection.move(new ClientPacket.Place(1, TestServers.WEST_REGION, TestServers.SPAWN));
         var banker = awaitItems(ServerPacket.NpcUpdate.class, update -> !update.npcs().isEmpty()).npcs().stream()
             .filter(npc -> npc.npcId() == TestServers.BANKER).findFirst().orElseThrow();
 
@@ -243,7 +241,6 @@ class ServerConnectionTest {
         await(ConnectionStatus.Connected.class::isInstance);
         connection.register("Zezima", "correct horse");
         await(ConnectionStatus.LoggedIn.class::isInstance);
-        connection.move(new ClientPacket.Place(1, TestServers.WEST_REGION, TestServers.SPAWN));
         assertEquals(new ServerPacket.TutorialUpdate(TutorialStep.MEET_POKEY, false, false),
             awaitItems(ServerPacket.TutorialUpdate.class, _ -> true));
         var banker = awaitItems(ServerPacket.NpcUpdate.class, update -> !update.npcs().isEmpty()).npcs().stream()

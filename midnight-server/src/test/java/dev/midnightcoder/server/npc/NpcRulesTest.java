@@ -118,7 +118,7 @@ class NpcRulesTest {
         spawn();
         var players = new WorldRules<String>(world);
         players.enter("alice", "alice");
-        players.place("alice", new ClientPacket.Place(1, WEST_REGION, new TilePoint(6, 6)));
+        players.place("alice", WEST_REGION, new TilePoint(6, 6));
         var alice = players.presence("alice").orElseThrow();
         rules.sync("alice", alice, this::record);
         rules.sync("alice", alice, this::record);

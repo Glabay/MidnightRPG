@@ -9,9 +9,10 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
- * Keeps the server told how the player moves, while the game still walks them itself: a jump to another tile or
- * region is sent as a place, and any route the game didn't get to by stepping along the last one is sent as a walk.
- * Once the server has acted on everything sent and both have stopped, the server's tile is the one that counts.
+ * Keeps the server told how the player moves, while the game still walks them itself: any route the game didn't get
+ * to by stepping along the last one is sent as a walk in the player's region. The server places the player itself,
+ * at login, across a region's edge and on a journey, so a jump to another tile or region sends nothing. Once the
+ * server has acted on everything sent and both have stopped, the server's tile is the one that counts.
  *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
@@ -33,20 +34,16 @@ public final class MovementSync {
     private List<TilePoint> route = List.of();
     private ServerPacket.PlayerSync latest;
 
-    /** @param send sends a place or a walk to the server */
+    /** @param send sends a walk to the server */
     public MovementSync(Consumer<ClientPacket> send) {
         this.send = send;
     }
 
     /** Tells the server whatever about the player's movement has changed since the last update. */
     public void update(int regionId, TilePoint tile, List<TilePoint> route) {
-        if (regionId != this.regionId || this.tile == null || this.tile.chebyshevDistance(tile) > 1) {
-            send.accept(new ClientPacket.Place(++seq, regionId, tile));
-            if (!route.isEmpty()) {
-                sendRoute(tile, route);
-            }
-        } else if (!followsRoute(tile, route)) {
-            sendRoute(tile, route);
+        var jumped = regionId != this.regionId || this.tile == null || this.tile.chebyshevDistance(tile) > 1;
+        if (jumped ? !route.isEmpty() : !followsRoute(tile, route)) {
+            sendRoute(regionId, tile, route);
         }
         this.regionId = regionId;
         this.tile = tile;
@@ -62,10 +59,10 @@ public final class MovementSync {
             && route.equals(this.route.subList(1, this.route.size()));
     }
 
-    private void sendRoute(TilePoint start, List<TilePoint> steps) {
+    private void sendRoute(int regionId, TilePoint start, List<TilePoint> steps) {
         // A route longer than a packet holds is walked as far as it goes; the correction catches the rest up.
         var sent = steps.size() > ClientPacket.MAX_ROUTE_STEPS ? steps.subList(0, ClientPacket.MAX_ROUTE_STEPS) : steps;
-        send.accept(new ClientPacket.WalkRoute(++seq, start, sent));
+        send.accept(new ClientPacket.WalkRoute(++seq, regionId, start, sent));
     }
 
     /** Keeps the server's latest word on where the player stands. */

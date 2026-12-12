@@ -175,7 +175,7 @@ class WindowRulesTest {
     }
 
     private void place(String name, TilePoint tile) {
-        players.places.place(name, new ClientPacket.Place(1, WEST_REGION, tile));
+        players.places.place(name, WEST_REGION, tile);
     }
 
     /** Runs a tick and keeps only what it sent. */

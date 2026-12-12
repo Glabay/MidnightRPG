@@ -138,14 +138,14 @@ class ItemRulesTest {
         rules.drop("alice", presence("alice"), new ClientPacket.DropItem(0, LOGS));
         tick();
         var uid = ground("alice").shown().getFirst().uid();
-        places.walk("alice", new ClientPacket.WalkRoute(2, START, List.of(new TilePoint(6, 5), new TilePoint(7, 5),
+        places.walk("alice", new ClientPacket.WalkRoute(2, WEST_REGION, START, List.of(new TilePoint(6, 5), new TilePoint(7, 5),
             new TilePoint(8, 5))));
         rules.take("alice", new ClientPacket.TakeGroundItem(uid));
         tick();
         assertEquals(0, held("alice").backpack().count(LOGS), "still walking");
         ticks(2);
         assertTrue(messages("alice").contains(ItemRules.TOO_FAR));
-        places.walk("alice", new ClientPacket.WalkRoute(3, new TilePoint(8, 5), List.of(new TilePoint(7, 5))));
+        places.walk("alice", new ClientPacket.WalkRoute(3, WEST_REGION, new TilePoint(8, 5), List.of(new TilePoint(7, 5))));
         rules.take("alice", new ClientPacket.TakeGroundItem(uid));
         ticks(2);
         assertEquals(1, held("alice").backpack().count(LOGS));
@@ -289,7 +289,7 @@ class ItemRulesTest {
     private void enter(String name, long accountId, List<StoredItem> stored) {
         rules.enter(name, accountId, false, stored);
         places.enter(name, name);
-        places.place(name, new ClientPacket.Place(1, WEST_REGION, START));
+        places.place(name, WEST_REGION, START);
     }
 
     private void tick() {

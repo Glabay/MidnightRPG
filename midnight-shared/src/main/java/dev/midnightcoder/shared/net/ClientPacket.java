@@ -96,21 +96,15 @@ public sealed interface ClientPacket {
      * Walks the player along a route, one tile a tick. The server checks every step against its own map before
      * taking it, and stops at the first it won't allow.
      *
-     * @param seq   counts the player's movement requests, so the client knows which the server has seen
-     * @param start the tile the route starts from, where the client last saw the player
-     * @param steps the tiles to step onto in turn; none stops the player
+     * @param seq      counts the player's movement requests, so the client knows which the server has seen
+     * @param regionId the region the route is in; a route for another region than the player's is ignored
+     * @param start    the tile the route starts from, where the client last saw the player
+     * @param steps    the tiles to step onto in turn; none stops the player
      */
-    record WalkRoute(int seq, TilePoint start, List<TilePoint> steps) implements ClientPacket {
+    record WalkRoute(int seq, int regionId, TilePoint start, List<TilePoint> steps) implements ClientPacket {
         public WalkRoute {
             steps = List.copyOf(steps);
         }
-    }
-
-    /**
-     * Puts the player in a region: where their save left them, or where the boat or a respawn takes them. The game
-     * still runs those journeys itself for now; the server only checks the tile is one a player can stand on.
-     */
-    record Place(int seq, int regionId, TilePoint tile) implements ClientPacket {
     }
 
     /** Leaves the game for the login screen, keeping the connection. */
@@ -270,17 +264,11 @@ public sealed interface ClientPacket {
         new PacketCodec<>(9, WalkRoute.class,
             (packet, out) -> {
                 out.writeInt(packet.seq());
+                out.writeInt(packet.regionId());
                 Bytes.writeTile(out, packet.start());
                 Bytes.writeTiles(out, packet.steps(), MAX_ROUTE_STEPS);
             },
-            in -> new WalkRoute(in.readInt(), Bytes.readTile(in), Bytes.readTiles(in, MAX_ROUTE_STEPS))),
-        new PacketCodec<>(10, Place.class,
-            (packet, out) -> {
-                out.writeInt(packet.seq());
-                out.writeInt(packet.regionId());
-                Bytes.writeTile(out, packet.tile());
-            },
-            in -> new Place(in.readInt(), in.readInt(), Bytes.readTile(in))),
+            in -> new WalkRoute(in.readInt(), in.readInt(), Bytes.readTile(in), Bytes.readTiles(in, MAX_ROUTE_STEPS))),
         new PacketCodec<>(11, DropItem.class,
             (packet, out) -> {
                 out.writeInt(packet.slot());

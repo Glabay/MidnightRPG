@@ -29,10 +29,10 @@ class MovementSyncTest {
     private final MovementSync movement = new MovementSync(sent::add);
 
     @Test
-    @DisplayName("the first update places the player")
-    void placesFirst() {
+    @DisplayName("the first update sends nothing, since the server places the player itself")
+    void placesNothing() {
         movement.update(REGION, tile(5, 5), List.of());
-        assertEquals(List.of(new ClientPacket.Place(1, REGION, tile(5, 5))), sent);
+        assertTrue(sent.isEmpty());
     }
 
     @Test
@@ -43,7 +43,7 @@ class MovementSyncTest {
         movement.update(REGION, tile(6, 5), List.of(tile(7, 5)));
         movement.update(REGION, tile(6, 5), List.of(tile(7, 5)));
         movement.update(REGION, tile(7, 5), List.of());
-        assertEquals(List.of(new ClientPacket.WalkRoute(2, tile(5, 5), List.of(tile(6, 5), tile(7, 5)))), sent);
+        assertEquals(List.of(new ClientPacket.WalkRoute(1, REGION, tile(5, 5), List.of(tile(6, 5), tile(7, 5)))), sent);
     }
 
     @Test
@@ -51,7 +51,7 @@ class MovementSyncTest {
     void routeStartedAtOnce() {
         standing(5, 5);
         movement.update(REGION, tile(6, 5), List.of());
-        assertEquals(List.of(new ClientPacket.WalkRoute(2, tile(6, 5), List.of())), sent);
+        assertEquals(List.of(new ClientPacket.WalkRoute(1, REGION, tile(6, 5), List.of())), sent);
     }
 
     @Test
@@ -60,16 +60,18 @@ class MovementSyncTest {
         standing(5, 5);
         movement.update(REGION, tile(5, 5), List.of(tile(6, 5), tile(7, 5)));
         movement.update(REGION, tile(6, 5), List.of());
-        assertEquals(new ClientPacket.WalkRoute(3, tile(6, 5), List.of()), sent.getLast());
+        assertEquals(new ClientPacket.WalkRoute(2, REGION, tile(6, 5), List.of()), sent.getLast());
     }
 
     @Test
-    @DisplayName("a jump or a new region is sent as a place")
+    @DisplayName("a jump or a new region sends nothing, but a route set off on from there is sent in that region")
     void jumps() {
         standing(5, 5);
         movement.update(REGION, tile(9, 9), List.of());
         movement.update(REGION + 1, tile(9, 9), List.of());
-        assertEquals(List.of(new ClientPacket.Place(2, REGION, tile(9, 9)), new ClientPacket.Place(3, REGION + 1, tile(9, 9))), sent);
+        assertTrue(sent.isEmpty());
+        movement.update(REGION + 2, tile(1, 1), List.of(tile(2, 1)));
+        assertEquals(List.of(new ClientPacket.WalkRoute(1, REGION + 2, tile(1, 1), List.of(tile(2, 1)))), sent);
     }
 
     @Test
@@ -87,13 +89,13 @@ class MovementSyncTest {
     void correction() {
         standing(5, 5);
         movement.update(REGION, tile(5, 5), List.of(tile(6, 5)));
-        movement.receive(new ServerPacket.PlayerSync(1, REGION, tile(5, 5), false, ServerPacket.Skilling.NONE, List.of()));
+        movement.receive(new ServerPacket.PlayerSync(0, REGION, tile(5, 5), false, ServerPacket.Skilling.NONE, List.of()));
         assertTrue(movement.correction(REGION, tile(6, 5), false).isEmpty(), "the server hasn't had the route yet");
 
-        movement.receive(new ServerPacket.PlayerSync(2, REGION, tile(5, 5), true, ServerPacket.Skilling.NONE, List.of()));
+        movement.receive(new ServerPacket.PlayerSync(1, REGION, tile(5, 5), true, ServerPacket.Skilling.NONE, List.of()));
         assertTrue(movement.correction(REGION, tile(6, 5), false).isEmpty(), "the server is still walking");
 
-        movement.receive(new ServerPacket.PlayerSync(2, REGION, tile(5, 5), false, ServerPacket.Skilling.NONE, List.of()));
+        movement.receive(new ServerPacket.PlayerSync(1, REGION, tile(5, 5), false, ServerPacket.Skilling.NONE, List.of()));
         assertTrue(movement.correction(REGION, tile(6, 5), true).isEmpty(), "the game is still walking");
         assertEquals(Optional.of(new MovementSync.Correction(REGION, tile(5, 5))), movement.correction(REGION, tile(6, 5), false));
         assertTrue(movement.correction(REGION, tile(5, 5), false).isEmpty(), "they agree");

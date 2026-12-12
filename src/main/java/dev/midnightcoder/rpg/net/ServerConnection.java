@@ -193,9 +193,9 @@ public final class ServerConnection implements AutoCloseable {
         }
     }
 
-    /** Sends where the player walks or is placed, if they're logged in. */
+    /** Sends where the player walks, if they're logged in. */
     public void move(ClientPacket movement) {
-        if (!(movement instanceof ClientPacket.WalkRoute || movement instanceof ClientPacket.Place)) {
+        if (!(movement instanceof ClientPacket.WalkRoute)) {
             throw new IllegalArgumentException("Not a movement: " + movement);
         }
         if (status instanceof ConnectionStatus.LoggedIn) {

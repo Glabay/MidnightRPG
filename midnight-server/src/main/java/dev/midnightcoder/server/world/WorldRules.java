@@ -75,15 +75,14 @@ public final class WorldRules<K> {
     }
 
     /** Puts the player on the tile, or the nearest they can stand on; a region that doesn't exist is ignored. */
-    public void place(K key, ClientPacket.Place place) {
+    public void place(K key, int regionId, TilePoint tile) {
         var presence = players.get(key);
         if (presence == null) {
             return;
         }
-        presence.acknowledge(place.seq());
-        world.region(place.regionId()).ifPresentOrElse(
-            region -> presence.placeAt(region, inside(region, place.tile())),
-            () -> log.debug("{} asked to be placed in region {}, which doesn't exist", presence.username(), place.regionId()));
+        world.region(regionId).ifPresentOrElse(
+            region -> presence.placeAt(region, inside(region, tile)),
+            () -> log.debug("{} was to be placed in region {}, which doesn't exist", presence.username(), regionId));
     }
 
     /**
@@ -126,6 +125,12 @@ public final class WorldRules<K> {
             return;
         }
         presence.acknowledge(walk.seq());
+        if (walk.regionId() != presence.region().id()) {
+            // Sent before the game heard the server had moved the player on; the game follows the server's place.
+            log.debug("Ignored {}'s walk in region {}: they are in {}", presence.username(), walk.regionId(),
+                presence.region().id());
+            return;
+        }
         var steps = walk.steps();
         var route = new ArrayList<TilePoint>();
         if (!walk.start().equals(presence.tile())) {

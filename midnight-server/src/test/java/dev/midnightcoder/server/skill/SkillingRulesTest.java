@@ -169,7 +169,7 @@ class SkillingRulesTest {
 
     private void enter(String name, TilePoint tile) {
         players.places.enter(name, name);
-        players.places.place(name, new ClientPacket.Place(1, WEST_REGION, tile));
+        players.places.place(name, WEST_REGION, tile);
         players.items.put(name, PlayerItems.starter(items));
         players.messages.put(name, new ArrayList<>());
         players.done.put(name, new ArrayList<>());

@@ -108,11 +108,6 @@ public final class SessionRules {
                 windows.stop(session);
                 world.walk(session, walk);
             }
-            case ClientPacket.Place place when session.state() == SessionState.IN_GAME -> {
-                skilling.stop(session);
-                windows.stop(session);
-                world.place(session, place);
-            }
             case ClientPacket.ObjectOption option when session.state() == SessionState.IN_GAME ->
                 skilling.objectOption(session, option);
             case ClientPacket.Light light when session.state() == SessionState.IN_GAME -> skilling.light(session, light);
@@ -153,7 +148,7 @@ public final class SessionRules {
             }
             case ClientPacket.Handshake _, ClientPacket.CacheCheck _, ClientPacket.CacheVerified _, ClientPacket.Register _,
                  ClientPacket.Login _, ClientPacket.SaveGame _, ClientPacket.Logout _, ClientPacket.WalkRoute _,
-                 ClientPacket.Place _, ClientPacket.DropItem _, ClientPacket.TakeGroundItem _, ClientPacket.Equip _,
+                 ClientPacket.DropItem _, ClientPacket.TakeGroundItem _, ClientPacket.Equip _,
                  ClientPacket.Unequip _, ClientPacket.ItemsChanged _,
                  ClientPacket.Attack _, ClientPacket.ChooseCombatStyle _, ClientPacket.Autocast _,
                  ClientPacket.Consume _, ClientPacket.ObjectOption _, ClientPacket.Light _,

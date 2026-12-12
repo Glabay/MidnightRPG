@@ -220,7 +220,7 @@ class CombatRulesTest {
 
     private void enter(String name, TilePoint tile, OptionalInt health) {
         places.enter(name, name);
-        places.place(name, new ClientPacket.Place(1, WEST_REGION, tile));
+        places.place(name, WEST_REGION, tile);
         combat.enter(name, health);
     }
 
