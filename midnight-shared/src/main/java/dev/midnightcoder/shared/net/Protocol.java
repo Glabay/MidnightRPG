@@ -10,7 +10,10 @@ package dev.midnightcoder.shared.net;
  * @since 2026-12-11
  */
 public final class Protocol {
-    /** Raised whenever a packet is added, removed or changed, so mismatched clients are turned away at the handshake. */
+    /**
+     * Stays at 1 while the game is in development. From the first public release it is raised whenever a packet is
+     * added, removed or changed, so mismatched clients are turned away at the handshake.
+     */
     public static final int VERSION = 1;
     /** Bytes in each frame's length prefix. */
     public static final int LENGTH_FIELD_BYTES = 4;
