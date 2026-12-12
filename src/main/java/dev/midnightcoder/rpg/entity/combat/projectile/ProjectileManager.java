@@ -1,6 +1,5 @@
 package dev.midnightcoder.rpg.entity.combat.projectile;
 
-import dev.midnightcoder.engine.renderer.Renderer;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,10 +22,6 @@ public class ProjectileManager {
         // Impacts can kill a target and trigger new launches, so iterate over a snapshot.
         List.copyOf(projectiles).forEach(Projectile::update);
         projectiles.removeIf(Projectile::isFinished);
-    }
-
-    public void render(Renderer renderer) {
-        projectiles.forEach(projectile -> projectile.render(renderer));
     }
 
     public void clear() {

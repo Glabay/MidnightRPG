@@ -4,7 +4,6 @@ import dev.midnightcoder.cache.CacheReader;
 import dev.midnightcoder.cache.model.AmmunitionDefinition;
 import dev.midnightcoder.cache.model.SpellDefinition;
 import dev.midnightcoder.cache.model.WeaponDefinition;
-import dev.midnightcoder.rpg.assets.CacheImages;
 import dev.midnightcoder.rpg.entity.combat.projectile.Projectile;
 import dev.midnightcoder.rpg.entity.combat.projectile.ProjectileManager;
 import dev.midnightcoder.rpg.entity.mob.Mob;
@@ -12,6 +11,7 @@ import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
 import dev.midnightcoder.rpg.item.EquipmentSlot;
 import dev.midnightcoder.rpg.util.GameTick;
+import dev.midnightcoder.rpg.world.RegionEvent;
 
 import java.util.Optional;
 
@@ -147,8 +147,8 @@ public class PlayerCombat extends Combat {
             deliverHit(target, damage);
             return;
         }
-        var image = CacheImages.getInstance().getTextureImage(projectileTextureId);
-        projectiles.launch(new Projectile(image, player, target, player.getCurrentMap(), () -> deliverHit(target, damage)));
+        projectiles.launch(new Projectile(player, target, () -> deliverHit(target, damage)));
+        player.announce(new RegionEvent.ProjectileLaunched(player.ref(), target.ref(), projectileTextureId));
     }
 
     @Override

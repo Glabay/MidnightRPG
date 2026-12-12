@@ -82,7 +82,8 @@ public abstract class Mob extends Entity {
         announce(new RegionEvent.HitsCleared(ref()));
     }
 
-    private void announce(RegionEvent event) {
+    /** Tells everyone who can see the mob's region about something that happened to it. */
+    public void announce(RegionEvent event) {
         if (getCurrentMap() instanceof Region region) {
             region.announce(event);
         }

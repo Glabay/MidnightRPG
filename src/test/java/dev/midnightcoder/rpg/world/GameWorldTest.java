@@ -38,6 +38,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 
@@ -309,6 +310,39 @@ class GameWorldTest {
         requests.chooseOption(player, pokey.ref(), "Talk-to");
         runTicks(30);
         assertTrue(player.getInterfaces().getDialogue().isPresent(), "a request for an option Pokey has goes through");
+    }
+
+    @Test
+    @DisplayName("a spell flies as an announced projectile, and its hit lands when it arrives")
+    void spellsAreAnnounced() {
+        var spell = cache.getSpells().stream().filter(candidate -> candidate.getProjectileTextureId() >= 0)
+            .min(Comparator.comparingInt(SpellDefinition::getLevelRequired)).orElseThrow();
+        player.getSkillSet().getSkill(SkillType.MAGIC).setLevel(Math.max(1, spell.getLevelRequired()));
+        player.getTutorialProgress().finish();
+        CombatOptions.toggleAutocast(player, spell.getId());
+        var target = region.getEntities().stream().filter(npc -> Arrays.asList(npc.getDefinition().getActions()).contains("Attack"))
+            .min(Comparator.comparingInt(npc -> npc.getTile().chebyshevDistance(player.getTile()))).orElseThrow();
+        var scene = new ClientScene(cache);
+        var flown = 0;
+        player.attack(target);
+        for (var updates = 0; updates < GameTick.toUpdates(80)
+            && regionEvents.stream().noneMatch(event -> event instanceof RegionEvent.Hit(var hit, var _) && hit.equals(target.ref())); updates++) {
+            events.clear();
+            var launchesBefore = regionEvents.size();
+            world.update(DELTA);
+            events.forEach(scene::apply);
+            regionEvents.subList(launchesBefore, regionEvents.size()).stream()
+                .filter(RegionEvent.ProjectileLaunched.class::isInstance)
+                .forEach(event -> scene.launch((RegionEvent.ProjectileLaunched) event));
+            scene.update(DELTA);
+            flown = Math.max(flown, scene.projectileCount());
+        }
+        assertEquals(1, flown, "the screen flew the spell between its views");
+        var launch = regionEvents.indexOf(new RegionEvent.ProjectileLaunched(player.ref(), target.ref(), spell.getProjectileTextureId()));
+        assertTrue(launch >= 0, "the launch was announced: " + regionEvents);
+        var hit = regionEvents.stream().filter(event -> event instanceof RegionEvent.Hit(var at, var _) && at.equals(target.ref())).findFirst();
+        assertTrue(hit.isPresent(), "the spell's hit landed");
+        assertTrue(regionEvents.indexOf(hit.get()) > launch, "the hit lands after the launch");
     }
 
     private List<ClientEvent.ContainerChanged> changes(ContainerKind kind) {

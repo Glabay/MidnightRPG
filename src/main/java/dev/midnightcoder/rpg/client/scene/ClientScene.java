@@ -2,14 +2,18 @@ package dev.midnightcoder.rpg.client.scene;
 
 import dev.midnightcoder.cache.CacheReader;
 import dev.midnightcoder.engine.renderer.Renderer;
+import dev.midnightcoder.rpg.assets.CacheImages;
 import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.item.Item;
 import dev.midnightcoder.rpg.world.EntityRef;
+import dev.midnightcoder.rpg.world.RegionEvent;
 import dev.midnightcoder.shared.world.TilePoint;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -31,6 +35,7 @@ public final class ClientScene {
     private final Map<Integer, PlayerView> players = new LinkedHashMap<>();
     private final Map<EntityRef.ObjectRef, ObjectView> objects = new LinkedHashMap<>();
     private final Map<Integer, GroundItemView> groundItems = new LinkedHashMap<>();
+    private final List<ProjectileView> projectiles = new ArrayList<>();
     private ClientMap map;
     private int you = -1;
 
@@ -60,6 +65,7 @@ public final class ClientScene {
         players.clear();
         objects.clear();
         groundItems.clear();
+        projectiles.clear();
         you = self;
         map = maps.computeIfAbsent(regionId, id -> new ClientMap(cache.getRegion(id)
             .orElseThrow(() -> new IllegalStateException("Region %d isn't in the cache".formatted(id)))));
@@ -96,9 +102,19 @@ public final class ClientScene {
         }
     }
 
+    /** Flies an arrow or spell between two of the views, if both are shown. */
+    public void launch(RegionEvent.ProjectileLaunched launched) {
+        if (find(launched.source()).orElse(null) instanceof MobView source
+            && find(launched.target()).orElse(null) instanceof MobView target) {
+            projectiles.add(new ProjectileView(CacheImages.getInstance().getTextureImage(launched.textureId()), source, target));
+        }
+    }
+
     /** Moves every view on by one update and keeps the camera on the player. */
     public void update(double delta) {
         views().forEach(view -> view.update(delta));
+        projectiles.forEach(ProjectileView::update);
+        projectiles.removeIf(projectile -> projectile.isFinished() || find(projectile.getTarget().ref()).isEmpty());
         you().ifPresent(self -> map.getCamera().follow(self.getX() + 16f, self.getY() + 16f));
     }
 
@@ -113,6 +129,7 @@ public final class ClientScene {
         groundItems.values().forEach(view -> view.render(renderer, camera));
         players.values().forEach(view -> view.render(renderer, camera));
         npcs.values().forEach(view -> view.render(renderer, camera));
+        projectiles.forEach(projectile -> projectile.render(renderer, camera));
     }
 
     /**
@@ -142,6 +159,11 @@ public final class ClientScene {
     public Stream<SceneView> views() {
         return Stream.<Collection<? extends SceneView>>of(npcs.values(), players.values(), objects.values(), groundItems.values())
             .<SceneView>flatMap(Collection::stream);
+    }
+
+    /** @return how many arrows and spells are in flight */
+    public int projectileCount() {
+        return projectiles.size();
     }
 
     public Collection<NpcView> npcs() {

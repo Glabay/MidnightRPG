@@ -16,6 +16,10 @@ public sealed interface RegionEvent {
     record Hit(EntityRef target, int damage) implements RegionEvent {
     }
 
+    /** An arrow or spell left the source for the target, drawn with the texture. */
+    record ProjectileLaunched(EntityRef source, EntityRef target, int textureId) implements RegionEvent {
+    }
+
     /** The mob died or came back, so any hits still showing on it are over. */
     record HitsCleared(EntityRef target) implements RegionEvent {
     }

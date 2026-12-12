@@ -44,6 +44,7 @@ public final class MobOverlays {
                 marks.healthBarUpdates = HEALTH_BAR_UPDATES;
             }
             case RegionEvent.HitsCleared(var target) -> shown.remove(target);
+            case RegionEvent.ProjectileLaunched _ -> { }
         }
     }
 

@@ -43,6 +43,7 @@ import dev.midnightcoder.rpg.util.MenuActionable;
 import dev.midnightcoder.rpg.world.GameWorld;
 import dev.midnightcoder.rpg.world.PlayerRequests;
 import dev.midnightcoder.rpg.world.Region;
+import dev.midnightcoder.rpg.world.RegionEvent;
 import dev.midnightcoder.shared.world.TilePoint;
 import dev.midnightcoder.shared.world.WalkGoal;
 
@@ -116,10 +117,10 @@ public class GameScreen extends Scene {
 
         gameWorld = new GameWorld(gameServices);
         gameServices.dialogueManager().setContext(gameWorld);
-        gameWorld.setRegionWatcher(mobOverlays::onEvent);
         requests = new PlayerRequests(gameWorld);
         scene = new ClientScene(gameServices.cacheReader());
         selection = new Selection(scene);
+        gameWorld.setRegionWatcher(this::show);
         player = gameWorld.start(startMode == GameStartMode.NEW_GAME);
         tutorialOverlay = new TutorialOverlay(scene);
 
@@ -216,9 +217,6 @@ public class GameScreen extends Scene {
                 .map(MobView.class::cast)
                 .forEach(mob -> mobOverlays.render(renderer, mob, map.getCamera()));
         }
-
-        // Projectiles
-        gameServices.projectileManager().render(renderer);
 
         // Tutorial arrow and locked areas
         tutorialOverlay.render(renderer);
@@ -385,6 +383,13 @@ public class GameScreen extends Scene {
     /**
      * Shows on screen what the rules told the player; on a server these events would arrive as packets.
      */
+    private void show(RegionEvent event) {
+        switch (event) {
+            case RegionEvent.ProjectileLaunched launched -> scene.launch(launched);
+            case RegionEvent.Hit _, RegionEvent.HitsCleared _ -> mobOverlays.onEvent(event);
+        }
+    }
+
     private void show(ClientEvent event) {
         switch (event) {
             case ClientEvent.ContainerChanged change -> containers.apply(change);
