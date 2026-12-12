@@ -50,6 +50,8 @@ import java.util.Objects;
  */
 public class GameScreen extends Scene {
     private final GameStartMode startMode;
+    /** The account's name, which the player goes by. */
+    private final String username;
     private final KeyboardInputManager input;
     private final AWTMouseInputHandler mouse;
     private final UIManager uiManager;
@@ -89,7 +91,9 @@ public class GameScreen extends Scene {
 
     private boolean mousePressed;
 
-    public GameScreen(UIManager uiManager, KeyboardInputManager input, AWTMouseInputHandler mouse, GameStartMode startMode, GameServices gameServices) {
+    public GameScreen(UIManager uiManager, KeyboardInputManager input, AWTMouseInputHandler mouse, GameStartMode startMode,
+                      String username, GameServices gameServices) {
+        this.username = username;
         this.uiManager = uiManager;
         this.input = input;
         this.mouse = mouse;
@@ -109,7 +113,7 @@ public class GameScreen extends Scene {
         scene = new ClientScene(gameServices.cacheReader());
         selection = new Selection(scene);
         gameWorld.setRegionWatcher(this::show);
-        player = gameWorld.start(startMode == GameStartMode.NEW_GAME);
+        player = gameWorld.start(startMode == GameStartMode.NEW_GAME, username);
         tutorialOverlay = new TutorialOverlay(scene);
 
         loadHeadsUpDisplays();
@@ -227,6 +231,8 @@ public class GameScreen extends Scene {
         if (gameWorld != null && player != null) {
             gameWorld.shutdown();
         }
+        // Lets go of the save file, which the next login replaces with the server's copy.
+        gameServices.saveManager().close();
         player = null;
         gameWorld = null;
 
