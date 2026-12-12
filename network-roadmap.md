@@ -302,6 +302,18 @@ every `Place`. Gathering and production still run in the client, which claims th
 numbered `ExperienceGained`. The server accepts a claim only if one action in the cache could give that much in
 that skill.
 
+6d is done. The server knows the objects each region's map puts on each tile, and keeps those that come and go:
+trees and rocks that run out turn to their depleted form, or vanish, for everyone until they grow back, and fires
+burn on empty tiles for up to five minutes. They change the server's collision map, and each player is sent how
+their region differs from its map in an `ObjectUpdate`. Gathering, making, lighting fires and adding logs run on
+the server: the client sends `ObjectOption`, `Light` or `Make`, still showing its own make menu, and the server
+checks the level, tool, ingredients and room by the same shared rules, then runs the timed attempts. It rolls
+success, changes the backpack, gives the experience and sends the messages. Walking, being placed, attacking or
+leaving ends the action. What each player trains is sent in their `PlayerSync` and in other players', and drives
+the icon and progress bar over their heads. The client hears what was gathered, made or lit through `SkillDone`, for
+the tutorial, and steps the player off a fire they lit. All experience now comes from the server, so
+`ExperienceGained` is gone. Item claims stay for item-on-item, shops and dialogue rewards, until 6e and 6f.
+
 **Done when:** every row of the [parity checklist](#parity-checklist) works against the server, with two clients able
 to see each other move, fight and gather in the same region.
 
@@ -400,17 +412,18 @@ The server re-checks every intent against its own state and the cache. The clien
 | Action | Checks |
 |--------|--------|
 | Any intent | Logged in; in the right state; within the packet budget; ids in range; the referenced entity exists in the player's region |
-| Walk | The route the client worked out, from a start tile; each step is checked against the server's collision map as it is taken, one a tick, and a step it doesn't allow stops the player. A start the server isn't on yet is walked to first. At most 512 steps. *Not yet:* tutorial locked areas and objects that come and go, such as fires, are checked only by the client |
+| Walk | The route the client worked out, from a start tile; each step is checked against the server's collision map as it is taken, one a tick, and a step it doesn't allow stops the player. A start the server isn't on yet is walked to first. At most 512 steps. Objects that come and go, such as fires, block their tiles. *Not yet:* tutorial locked areas are checked only by the client |
 | Pick up | The ground item exists, is visible to this player, and is within reach once they stop walking; the backpack has room (`Inventory.roomFor`) |
 | Drop | The slot holds that item id; the item is droppable; the item is created at the server's position for the player |
 | Equip | The slot holds the item; the cache says it is equippable in that equipment slot; the server's levels meet the wear requirements |
 | Item claim (interim) | Everything claimed as taken is in that container and everything given fits; otherwise nothing changes and the container is sent again. Goes once the server runs the rules that make claims (6c to 6e) |
-| Experience claim (interim) | Above 0, and no more than one action of the cache's gathering, production or firemaking gives in that skill; fights train their skills on the server, so those can't be claimed. Goes in 6d |
 | Eat / drink | The slot holds that item id and the cache gives it a heal amount; healing stops at the Hitpoints level |
 | Item option | The option exists in the cache's backpack actions for that item |
 | Attack | The NPC is alive in the player's region; the server attacks only while it is in reach, on the weapon's timer. A bow needs ammunition in the quiver, and a spell needs its Magic level and runes |
 | Talk-to / Trade / Bank | The NPC exists, is alive, has that option in its cache actions, and is within interaction distance; for Bank and Trade the NPC is a banker or runs a shop. *Not yet:* these run in the client until 6e and 6f |
-| Object option | The object exists at that tile in the region and has the option; skill level and tool requirements come from the cache |
+| Object option | The object is at that tile in the server's region now, with its top-left there; Add-logs needs a fire burning there, and any other option an object the cache says can be gathered. The skill level, the best tool carried or worn, and room for what it gives come from the cache. The player must stay within two tiles of it, and it must still be there |
+| Light | The slot holds those logs and the cache says they burn; the Firemaking level and a lighting tool are there; nothing stands on the player's tile, not even a rock or tree that ran out. The player must stay on that tile |
+| Make | The recipe exists; one made at an object names that object's tile, and the object is there; one made anywhere names none. Level, tool and ingredients are checked before every attempt |
 | Shop buy / sell | The shop is open for this player and the keeper is in range; prices and stock are server-side; coins and space are checked (`Shop` already does this) |
 | Bank transfer | The bank is open and the banker is in range; amounts are clamped to what exists |
 | Dialogue choice | The choice belongs to the frame the server last sent this player |
