@@ -1,0 +1,165 @@
+package dev.midnightcoder.shared.net;
+
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.handler.codec.DecoderException;
+import io.netty.handler.codec.EncoderException;
+import io.netty.handler.codec.TooLongFrameException;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+/**
+ * Sends every packet across a pair of channels and checks it arrives unchanged, and that broken frames are refused.
+ *
+ * @author Glabay | The Midnight Coder
+ * @project MidnightRPG
+ * @social Discord: Glabay
+ * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
+ * @since 2026-12-11
+ */
+class PacketCodecsTest {
+    private final EmbeddedChannel client = new EmbeddedChannel();
+    private final EmbeddedChannel server = new EmbeddedChannel();
+
+    PacketCodecsTest() {
+        PacketCodecs.install(client.pipeline(), ServerPacket.REGISTRY, ClientPacket.REGISTRY, ClientPacket.class);
+        PacketCodecs.install(server.pipeline(), ClientPacket.REGISTRY, ServerPacket.REGISTRY, ServerPacket.class);
+    }
+
+    @AfterEach
+    void close() {
+        client.finishAndReleaseAll();
+        server.finishAndReleaseAll();
+    }
+
+    static List<ClientPacket> clientPackets() {
+        return List.of(new ClientPacket.Handshake(Protocol.VERSION, "dev-ü"), new ClientPacket.Heartbeat());
+    }
+
+    static List<ServerPacket> serverPackets() {
+        return List.of(
+            new ServerPacket.HandshakeAccepted(),
+            new ServerPacket.HandshakeRejected(3, "Your game is out of date."),
+            new ServerPacket.Heartbeat(),
+            new ServerPacket.Disconnect("Timed out"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("clientPackets")
+    @DisplayName("client packets reach the server unchanged")
+    void clientRoundTrip(ClientPacket packet) {
+        client.writeOutbound(packet);
+        server.writeInbound(sent(client));
+        assertEquals(packet, server.readInbound());
+    }
+
+    @ParameterizedTest
+    @MethodSource("serverPackets")
+    @DisplayName("server packets reach the client unchanged")
+    void serverRoundTrip(ServerPacket packet) {
+        server.writeOutbound(packet);
+        client.writeInbound(sent(server));
+        assertEquals(packet, client.readInbound());
+    }
+
+    @Test
+    @DisplayName("packets split across reads, or sent together, are read whole")
+    void framing() {
+        client.writeOutbound(new ClientPacket.Handshake(1, "a"), new ClientPacket.Heartbeat());
+        var joined = sent(client);
+        server.writeInbound(joined.readRetainedSlice(3));
+        assertNull(server.readInbound(), "nothing is read until the frame is whole");
+        server.writeInbound(joined.readRetainedSlice(joined.readableBytes()));
+        joined.release();
+        assertEquals(new ClientPacket.Handshake(1, "a"), server.readInbound());
+        assertEquals(new ClientPacket.Heartbeat(), server.readInbound());
+    }
+
+    @Test
+    @DisplayName("an unknown opcode is refused")
+    void unknownOpcode() {
+        var error = assertThrows(DecoderException.class, () -> server.writeInbound(frame(200)));
+        assertEquals("Unknown opcode 200", error.getMessage().substring(error.getMessage().indexOf("Unknown")));
+    }
+
+    @Test
+    @DisplayName("bytes left over after a packet are refused")
+    void leftOverBytes() {
+        assertThrows(DecoderException.class, () -> server.writeInbound(frame(2, 7)));
+    }
+
+    @Test
+    @DisplayName("a packet cut short is refused")
+    void truncated() {
+        assertThrows(DecoderException.class, () -> server.writeInbound(frame(1, 0, 0)));
+    }
+
+    @Test
+    @DisplayName("text longer than its limit is refused when read, and when written")
+    void longText() {
+        var payload = Unpooled.buffer().writeByte(1).writeInt(1).writeShort(ClientPacket.MAX_BUILD_BYTES + 1)
+            .writeZero(ClientPacket.MAX_BUILD_BYTES + 1);
+        assertThrows(DecoderException.class, () -> server.writeInbound(lengthPrefixed(payload)));
+        var tooLong = new ClientPacket.Handshake(1, "x".repeat(ClientPacket.MAX_BUILD_BYTES + 1));
+        assertThrows(EncoderException.class, () -> client.writeOutbound(tooLong));
+    }
+
+    @Test
+    @DisplayName("a frame claiming more than the limit is refused before it arrives")
+    void oversizedFrame() {
+        var header = Unpooled.buffer().writeInt(Protocol.MAX_FRAME_BYTES + 1).writeByte(2);
+        assertThrows(TooLongFrameException.class, () -> server.writeInbound(header));
+    }
+
+    @Test
+    @DisplayName("a packet over the frame limit is refused when written")
+    void oversizedPacket() {
+        var registry = new PacketRegistry<String>(new PacketCodec<>(9, String.class,
+            (_, out) -> out.writeZero(Protocol.MAX_FRAME_BYTES + 1), _ -> "huge"));
+        var channel = new EmbeddedChannel();
+        PacketCodecs.install(channel.pipeline(), registry, registry, String.class);
+        assertThrows(EncoderException.class, () -> channel.writeOutbound("huge"));
+        channel.finishAndReleaseAll();
+    }
+
+    @Test
+    @DisplayName("two packets can't share an opcode")
+    void duplicateOpcode() {
+        assertThrows(IllegalArgumentException.class, () -> new PacketRegistry<Object>(
+            PacketCodec.empty(1, ClientPacket.Heartbeat.class, new ClientPacket.Heartbeat()),
+            PacketCodec.empty(1, ServerPacket.Heartbeat.class, new ServerPacket.Heartbeat())));
+    }
+
+    /** @return everything the channel wrote, as the bytes the other end would read */
+    private static ByteBuf sent(EmbeddedChannel channel) {
+        var joined = Unpooled.buffer();
+        for (ByteBuf part; (part = channel.readOutbound()) != null; part.release()) {
+            joined.writeBytes(part);
+        }
+        return joined;
+    }
+
+    private static ByteBuf frame(int... bytes) {
+        var payload = Unpooled.buffer();
+        for (var value : bytes) {
+            payload.writeByte(value);
+        }
+        return lengthPrefixed(payload);
+    }
+
+    private static ByteBuf lengthPrefixed(ByteBuf payload) {
+        var frame = Unpooled.buffer().writeInt(payload.readableBytes()).writeBytes(payload);
+        payload.release();
+        return frame;
+    }
+}

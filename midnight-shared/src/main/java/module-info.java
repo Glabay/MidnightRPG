@@ -1,6 +1,6 @@
 /**
- * Game rules that both the client and the server run, such as walking and pathfinding. Plain Java with no
- * dependencies, so it runs anywhere, headless or not.
+ * What both the client and the server need: game rules such as walking and pathfinding, and the network protocol
+ * between them. Headless, with no window or toolkit.
  *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
@@ -9,5 +9,10 @@
  * @since 2026-12-11
  */
 module dev.midnightcoder.shared {
+    requires transitive io.netty.buffer;
+    requires transitive io.netty.codec;
+    requires transitive io.netty.transport;
+
     exports dev.midnightcoder.shared.world;
+    exports dev.midnightcoder.shared.net;
 }
