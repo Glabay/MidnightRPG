@@ -1,5 +1,6 @@
 package dev.midnightcoder.server.account;
 
+import dev.midnightcoder.server.item.StoredItem;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -8,6 +9,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -61,7 +63,7 @@ public final class Accounts implements AutoCloseable {
                 return store.create(username, Passwords.hash(password, salt, iterations), salt, iterations)
                     .<LoginOutcome>map(account -> {
                         log.info("Registered {}", account);
-                        return new LoginOutcome.LoggedIn(account.id(), account.username(), true, new byte[0]);
+                        return new LoginOutcome.LoggedIn(account.id(), account.username(), true, new byte[0], List.of());
                     })
                     .orElseGet(() -> new LoginOutcome.Refused("That username is taken."));
             } catch (SQLException e) {
@@ -87,7 +89,8 @@ public final class Accounts implements AutoCloseable {
                     return new LoginOutcome.Refused("This account has been banned.");
                 }
                 store.recordLogin(account.id());
-                return new LoginOutcome.LoggedIn(account.id(), account.username(), false, store.loadSave(account.id()));
+                return new LoginOutcome.LoggedIn(account.id(), account.username(), false, store.loadSave(account.id()),
+                    store.loadItems(account.id()));
             } catch (SQLException e) {
                 log.error("Couldn't check a login", e);
                 return new LoginOutcome.Refused(FAILED);
@@ -106,6 +109,18 @@ public final class Accounts implements AutoCloseable {
                 store.storeSave(accountId, data);
             } catch (SQLException e) {
                 log.error("Couldn't store the save of account {}", accountId, e);
+            }
+        }, thread);
+    }
+
+    /** Keeps what the account carries, wears and banks, replacing what was kept before. */
+    public CompletableFuture<Void> saveItems(long accountId, List<StoredItem> items) {
+        var copy = List.copyOf(items);
+        return CompletableFuture.runAsync(() -> {
+            try {
+                store.storeItems(accountId, copy);
+            } catch (SQLException e) {
+                log.error("Couldn't store the items of account {}", accountId, e);
             }
         }, thread);
     }

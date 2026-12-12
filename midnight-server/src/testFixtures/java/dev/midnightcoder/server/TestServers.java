@@ -1,6 +1,7 @@
 package dev.midnightcoder.server;
 
 import dev.midnightcoder.server.net.DevCertificate;
+import dev.midnightcoder.shared.item.StarterPack;
 import dev.midnightcoder.shared.world.TilePoint;
 
 import java.awt.image.BufferedImage;
@@ -66,8 +67,7 @@ public final class TestServers {
         new Random(7).nextBytes(blob);
         try (var connection = DriverManager.getConnection("jdbc:sqlite:" + file);
              var statement = connection.createStatement()) {
-            statement.execute("CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT, value INTEGER)");
-            statement.execute("INSERT INTO items VALUES (1, 'Logs', 5), (2, 'Ore', 10)");
+            writeItems(connection);
             statement.execute("CREATE TABLE npcs (id INTEGER PRIMARY KEY, name TEXT)");
             statement.execute("INSERT INTO npcs VALUES (1, 'Cow')");
             statement.execute("CREATE TABLE npc_drops (id INTEGER PRIMARY KEY, npc_id INTEGER, item_id INTEGER)");
@@ -78,6 +78,30 @@ public final class TestServers {
                 insert.executeUpdate();
             }
             writeWorld(connection);
+        }
+    }
+
+    /** Every item in the starter pack, those given more than one of stacking, as the real ones do. */
+    private static void writeItems(Connection connection) throws Exception {
+        try (var statement = connection.createStatement()) {
+            statement.execute("""
+                CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT, description TEXT, sprite_id INTEGER,
+                off_accuracy INTEGER, off_melee INTEGER, off_ranged INTEGER, off_magic INTEGER, def_melee INTEGER,
+                def_ranged INTEGER, def_magic INTEGER, atk_speed INTEGER, value INTEGER, tradeable INTEGER,
+                equippable INTEGER, equip_slot INTEGER, backpack_actions TEXT, ground_actions TEXT, stackable INTEGER,
+                heal_amount INTEGER, req_skill TEXT, req_level INTEGER)""");
+        }
+        try (var insert = connection.prepareStatement("""
+            INSERT INTO items (id, name, description, sprite_id, off_accuracy, off_melee, off_ranged, off_magic,
+            def_melee, def_ranged, def_magic, atk_speed, value, tradeable, equippable, equip_slot, backpack_actions,
+            ground_actions, stackable, heal_amount, req_skill, req_level)
+            VALUES (?, ?, '', 0, 0, 0, 0, 0, 0, 0, 0, 4, 1, 1, 0, -1, 'Drop', 'Take', ?, 0, '', 0)""")) {
+            for (var entry : StarterPack.ITEMS) {
+                insert.setInt(1, entry.itemId());
+                insert.setString(2, "Item " + entry.itemId());
+                insert.setInt(3, entry.amount() > 1 ? 1 : 0);
+                insert.executeUpdate();
+            }
         }
     }
 

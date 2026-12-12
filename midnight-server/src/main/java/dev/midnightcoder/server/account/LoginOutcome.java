@@ -1,5 +1,9 @@
 package dev.midnightcoder.server.account;
 
+import dev.midnightcoder.server.item.StoredItem;
+
+import java.util.List;
+
 /**
  * How an attempt to log in or register turned out.
  *
@@ -13,9 +17,15 @@ public sealed interface LoginOutcome {
     String WRONG_DETAILS = "Invalid username or password.";
 
     /**
-     * @param save the account's saved game, compressed; empty when it has none
+     * @param save  the account's saved game, compressed; empty when it has none
+     * @param items what the account carries, wears and banks; none for a new account
      */
-    record LoggedIn(long accountId, String username, boolean newAccount, byte[] save) implements LoginOutcome {
+    record LoggedIn(long accountId, String username, boolean newAccount, byte[] save, List<StoredItem> items)
+        implements LoginOutcome {
+        public LoggedIn {
+            items = List.copyOf(items);
+        }
+
         @Override
         public String toString() {
             return "LoggedIn[accountId=%d, username=%s, newAccount=%s]".formatted(accountId, username, newAccount);

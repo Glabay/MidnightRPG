@@ -1,5 +1,8 @@
 package dev.midnightcoder.server.account;
 
+import dev.midnightcoder.server.item.StoredItem;
+import dev.midnightcoder.shared.inventory.ContainerKind;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.io.IOException;
@@ -8,6 +11,8 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -53,6 +58,15 @@ public final class AccountStore implements AutoCloseable {
                     account_id INTEGER PRIMARY KEY REFERENCES accounts(id),
                     data BLOB NOT NULL,
                     saved_at INTEGER NOT NULL
+                )""");
+            statement.execute("""
+                CREATE TABLE IF NOT EXISTS items (
+                    account_id INTEGER NOT NULL REFERENCES accounts(id),
+                    container TEXT NOT NULL,
+                    slot INTEGER NOT NULL,
+                    item_id INTEGER NOT NULL,
+                    amount INTEGER NOT NULL,
+                    PRIMARY KEY (account_id, container, slot)
                 )""");
         } catch (SQLException e) {
             connection.close();
@@ -128,6 +142,47 @@ public final class AccountStore implements AutoCloseable {
             upsert.setBytes(2, data);
             upsert.setLong(3, Instant.now().getEpochSecond());
             upsert.executeUpdate();
+        }
+    }
+
+    /** @return the account's items, in no particular order; none for an account that never had any stored */
+    public List<StoredItem> loadItems(long accountId) throws SQLException {
+        try (var select = connection.prepareStatement("SELECT container, slot, item_id, amount FROM items WHERE account_id = ?")) {
+            select.setLong(1, accountId);
+            try (var row = select.executeQuery()) {
+                var items = new ArrayList<StoredItem>();
+                while (row.next()) {
+                    items.add(new StoredItem(ContainerKind.valueOf(row.getString("container")), row.getInt("slot"),
+                        row.getInt("item_id"), row.getInt("amount")));
+                }
+                return items;
+            }
+        }
+    }
+
+    /** Replaces the account's items with these, all at once or not at all. */
+    public void storeItems(long accountId, List<StoredItem> items) throws SQLException {
+        connection.setAutoCommit(false);
+        try (var delete = connection.prepareStatement("DELETE FROM items WHERE account_id = ?");
+             var insert = connection.prepareStatement(
+                 "INSERT INTO items (account_id, container, slot, item_id, amount) VALUES (?, ?, ?, ?, ?)")) {
+            delete.setLong(1, accountId);
+            delete.executeUpdate();
+            for (var item : items) {
+                insert.setLong(1, accountId);
+                insert.setString(2, item.container().name());
+                insert.setInt(3, item.slot());
+                insert.setInt(4, item.itemId());
+                insert.setInt(5, item.amount());
+                insert.addBatch();
+            }
+            insert.executeBatch();
+            connection.commit();
+        } catch (SQLException e) {
+            connection.rollback();
+            throw e;
+        } finally {
+            connection.setAutoCommit(true);
         }
     }
 

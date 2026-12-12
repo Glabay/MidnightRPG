@@ -4,6 +4,8 @@ import dev.midnightcoder.server.ServerConfig;
 import dev.midnightcoder.server.account.Accounts;
 import dev.midnightcoder.server.cache.CacheTransfer;
 import dev.midnightcoder.server.cache.ServerCache;
+import dev.midnightcoder.server.item.ItemDefinitions;
+import dev.midnightcoder.server.item.ItemRules;
 import dev.midnightcoder.server.world.ServerWorld;
 import dev.midnightcoder.server.world.WorldRules;
 import dev.midnightcoder.shared.net.ClientPacket;
@@ -36,14 +38,19 @@ public final class SessionRules {
 
     private final ServerConfig.Timeouts timeouts;
     private final ServerCache cache;
+    private final Accounts accounts;
     private final LoginRules logins;
     private final WorldRules<Session> world;
+    private final ItemRules<Session> items;
 
-    public SessionRules(ServerConfig.Timeouts timeouts, ServerCache cache, Accounts accounts, ServerWorld world) {
+    public SessionRules(ServerConfig.Timeouts timeouts, ServerCache cache, Accounts accounts, ServerWorld world,
+                        ItemDefinitions itemDefinitions) {
         this.timeouts = timeouts;
         this.cache = cache;
+        this.accounts = accounts;
         this.logins = new LoginRules(accounts);
         this.world = new WorldRules<>(world);
+        this.items = new ItemRules<>(itemDefinitions);
     }
 
     public void handle(Session session, ClientPacket packet, long nowNanos) {
@@ -59,11 +66,15 @@ public final class SessionRules {
             case ClientPacket.Register register when session.state() == SessionState.LOGIN ->
                 logins.register(session, register, nowNanos);
             case ClientPacket.Login login when session.state() == SessionState.LOGIN -> logins.login(session, login, nowNanos);
-            case ClientPacket.SaveGame save when session.state() == SessionState.IN_GAME -> logins.save(session, save);
+            case ClientPacket.SaveGame save when session.state() == SessionState.IN_GAME -> {
+                logins.save(session, save);
+                saveItems(session);
+            }
             case ClientPacket.WalkRoute walk when session.state() == SessionState.IN_GAME -> world.walk(session, walk);
             case ClientPacket.Place place when session.state() == SessionState.IN_GAME -> world.place(session, place);
             case ClientPacket.Logout _ when session.state() == SessionState.IN_GAME -> {
                 world.leave(session);
+                keepItems(session);
                 logins.logout(session, nowNanos);
             }
             case ClientPacket.Handshake _, ClientPacket.CacheCheck _, ClientPacket.CacheVerified _, ClientPacket.Register _,
@@ -77,14 +88,27 @@ public final class SessionRules {
         var before = session.state();
         logins.collect(session, nowNanos);
         if (before != SessionState.IN_GAME && session.state() == SessionState.IN_GAME) {
-            session.account().ifPresent(account -> world.enter(session, account.username()));
+            session.account().ifPresent(account -> {
+                world.enter(session, account.username());
+                items.enter(session, account.accountId(), account.newAccount(), account.items());
+            });
         }
     }
 
     /** Lets go of what a closed session held, such as its account and its place in the world. */
     public void forget(Session session) {
         world.leave(session);
+        keepItems(session);
         logins.forget(session);
+    }
+
+    private void saveItems(Session session) {
+        items.owned(session).ifPresent(owned -> accounts.saveItems(owned.accountId(), owned.items().stored()));
+    }
+
+    /** Keeps the items of a player who is leaving the game. */
+    private void keepItems(Session session) {
+        items.leave(session).ifPresent(owned -> accounts.saveItems(owned.accountId(), owned.items().stored()));
     }
 
     /** Steps every walking player on by a tile. */

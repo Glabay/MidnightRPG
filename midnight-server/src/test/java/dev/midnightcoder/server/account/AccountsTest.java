@@ -1,5 +1,8 @@
 package dev.midnightcoder.server.account;
 
+import dev.midnightcoder.server.item.StoredItem;
+import dev.midnightcoder.shared.inventory.ContainerKind;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -9,6 +12,8 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
 import java.util.zip.Deflater;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -70,6 +75,20 @@ class AccountsTest {
         assertEquals(new LoginOutcome.WrongDetails("zezima"), accounts.login("Zezima", "wrong horse").join());
         assertEquals(new LoginOutcome.WrongDetails("nobody"), accounts.login("Nobody", "correct horse").join(),
             "an unknown name is refused just like a wrong password");
+    }
+
+    @Test
+    @DisplayName("an account's items are kept, replaced whole, and come back at login")
+    void items() {
+        var registered = (LoginOutcome.LoggedIn) accounts.register("Zezima", "correct horse").join();
+        assertEquals(List.of(), registered.items());
+        var first = List.of(new StoredItem(ContainerKind.BACKPACK, 0, 74, 25), new StoredItem(ContainerKind.BANK, 0, 10, 3));
+        accounts.saveItems(registered.accountId(), first).join();
+        var second = List.of(new StoredItem(ContainerKind.BACKPACK, 3, 74, 20), new StoredItem(ContainerKind.EQUIPMENT, 3, 15, 1));
+        accounts.saveItems(registered.accountId(), second).join();
+
+        var loggedIn = (LoginOutcome.LoggedIn) accounts.login("Zezima", "correct horse").join();
+        assertEquals(Set.copyOf(second), Set.copyOf(loggedIn.items()));
     }
 
     @Test
