@@ -17,6 +17,10 @@ import java.util.List;
  */
 public sealed interface ClientEvent {
 
+    /** A line for the player's chat box, such as "You get some logs." */
+    record MessageShown(String text) implements ClientEvent {
+    }
+
     /** A short notice in the dialogue box, such as an examine text or "too far away". */
     record InfoShown(String title, List<String> lines) implements ClientEvent {
         public InfoShown {

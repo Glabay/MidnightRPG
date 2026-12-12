@@ -396,7 +396,7 @@ public class GameScreen extends Scene {
         shopHUD = new ShopHUD(player, this, mouse, shopTrading);
         amountPrompt = new AmountPrompt(input,
             amount -> player.getInterfaces().submitAmount(amount), () -> player.getInterfaces().cancelAmount());
-        chatHUD = new ChatHUD(player);
+        chatHUD = new ChatHUD();
 
         // - User Interactions | Inventory, combat, spellbook, settings, music, quest skill, equipment
         // - BottomBar | Chat/Dialogue window             | [I][C][S][S][M][Q][S][E]] |
@@ -481,6 +481,7 @@ public class GameScreen extends Scene {
      */
     private void show(ClientEvent event) {
         switch (event) {
+            case ClientEvent.MessageShown(var text) -> chatHUD.addMessage(text);
             case ClientEvent.InfoShown info -> dialogueInterface.showInfo(info);
             case ClientEvent.DialogueShown frame -> dialogueInterface.show(frame);
             case ClientEvent.DialogueClosed _ -> dialogueInterface.hide();

@@ -47,6 +47,19 @@ class PlayerInterfacesTest {
     }
 
     @Test
+    @DisplayName("events sent before a screen is attached reach it, in order, once it is")
+    void holdsEventsUntilAttached() {
+        var late = new PlayerInterfaces();
+        late.send(new ClientEvent.MessageShown("Welcome"));
+        late.showInfo("Pokey", "Hello");
+        var received = new ArrayList<ClientEvent>();
+        late.setClient(received::add);
+        late.send(new ClientEvent.MessageShown("After"));
+        assertEquals(List.of(new ClientEvent.MessageShown("Welcome"), new ClientEvent.InfoShown("Pokey", List.of("Hello")),
+            new ClientEvent.MessageShown("After")), received);
+    }
+
+    @Test
     @DisplayName("an amount is used once, and only when one was asked for")
     void amountOnlyWhenAsked() {
         assertFalse(interfaces.submitAmount(5), "nothing was asked");

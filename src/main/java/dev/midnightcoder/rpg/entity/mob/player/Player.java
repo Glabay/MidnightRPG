@@ -1,6 +1,7 @@
 package dev.midnightcoder.rpg.entity.mob.player;
 
 import dev.midnightcoder.rpg.assets.CacheImages;
+import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.entity.combat.CombatTimer;
 import dev.midnightcoder.rpg.content.tutorial.TutorialProgress;
 import dev.midnightcoder.engine.entity.Direction;
@@ -34,9 +35,7 @@ import dev.midnightcoder.shared.world.WalkGoal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -50,9 +49,7 @@ import java.util.function.Supplier;
 public class Player extends Mob {
     private static final Logger log = LoggerFactory.getLogger(Player.class);
     private static final int STARTING_HITPOINTS_LEVEL = 10;
-    private static final int MAX_MESSAGES = 6;
 
-    private final Deque<String> messages = new ArrayDeque<>();
     private final PlayerAvatar playerAvatar;
     private final PlayerProfile profile;
     private final SkillSet skillSet;
@@ -614,13 +611,6 @@ public class Player extends Mob {
     }
 
     public void sendMessage(String message) {
-        messages.addLast(message);
-        while (messages.size() > MAX_MESSAGES) {
-            messages.removeFirst();
-        }
-    }
-
-    public List<String> getRecentMessages() {
-        return List.copyOf(messages);
+        interfaces.send(new ClientEvent.MessageShown(message));
     }
 }

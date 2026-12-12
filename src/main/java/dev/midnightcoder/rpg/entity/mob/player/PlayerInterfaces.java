@@ -6,6 +6,7 @@ import dev.midnightcoder.rpg.content.shop.Shop;
 import dev.midnightcoder.rpg.dialogue.DialogueSession;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -51,7 +52,9 @@ public final class PlayerInterfaces {
     private record MakeOffer(List<SkillRecipeDefinition> recipes, Consumer<SkillRecipeDefinition> onChoose) {
     }
 
-    private Consumer<ClientEvent> client = _ -> { };
+    /** Null until a screen or connection is attached; events sent before then wait in {@link #pending}. */
+    private Consumer<ClientEvent> client;
+    private final List<ClientEvent> pending = new ArrayList<>();
     private Window window;
     private DialogueSession dialogue;
     private IntConsumer pendingAmount;
@@ -60,9 +63,15 @@ public final class PlayerInterfaces {
     /** @param client where this player's events go: the local screen, or a connection on a server */
     public void setClient(Consumer<ClientEvent> client) {
         this.client = Objects.requireNonNull(client);
+        pending.forEach(client);
+        pending.clear();
     }
 
     public void send(ClientEvent event) {
+        if (client == null) {
+            pending.add(event);
+            return;
+        }
         client.accept(event);
     }
 

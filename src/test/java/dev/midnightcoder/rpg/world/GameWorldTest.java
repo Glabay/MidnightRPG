@@ -104,7 +104,10 @@ class GameWorldTest {
         for (var frames = 0; frames < 20 && player.getInterfaces().getDialogue().isPresent(); frames++) {
             dialogues.advance(player);
         }
-        assertInstanceOf(ClientEvent.DialogueClosed.class, events.getLast());
+        assertTrue(player.getInterfaces().getDialogue().isEmpty());
+        assertTrue(events.contains(new ClientEvent.DialogueClosed()));
+        assertTrue(events.stream().anyMatch(event -> event instanceof ClientEvent.MessageShown(var text)
+            && text.startsWith("Tutorial:")), "the next task is announced in the chat");
         assertNotEquals(TutorialStep.MEET_POKEY, player.getTutorialProgress().getStep());
     }
 
