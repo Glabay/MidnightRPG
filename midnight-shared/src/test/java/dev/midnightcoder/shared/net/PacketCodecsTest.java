@@ -102,7 +102,9 @@ class PacketCodecsTest {
                 new ServerPacket.MobRef(ServerPacket.MobKind.PLAYER, 4), 12),
             new ServerPacket.HealthUpdate(6, 10),
             new ServerPacket.Killed(4),
-            new ServerPacket.Died());
+            new ServerPacket.Died(),
+            new ServerPacket.ObjectUpdate(2, List.of(new ServerPacket.ObjectChange(new TilePoint(3, 4), 6),
+                new ServerPacket.ObjectChange(new TilePoint(5, 1), ServerPacket.ObjectChange.NONE))));
     }
 
     @ParameterizedTest

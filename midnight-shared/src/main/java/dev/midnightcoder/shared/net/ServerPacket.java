@@ -217,6 +217,26 @@ public sealed interface ServerPacket {
     record Died() implements ServerPacket {
     }
 
+    /**
+     * Where the objects in the player's region differ from its map, as the server has them, sent when any of that
+     * changed: rocks and trees that ran out, and fires.
+     */
+    record ObjectUpdate(int regionId, List<ObjectChange> changes) implements ServerPacket {
+        public static final int MAX_CHANGES = 1024;
+
+        public ObjectUpdate {
+            changes = List.copyOf(changes);
+        }
+    }
+
+    /**
+     * @param tile     the top-left tile of the object
+     * @param objectId what stands there in place of the map's object, or {@link #NONE} for nothing
+     */
+    record ObjectChange(TilePoint tile, int objectId) {
+        public static final int NONE = -1;
+    }
+
     /** A line for the chat box, such as why something can't be done. */
     record GameMessage(String text) implements ServerPacket {
     }
@@ -376,7 +396,17 @@ public sealed interface ServerPacket {
             },
             in -> new HealthUpdate(in.readInt(), in.readInt())),
         new PacketCodec<>(19, Killed.class, (packet, out) -> out.writeInt(packet.npcId()), in -> new Killed(in.readInt())),
-        PacketCodec.empty(20, Died.class, new Died())
+        PacketCodec.empty(20, Died.class, new Died()),
+        new PacketCodec<>(21, ObjectUpdate.class,
+            (packet, out) -> {
+                out.writeInt(packet.regionId());
+                Bytes.writeList(out, packet.changes(), ObjectUpdate.MAX_CHANGES, (buf, change) -> {
+                    Bytes.writeTile(buf, change.tile());
+                    buf.writeInt(change.objectId());
+                });
+            },
+            in -> new ObjectUpdate(in.readInt(), Bytes.readList(in, ObjectUpdate.MAX_CHANGES,
+                buf -> new ObjectChange(Bytes.readTile(buf), buf.readInt()))))
     );
 
     private static void writeSlot(ByteBuf out, SlotContents slot) {

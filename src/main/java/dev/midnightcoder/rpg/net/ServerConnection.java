@@ -281,6 +281,7 @@ public final class ServerConnection implements AutoCloseable {
             case ConnectionEvent.Received(ServerPacket.GameMessage message) -> keepItemUpdate(message);
             case ConnectionEvent.Received(ServerPacket.SkillUpdate update) -> keepItemUpdate(update);
             case ConnectionEvent.Received(ServerPacket.NpcUpdate update) -> keepItemUpdate(update);
+            case ConnectionEvent.Received(ServerPacket.ObjectUpdate update) -> keepItemUpdate(update);
             case ConnectionEvent.Received(ServerPacket.HitShown hit) -> keepItemUpdate(hit);
             case ConnectionEvent.Received(ServerPacket.ProjectileShown projectile) -> keepItemUpdate(projectile);
             case ConnectionEvent.Received(ServerPacket.HealthUpdate health) -> keepItemUpdate(health);

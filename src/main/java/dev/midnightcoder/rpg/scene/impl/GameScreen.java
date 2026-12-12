@@ -31,11 +31,13 @@ import dev.midnightcoder.rpg.assets.audio.MusicTrack;
 import dev.midnightcoder.rpg.content.bank.Banking;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.item.ItemOptionHandler;
+import dev.midnightcoder.rpg.entity.object.GameObject;
 import dev.midnightcoder.rpg.net.ConnectionFights;
 import dev.midnightcoder.rpg.net.ConnectionItems;
 import dev.midnightcoder.rpg.net.ItemSync;
 import dev.midnightcoder.rpg.net.MovementSync;
 import dev.midnightcoder.rpg.net.NpcSync;
+import dev.midnightcoder.rpg.net.ObjectSync;
 import dev.midnightcoder.rpg.net.PlayerContainers;
 import dev.midnightcoder.rpg.net.PlayerExperience;
 import dev.midnightcoder.rpg.net.ServerConnection;
@@ -81,6 +83,7 @@ public class GameScreen extends Scene {
     private final ItemSync items;
     private final SkillSync skills;
     private NpcSync npcs;
+    private ObjectSync objects;
     private PlayerContainers playerContainers;
 
     private GameWorld gameWorld;
@@ -145,6 +148,7 @@ public class GameScreen extends Scene {
         player = gameWorld.start(startMode == GameStartMode.NEW_GAME, username);
         player.setServerItems(new ConnectionItems(connection::requestItems));
         npcs = new NpcSync(new NpcFactory(gameWorld, gameServices)::create);
+        objects = new ObjectSync((objectId, region, tile) -> new GameObject(objectId, region, tile, gameWorld));
         var fights = new ConnectionFights(connection::requestItems);
         player.setServerFights(fights);
         ((PlayerCombat) player.getCombat()).sendSettings(fights);
@@ -183,6 +187,7 @@ public class GameScreen extends Scene {
             return;
         }
         npcs.update(region);
+        objects.update(region);
         movement.update(region.getId(), player.getTile(), player.getRoute());
         movement.correction(region.getId(), player.getTile(), player.isWalking()).ifPresent(correction ->
             gameWorld.travelTo(new World.Destination(correction.regionId(),
@@ -196,6 +201,7 @@ public class GameScreen extends Scene {
                 case ServerPacket.ContainerUpdate container -> items.receive(container);
                 case ServerPacket.SkillUpdate skill -> skills.receive(skill);
                 case ServerPacket.NpcUpdate around -> npcs.receive(around);
+                case ServerPacket.ObjectUpdate changes -> objects.receive(changes);
                 case ServerPacket.HitShown hit -> ref(hit.target())
                     .ifPresent(target -> mobOverlays.onEvent(new RegionEvent.Hit(target, hit.damage())));
                 case ServerPacket.ProjectileShown shot -> ref(shot.source()).ifPresent(source -> ref(shot.target())

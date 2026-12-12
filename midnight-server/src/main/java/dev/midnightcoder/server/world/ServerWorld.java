@@ -21,9 +21,9 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Every region in the cache, with the collision map the server checks steps against. Built once at start-up from
- * the regions' map images, the same way the game builds them, and never changed: objects that come and go, such as
- * fires, are still the game's own for now.
+ * Every region in the cache, with the objects its map puts in it and the collision map the server checks steps
+ * against. Built once at start-up from the regions' map images, the same way the game builds them. Objects that come
+ * and go, such as fires, change the collision map; what stands where is kept by the object rules.
  *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
@@ -39,9 +39,22 @@ public final class ServerWorld {
     }
 
     private final Map<Integer, ServerRegion> regions = new HashMap<>();
+    private final Map<Integer, Map<TilePoint, Integer>> mapObjects;
+    private final Map<Integer, Integer> objectSizes;
 
     public ServerWorld(List<ServerRegion> regions) {
+        this(regions, Map.of(), Map.of());
+    }
+
+    /**
+     * @param mapObjects  for each region id, the object its map puts on each tile, by the object's top-left tile
+     * @param objectSizes how many tiles across each object is, for those bigger than one
+     */
+    public ServerWorld(List<ServerRegion> regions, Map<Integer, Map<TilePoint, Integer>> mapObjects,
+                       Map<Integer, Integer> objectSizes) {
         regions.forEach(region -> this.regions.put(region.id(), region));
+        this.mapObjects = Map.copyOf(mapObjects);
+        this.objectSizes = Map.copyOf(objectSizes);
     }
 
     public static ServerWorld load(Path cacheFile) throws IOException, SQLException {
@@ -50,21 +63,33 @@ public final class ServerWorld {
         try (var connection = config.createConnection("jdbc:sqlite:" + cacheFile.toAbsolutePath())) {
             var sizes = objectSizes(connection);
             var regions = new ArrayList<ServerRegion>();
+            var objects = new HashMap<Integer, Map<TilePoint, Integer>>();
             try (var statement = connection.createStatement();
                  var row = statement.executeQuery("""
                      SELECT id, name, landscape_map_id, object_map_id, grid_x, grid_y, connected, spawn_x, spawn_y
                      FROM regions ORDER BY id""")) {
                 while (row.next()) {
-                    var collision = collision(image(connection, row.getString("landscape_map_id")),
-                        image(connection, row.getString("object_map_id")), sizes);
+                    var placed = mapObjects(image(connection, row.getString("object_map_id")));
+                    var collision = collision(image(connection, row.getString("landscape_map_id")), placed, sizes);
+                    objects.put(row.getInt("id"), placed);
                     regions.add(new ServerRegion(row.getInt("id"), row.getString("name"), row.getInt("grid_x"),
                         row.getInt("grid_y"), row.getBoolean("connected"),
                         new TilePoint(row.getInt("spawn_x"), row.getInt("spawn_y")), collision));
                 }
             }
             log.info("Loaded {} regions", regions.size());
-            return new ServerWorld(regions);
+            return new ServerWorld(regions, objects, sizes);
         }
+    }
+
+    /** @return the id of the object the region's map puts with its top-left on this tile, if any */
+    public Optional<Integer> mapObject(ServerRegion region, TilePoint tile) {
+        return Optional.ofNullable(mapObjects.getOrDefault(region.id(), Map.of()).get(tile));
+    }
+
+    /** @return how many tiles across the object is */
+    public int objectSize(int objectId) {
+        return objectSizes.getOrDefault(objectId, 1);
     }
 
     public Optional<ServerRegion> region(int id) {
@@ -100,7 +125,7 @@ public final class ServerWorld {
      * Open ground can be walked on; anything else, or no ground at all, can't. Every object in the object map blocks
      * the tiles it covers, as the game's regions do.
      */
-    static CollisionMap collision(BufferedImage landscape, BufferedImage objects, Map<Integer, Integer> objectSizes) {
+    static CollisionMap collision(BufferedImage landscape, Map<TilePoint, Integer> objects, Map<Integer, Integer> objectSizes) {
         var map = new CollisionMap(landscape.getWidth(), landscape.getHeight());
         for (var x = 0; x < landscape.getWidth(); x++) {
             for (var y = 0; y < landscape.getHeight(); y++) {
@@ -108,14 +133,21 @@ public final class ServerWorld {
                 map.setGroundBlocked(x, y, !open);
             }
         }
+        objects.forEach((tile, id) -> map.addObject(tile.x(), tile.y(), objectSizes.getOrDefault(id, 1)));
+        return map;
+    }
+
+    /** @return the object each tile of the object map stands for, by tile */
+    static Map<TilePoint, Integer> mapObjects(BufferedImage objects) {
+        var placed = new HashMap<TilePoint, Integer>();
         for (var x = 0; x < objects.getWidth(); x++) {
             for (var y = 0; y < objects.getHeight(); y++) {
                 if (MapColors.kindOf(objects.getRGB(x, y)).orElse(null) instanceof MapColors.Kind.Object(var id)) {
-                    map.addObject(x, y, objectSizes.getOrDefault(id, 1));
+                    placed.put(new TilePoint(x, y), id);
                 }
             }
         }
-        return map;
+        return Map.copyOf(placed);
     }
 
     private static Map<Integer, Integer> objectSizes(Connection connection) throws SQLException {

@@ -8,6 +8,7 @@ import dev.midnightcoder.server.GameData;
 import dev.midnightcoder.server.combat.CombatRules;
 import dev.midnightcoder.server.item.ItemRules;
 import dev.midnightcoder.server.npc.NpcRules;
+import dev.midnightcoder.server.object.ObjectRules;
 import dev.midnightcoder.server.skill.SkillRules;
 import dev.midnightcoder.server.world.WorldRules;
 import dev.midnightcoder.shared.net.ClientPacket;
@@ -50,6 +51,7 @@ public final class SessionRules {
     private final SkillRules<Session> skills;
     private final NpcRules<Session> npcs;
     private final CombatRules<Session> combat;
+    private final ObjectRules<Session> objects;
 
     public SessionRules(ServerConfig.Timeouts timeouts, ServerCache cache, Accounts accounts, GameData data) {
         this.timeouts = timeouts;
@@ -61,6 +63,7 @@ public final class SessionRules {
         this.skills = new SkillRules<>(data.experience());
         this.npcs = new NpcRules<>(data.world(), data.npcSpawns(), data.npcs(), new Random());
         this.combat = new CombatRules<>(npcs, data.combat(), new SessionFighters(world, items, skills), new Random());
+        this.objects = new ObjectRules<>(data.world());
     }
 
     public void handle(Session session, ClientPacket packet, long nowNanos) {
@@ -98,8 +101,7 @@ public final class SessionRules {
             case ClientPacket.Autocast autocast when session.state() == SessionState.IN_GAME -> combat.autocast(session, autocast);
             case ClientPacket.Logout _ when session.state() == SessionState.IN_GAME -> {
                 keepProgress(session);
-                world.leave(session);
-                npcs.leave(session);
+                leaveWorld(session);
                 logins.logout(session, nowNanos);
             }
             case ClientPacket.Handshake _, ClientPacket.CacheCheck _, ClientPacket.CacheVerified _, ClientPacket.Register _,
@@ -128,9 +130,14 @@ public final class SessionRules {
     /** Lets go of what a closed session held, such as its account and its place in the world. */
     public void forget(Session session) {
         keepProgress(session);
+        leaveWorld(session);
+        logins.forget(session);
+    }
+
+    private void leaveWorld(Session session) {
         world.leave(session);
         npcs.leave(session);
-        logins.forget(session);
+        objects.leave(session);
     }
 
     /** @return the player's level in each skill, as the server has them; a player with none known is level 1 */
@@ -160,11 +167,13 @@ public final class SessionRules {
         world.tick();
         combat.tick();
         npcs.tick(world.occupiedRegions(), combat::gone);
+        objects.tick();
         items.tick(world::presence);
         items.sync(world::presence, Session::send);
         skills.sync(Session::send);
         world.forEachPlaced((session, presence) -> {
             npcs.sync(session, presence, Session::send);
+            objects.sync(session, presence, Session::send);
             combat.sync(session, presence, Session::send);
         });
     }
