@@ -141,6 +141,15 @@ public final class Session {
         channel.writeAndFlush(packet).addListener(ChannelFutureListener.CLOSE);
     }
 
+    /**
+     * Tells the client the server is shutting down and closes the connection once that has gone. Unlike
+     * {@link #disconnect}, what the client already sent, such as a last save, is still acted on.
+     */
+    void shutDown(String reason) {
+        stats.packetOut();
+        channel.writeAndFlush(new ServerPacket.Disconnect(reason)).addListener(ChannelFutureListener.CLOSE);
+    }
+
     void disconnect(String reason) {
         sendAndClose(new ServerPacket.Disconnect(reason));
     }

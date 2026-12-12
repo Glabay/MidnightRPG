@@ -83,6 +83,24 @@ class LoginTest {
     }
 
     @Test
+    @DisplayName("a player still in the game when the server shuts down is told why, and keeps their progress")
+    void shutdownWhilePlaying() throws Exception {
+        var client = atLogin();
+        client.send(new ClientPacket.Register("Zezima", PASSWORD));
+        assertInstanceOf(ServerPacket.LoginAccepted.class, client.next());
+        var save = save("level 99");
+        client.send(new ClientPacket.SaveGame(save));
+        server.close();
+        var disconnect = client.next(ServerPacket.Disconnect.class);
+        assertTrue(disconnect.reason().contains("shutting down"), disconnect.reason());
+
+        server = GameServer.start(TestServers.config(folder, Duration.ofSeconds(10)));
+        var again = atLogin();
+        again.send(new ClientPacket.Login("zezima", PASSWORD));
+        assertEquals(new ServerPacket.LoginAccepted("Zezima", false, save), again.next());
+    }
+
+    @Test
     @DisplayName("a taken name, a bad name and a wrong password are refused, and the player can try again")
     void refusals() throws Exception {
         var first = atLogin();

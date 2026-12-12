@@ -5,9 +5,12 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * The one thread that runs the game, 60 updates a second. Each update it reads every session's queued packets and
@@ -24,6 +27,7 @@ public final class GameLoop implements AutoCloseable {
     public static final int UPDATES_PER_SECOND = 60;
     /** A tick of 0.6 seconds, the pace the game moves players at. */
     public static final int UPDATES_PER_TICK = 36;
+    static final String SHUTTING_DOWN = "The server is shutting down. Your progress has been saved.";
 
     private final SessionRules rules;
     private final ServerStats stats = new ServerStats();
@@ -99,6 +103,21 @@ public final class GameLoop implements AutoCloseable {
             rules.syncWorld();
         } catch (RuntimeException e) {
             log.error("A game update failed", e);
+        }
+    }
+
+    /**
+     * Tells every connection the server is shutting down and closes it once that has gone. Done on the game thread,
+     * which owns the sessions; waits up to a second for it.
+     */
+    public void disconnectAll() {
+        try {
+            thread.submit(() -> sessions.stream().filter(session -> !session.isClosing())
+                .forEach(session -> session.shutDown(SHUTTING_DOWN))).get(1, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException | TimeoutException | RejectedExecutionException e) {
+            log.warn("Couldn't tell every player the server is shutting down", e);
         }
     }
 

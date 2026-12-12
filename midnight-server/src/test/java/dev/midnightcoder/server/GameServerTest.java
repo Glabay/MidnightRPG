@@ -145,6 +145,19 @@ class GameServerTest {
     }
 
     @Test
+    @DisplayName("shutting down tells each connection why before closing it")
+    void shutdownReason() throws Exception {
+        try (var client = new TestClient(server.port(), certificate)) {
+            client.send(new ClientPacket.Handshake(Protocol.VERSION, "test"));
+            assertEquals(new ServerPacket.HandshakeAccepted(), client.next());
+            server.close();
+            var disconnect = assertInstanceOf(ServerPacket.Disconnect.class, client.next(ServerPacket.Disconnect.class));
+            assertTrue(disconnect.reason().contains("shutting down"), disconnect.reason());
+            assertTrue(client.closesWithin(2000));
+        }
+    }
+
+    @Test
     @DisplayName("a client that never says hello is disconnected after the deadline")
     void handshakeDeadline() throws Exception {
         try (var client = new TestClient(server.port(), certificate)) {

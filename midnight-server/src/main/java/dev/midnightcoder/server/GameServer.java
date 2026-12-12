@@ -96,6 +96,7 @@ public final class GameServer implements AutoCloseable {
             return;
         }
         channel.close().syncUninterruptibly();
+        loop.disconnectAll();
         workers.shutdownGracefully(SHUTDOWN_QUIET_MILLIS, SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).syncUninterruptibly();
         acceptor.shutdownGracefully(SHUTDOWN_QUIET_MILLIS, SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).syncUninterruptibly();
         loop.close();
