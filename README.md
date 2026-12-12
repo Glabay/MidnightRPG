@@ -1,383 +1,183 @@
-# MidnightRPG
+# Midnight RPG
 
-**MidnightRPG** is a 2D retro tile-based role-playing game written in Java 25. Inspired by classic retro MMORPG mechanics (such as RuneScape), MidnightRPG features real-time tile movement, gathering skills (woodcutting, mining), a responsive combat system, equipment and inventory management, dynamic node-based dialogue, NPC AI behaviors, drop tables, audio playback, and color-coded PNG map loading.
+A 2D tile-based online role-playing game in Java 25. A server keeps the world and every player's progress, and the
+game connects to it over TLS. Players start on Tutorial Island, then move on to Highmoor, where they can skill,
+fight, use shops and the bank, chat, and keep a friends list.
 
----
+## Modules
 
-## Table of Contents
-
-- [Overview](#overview)
-- [Key Features & Game Subsystems](#key-features--game-subsystems)
-  - [Player & Progression System](#player--progression-system)
-  - [Skills & Gathering System](#skills--gathering-system)
-  - [Combat Subsystem](#combat-subsystem)
-  - [NPCs, Monsters & AI Behaviors](#npcs-monsters--ai-behaviors)
-  - [Dialogue & Interaction Engine](#dialogue--interaction-engine)
-  - [Inventory, Equipment & Items](#inventory-equipment--items)
-  - [Drop Tables & Ground Items](#drop-tables--ground-items)
-  - [World, Regions & Map Loader](#world-regions--map-loader)
-  - [UI & HUD Framework](#ui--hud-framework)
-  - [Audio & Asset Pipeline](#audio--asset-pipeline)
-- [Package Architecture (`src/main/java`)](#package-architecture-srcmainjava)
-- [Resource Structure (`src/main/resources`)](#resource-structure-srcmainresources)
-- [Controls & Keybindings](#controls--keybindings)
-- [Prerequisites & Getting Started](#prerequisites--getting-started)
-  - [Prerequisites](#prerequisites)
-  - [Building the Project](#building-the-project)
-  - [Running the Game](#running-the-game)
-  - [Running Tests](#running-tests)
-- [Constants & Identifiers Reference](#constants--identifiers-reference)
-
----
-
-## Overview
-
-MidnightRPG provides a modular gameplay layer built on top of a 2D engine. The game is designed around an event-driven and tick-based simulation loop:
-
-- **Entry Point**: `dev.midnightcoder.Main` initiates asset caching and launches `MidnightRPG`.
-- **Game State Flow**: Boots into a `LoginScreen` allowing players to start a new adventure or load an existing profile, transitioning into the main `GameScreen`.
-- **Game Tick & Render Loop**: Updates world physics, mob AI, skilling ticks, depleted resource timers, combat delays, UI elements, and camera follow tracking.
-
----
-
-## Key Features & Game Subsystems
-
-### Player & Progression System
-- **Player State & Movement**: Responsive tile movement (`PlayerMovement`), collision detection with map tiles and solid game objects, walking vs. sprinting (`Shift` key modifier), animated directional sprites (`NORTH`, `SOUTH`, `EAST`, `WEST`), and automatic camera tracking.
-- **Skill Progression (`SkillSet`)**: Tracks 14 distinct skills:
-  - Combat: `Attack`, `Strength`, `Defense`, `Hitpoints`, `Ranged`, `Magic`
-  - Gathering & Crafting: `Woodcutting`, `Mining`, `Fishing`, `Cooking`, `Smithing`, `Firemaking`, `Crafting`
-  - Utility: `Agility`
-- **Level Scaling**: Experience curves convert raw XP into levels (1–99), dynamically updating combat stats and unlocking higher-tier tools and harvestable resources.
-- **Player Profile**: Manages persistent profile metadata, player username, audio preferences, and settings.
-
-### Skills & Gathering System
-- **Action Processing (`SkillingAction`)**: Skilling actions run on a tick-delay cycle (`actionDelay` / `actionSpeed`), verifying proximity to the target resource.
-- **Mining (`MiningAction`)**:
-  - Requires a compatible pickaxe (`Stone`, `Iron`, `Steel`).
-  - Harvests rocks (`Stone`, `Copper`, `Tin`, `Iron`, `Coal`, `Mithril`).
-  - Success chance formula: $\text{Power} = \text{Mining Level} \times \text{Pickaxe Effectiveness}$; $\text{Chance} = \frac{\text{Ratio}}{\text{Ratio} + 1.0}$ where $\text{Ratio} = \frac{\text{Power}}{\text{Required Level}}$.
-  - Resource Depletion & Respawning: Rocks deplete upon harvest and automatically respawn after configured tick delays (`DepletedResource`).
-- **Woodcutting (`ChoppingAction`)**:
-  - Requires a hatchet (`Stone`, `Iron`, `Steel`).
-  - Fells trees (`Normal`, `Oak`, `Maple`, `Willow`).
-  - Felled trees transition into stumps, granting logs and experience, and respawn after defined tick intervals.
-
-### Combat Subsystem
-- **Real-Time Combat Loop (`Combat`, `PlayerCombat`, `NpcCombat`)**:
-  - Attack speed delays, melee attack range, and tick-based retaliation.
-  - Damage calculation based on combined Attack and Strength skill levels.
-  - Hitsplat rendering (`Hitsplat`, `HitsplatType`) indicating damage dealt and remaining health.
-  - Combat XP distribution (allocates Attack XP and Hitpoints XP per successful hit).
-  - Death & Respawning: Entities handle death delays, clear combat targets, drop loot, and players respawn with restored health at spawn coordinates.
-
-### NPCs, Monsters & AI Behaviors
-- **Modular Behaviors (`Behavior`)**:
-  - `WanderBehavior`: Periodic random wandering within bounds.
-  - `PassiveBehavior` & `AggressiveBehavior`: Reactive hostility and threat detection.
-  - `CombatBehavior`: Handles target tracking, attacking, and retaliating.
-  - `DialogueBehavior`: Handles interactive talking and dialogue triggering.
-  - `ShopBehavior`: NPC merchant interactions.
-- **Predefined Entities**:
-  - Friendly NPCs: `Pokey` (interactive dialogue NPC on Tutorial Island).
-  - Monsters: `Chicken`, `StoneGolem`, `OceanFaery`.
-
-### Dialogue & Interaction Engine
-- **Node-Based Dialogue System (`Dialogue`, `DialogueSession`, `DialogueManager`)**:
-  - Supports frame types:
-    - `MessageFrame`: Standalone dialogue messages.
-    - `PlayerFrame` & `NpcFrame`: Speaker-focused dialogue lines.
-    - `ChoiceFrame`: Player branching decisions and conversation paths.
-    - `ItemFrame`: Dialogue steps that award or showcase items.
-    - `EndFrame`: Dialogue completion.
-  - Repository-based registration (`DialogueRepository`) for scriptable NPC conversations.
-
-### Inventory, Equipment & Items
-- **Backpack (`Backpack`, `Inventory`)**: 28-slot inventory supporting item stacking, slot hovering, dragging, and context action menus (`Use`, `Equip`, `Drop`, `Examine`).
-- **Equipment System (`Equipment`, `EquipmentManager`, `EquipmentSlot`)**:
-  - Slots: `HEAD`, `CAPE`, `NECK`, `WEAPON`, `BODY`, `SHIELD`, `LEGS`, `HANDS`, `FEET`, `RING`, `AMMO`.
-  - Equipping items automatically manages stat modifiers and inventory slot swapping.
-- **Item Definitions (`Item`, `ItemEquipmentData`, `ItemManager`)**: JSON-driven item database (`item-defs.json`) providing names, descriptions, values, stacking rules, equipment slot mappings, and sprite IDs.
-
-### Drop Tables & Ground Items
-- **Weighted Drop System (`DropTable`, `NPCDropTable`, `DropItem`, `DropRarity`)**:
-  - Tiered rarity probabilities: `ALWAYS` (100%), `COMMON` (1/16), `UNCOMMON` (1/64), `RARE` (1/256), `VERY_RARE` (1/1024).
-  - Automatically rolls on monster defeat and spawns items into the world.
-- **Ground Items (`GroundItem`, `GroundItemManager`)**: Renders dropped loot in world space with interaction options (`Pick Up`, `Examine`).
-
-### World, Regions & Map Loader
-- **Map Decoding (`PngMapLoader`, `TileColorRegistry`)**:
-  - Reads color-coded PNG map files to construct 2D tilemaps.
-  - Landscape image: decodes RGB pixel values to terrain tiles (grass, water, dirt, sand, stone).
-  - Object map image: decodes RGB pixel values into interactive `GameObject` instances (trees, rocks, bushes, scenery).
-- **Regions (`Regions`, `TutorialIsland`)**: Structured multi-region architecture using unique asset UUIDs for landscape and object map definitions.
-
-### UI & HUD Framework
-- **UIManager & HUDs (`UIManager`, `HUD`)**:
-  - `TopHUD`: Displays current date/time, engine FPS, and connection/game status.
-  - `BottomHUD`: Quick navigation switching between active inventory views, skill tabs, equipment, audio settings, and logout.
-  - `InventoryHUD`: 28-slot visual grid with quantity overlays.
-  - `EquipmentHUD`: Visual character equipment layout.
-  - `SkillsHUD`: Comprehensive grid displaying skill levels, experience values, and level progress tooltips.
-  - `AudioHUD`: Master volume sliders and music track selection.
-  - `ContextMenu`: Right-click contextual dropdown menus for world entities, objects, ground items, and inventory slots.
-  - `DialogueInterface`: Speech boxes, character dialogue prompts, and interactive choice buttons.
-
-### Audio & Asset Pipeline
-- **Sound & Music (`AssetManager`, `MusicTrack`, `SoundEffect`)**:
-  - BGM track streaming (tracks include *Autumn Voyage*, *Harmony*, *Newbie Melody*, *Scape Main*, *Wander*).
-  - Sound effect triggers for clicks, combat hits, and gathering actions.
-  - Volume control settings saved with the player profile.
-
----
-
-## Package Architecture (`src/main/java`)
-
-```
-dev.midnightcoder
-├── Main.java                               # Application bootstrap & entry point
-└── rpg
-    ├── MidnightRPG.java                    # Core game implementation & scene controller
-    │
-    ├── assets                              # Asset loading and cache decoders
-    │   ├── AssetManager.java               # Global asset manager (sprites, audio, defs)
-    │   ├── CacheDefinition.java            # Cache metadata constants
-    │   ├── PngMapLoader.java               # PNG image-to-tilemap decoder
-    │   ├── audio                           # Sound effects and music track definitions
-    │   │   ├── MusicTrack.java
-    │   │   └── SoundEffect.java
-    │   └── tiles                           # Tile loader and RGB color mapping
-    │       ├── TileColor.java
-    │       ├── TileColorRegistry.java
-    │       └── TileLoader.java
-    │
-    ├── content                             # In-game skills and gameplay mechanics
-    │   └── skills
-    │       ├── DepletedResource.java       # Responding resource tracker
-    │       ├── SkillingAction.java         # Base tick-action skilling handler
-    │       ├── mining                      # Mining actions, pickaxes, and rock definitions
-    │       │   ├── MiningAction.java
-    │       │   ├── PickaxeType.java
-    │       │   └── RockType.java
-    │       └── woodcutting                 # Woodcutting actions, hatchets, and tree definitions
-    │           ├── ChoppingAction.java
-    │           ├── Hatchet.java
-    │           └── TreeType.java
-    │
-    ├── dialogue                            # Branching dialogue engine
-    │   ├── Dialogue.java                   # Dialogue definition
-    │   ├── DialogueBuilder.java            # Fluent dialogue creation
-    │   ├── DialogueManager.java            # Active session manager
-    │   ├── DialogueRepository.java         # Dialogue registry
-    │   ├── DialogueSession.java            # Runtime session state
-    │   └── frame                           # Frame types (Player, NPC, Choice, Item, Message, End)
-    │
-    ├── drop                                # Loot drop tables & probability calculations
-    │   ├── DropItem.java
-    │   ├── DropManager.java
-    │   ├── DropRarity.java
-    │   ├── DropTable.java
-    │   └── NPCDropTable.java
-    │
-    ├── entity                              # Base entity & world object system
-    │   ├── Entity.java                     # Base entity class
-    │   ├── combat                          # Combat controllers & damage formulas
-    │   │   ├── Combat.java
-    │   │   ├── CombatStats.java
-    │   │   ├── Hitsplat.java
-    │   │   ├── HitsplatType.java
-    │   │   ├── NpcCombat.java
-    │   │   └── PlayerCombat.java
-    │   ├── item                            # Ground item entities in the world
-    │   │   ├── GroundItem.java
-    │   │   └── GroundItemManager.java
-    │   ├── mob                             # Mobs, movement, animations, and avatars
-    │   │   ├── Mob.java
-    │   │   ├── PlayerAvatar.java
-    │   │   ├── npc                         # NPCs, monster definitions, and AI behaviors
-    │   │   │   ├── NPC.java
-    │   │   │   ├── NpcDefinition.java
-    │   │   │   ├── NpcManager.java
-    │   │   │   ├── NpcMovement.java
-    │   │   │   ├── behaviors/              # Wander, Aggressive, Passive, Combat, Dialogue
-    │   │   │   ├── impl/                   # Pokey
-    │   │   │   └── monster/                # Monster base and implementations (Chicken, Golem, Faery)
-    │   │   └── player                      # Player entity, profiles, and level handlers
-    │   │       ├── Player.java
-    │   │       ├── PlayerLevelHandler.java
-    │   │       ├── PlayerMovement.java
-    │   │       └── PlayerProfile.java
-    │   ├── object                          # World interactables (trees, rocks, bushes)
-    │   │   ├── GameObject.java
-    │   │   ├── ObjectDefinition.java
-    │   │   ├── ObjectManager.java
-    │   │   └── impl/                       # Bush, BerryBush, RockObject, TreeObject
-    │   └── skill                           # Player skill definitions and skill set
-    │       ├── Skill.java
-    │       ├── SkillSet.java
-    │       ├── SkillSlot.java
-    │       └── SkillType.java
-    │
-    ├── inventory                           # Inventory and equipment container management
-    │   ├── container
-    │   │   ├── Backpack.java               # 28-slot player inventory container
-    │   │   └── Equipment.java              # Player equipment container
-    │   ├── EquipmentManager.java
-    │   ├── EquipmentSlot.java              # Gear slots (Head, Weapon, Shield, etc.)
-    │   └── Inventory.java                  # Container interface
-    │
-    ├── item                                # Item models, definitions, and metadata
-    │   ├── Item.java
-    │   ├── ItemDefinition.java
-    │   ├── ItemEquipmentData.java
-    │   └── ItemManager.java
-    │
-    ├── scene                               # Game screens and transition manager
-    │   ├── GameStartMode.java              # NEW_GAME vs. LOAD_GAME
-    │   ├── Scene.java
-    │   ├── SceneManager.java
-    │   └── impl
-    │       ├── GameScreen.java             # Main gameplay viewport & HUD compositor
-    │       └── LoginScreen.java            # Main menu & title screen
-    │
-    ├── ui                                  # UI rendering, HUDs, and interactive widgets
-    │   ├── UIManager.java
-    │   ├── hud                             # Top HUD, Bottom Nav, Volume Controls
-    │   ├── interfaces                      # Backpack HUD, Equipment HUD, Skills HUD, Audio HUD
-    │   ├── menu                            # Right-click Context Menus & Action Items
-    │   └── slot                            # Item and Skill visual slots
-    │
-    ├── util                                # Global ID constants and helper utilities
-    │   ├── ItemId.java                     # Item ID constants
-    │   ├── NpcId.java                      # NPC ID constants
-    │   ├── ObjectId.java                   # Object ID constants
-    │   ├── MenuActionable.java             # Context menu interaction interface
-    │   └── TextUtils.java                  # Text layout and formatting utilities
-    │
-    └── world                               # World definitions and map instantiation
-        ├── Regions.java                    # Region landscape and object map GUIDs
-        └── TutorialIsland.java             # Tutorial Island map implementation
-```
-
----
-
-## Resource Structure (`src/main/resources`)
-
-The `src/main/resources` folder contains game assets loaded during startup:
-
-```
-src/main/resources
-├── audio/
-│   ├── music/                              # Background music tracks (.wav / .ogg)
-│   └── sfx/                                # Sound effect audio files
-├── items/
-│   └── item-defs.json                      # Definitions for all items (names, values, sprites, slots)
-├── login/                                  # Login screen backgrounds, buttons, and branding
-├── objects/
-│   └── object-defs.json                    # Definitions for interactive objects (examine text, solid flag)
-├── sprites/
-│   ├── avatars/                            # Player character customization layers
-│   ├── mobs/                               # Monster sprite sheets
-│   ├── npcs/                               # NPC sprite sheets
-│   └── player/                             # Base player movement sprites
-├── texture/                                # Environment tilesets and terrain textures
-├── ui/                                     # UI frames, icons, navigation buttons, and health bars
-└── world/                                  # Region PNG landscape and object map images
-```
-
----
-
-## Controls & Keybindings
-
-| Input | Action |
+| Module | What it is |
 | :--- | :--- |
-| `W` / `Up Arrow` | Move North |
-| `S` / `Down Arrow` | Move South |
-| `A` / `Left Arrow` | Move West |
-| `D` / `Right Arrow` | Move East |
-| `Shift` (Hold) | Sprint / Run Mode |
-| `Left Mouse Click` | Primary Interaction / Move / Select UI Button / Dialogue Progress |
-| `Right Mouse Click` | Open Context Menu (Examine, Talk-To, Attack, Chop, Mine, Pick Up) |
-| `Esc` | Close Active UI Windows / Cancel Menu |
+| *(root)* | The game itself: rendering, input and UI, talking to the server |
+| `MidnightEngine` | The 2D engine the game is built on: window, game loop, input, UI components |
+| `midnight-shared` | The network protocol both sides speak: every packet and how it's encoded |
+| `midnight-server` | The game server: logins, the world, combat, items, chat; accounts kept in SQLite |
+| `midnight-cache` | Reads the game's data from `midnight_cache/cache.db`: items, NPCs, maps, sprites |
+| `midnight-cache-tool` | A JavaFX tool for editing the cache |
+| `midnight-bots` | Load-testing bots that log many accounts in and walk them around |
 
----
+`network-roadmap.md` describes how the game was moved onto the server, and the checks the server makes.
 
-## Prerequisites & Getting Started
+## What you need
 
-### Prerequisites
-- **Java Development Kit (JDK)**: Java 25 or higher with preview features enabled if applicable.
-- **Gradle**: Gradle 8+ (or use the included `gradlew` / `gradlew.bat` wrapper).
+- **Java 25** (a JDK to build; a JDK or JRE to play). Gradle isn't needed: use the wrapper, `gradlew.bat` on Windows
+  or `./gradlew` elsewhere. The commands below are written as `gradlew`.
+- **Friends** who only play need Java 25 and the game's jar, nothing else.
 
-### Building the Project
-To compile all source files and verify the build:
+## Running it on your own machine
 
-```bash
-# On Windows (PowerShell / Command Prompt):
-.\gradlew.bat build
+### 1. Make a certificate (once)
 
-# On Linux / macOS:
-./gradlew build
+The game and server talk over TLS, so the server needs a certificate and its key. For playing on one machine, a
+self-signed one will do:
+
+```
+gradlew :midnight-server:devCertificate
 ```
 
-### Running the Game
-To launch MidnightRPG:
+It writes `config/tls/dev-cert.pem` and `config/tls/dev-key.pem`, kept out of git. **Never commit or share the key**
+(`dev-key.pem`). If friends will connect too, make it with your address instead: see
+[Playing with friends](#playing-with-friends).
 
-```bash
-# On Windows:
-.\gradlew.bat run
+The task won't replace a certificate that's already there, as games that trust the old one would be locked out. To
+make a new one, delete `config/tls` first.
 
-# On Linux / macOS:
-./gradlew run
+### 2. Start the server
+
+```
+gradlew :midnight-server:run
 ```
 
-### Running Tests
-To run unit and integration tests:
+It reads `config/server.properties` and is ready when it logs `Listening on <host>:43594`. The accounts database
+(`data/accounts.db`) is made on first start. Every player's progress is saved each minute, and when they log out.
 
-```bash
-# On Windows:
-.\gradlew.bat test
+**To stop it**, press **Ctrl+C** in its window. Everyone still playing is told the server is shutting down and is
+saved before it exits. Closing the window or killing the process skips that; progress since the last minute's save
+is lost.
 
-# On Linux / macOS:
-./gradlew test
+### 3. Start the game
+
+In another window:
+
+```
+gradlew :run
 ```
 
----
+Note the colon: `gradlew run` on its own would start every module's `run` task, the server and bots included.
+You can also run `src/main/java/dev/midnightcoder/Main.java` from your IDE, with the project folder as the working
+directory.
 
-## Constants & Identifiers Reference
+The game reads `config/client.properties`, which points at `127.0.0.1`, registers or logs you in, and keeps your
+saves in `saves/`. To play two characters on one machine, give the second game its own saves folder:
 
-For easy reference during development and modding, standard constants are declared in `dev.midnightcoder.rpg.util`:
+```
+gradlew :run -Psaves=./saves/second
+```
 
-### Key Item IDs (`ItemId`)
-| ID | Constant | ID | Constant |
-| :--- | :--- | :--- | :--- |
-| `0` | `HEALTH_POTION` | `12` | `COPPER_ORE` |
-| `1` | `EMPTY_VIAL` | `13` | `TIN_ORE` |
-| `2` | `WOODEN_STAFF` | `14` | `IRON_ORE` |
-| `3` | `IRON_SWORD` | `15` | `COAL` |
-| `4` | `STONE_HATCHET` | `16` | `MITHRIL_ORE` |
-| `5` | `IRON_HATCHET` | `17` | `BRONZE_BAR` |
-| `6` | `STEEL_HATCHET` | `18` | `IRON_BAR` |
-| `7` | `STONE_PICKAXE` | `19` | `STEEL_BAR` |
-| `8` | `IRON_PICKAXE` | `20` | `MITHRIL_BAR` |
-| `9` | `STEEL_PICKAXE` | `21` | `OAK_LOGS` |
-| `10` | `NORMAL_LOGS` | `22` | `MAPLE_LOGS` |
-| `11` | `STONE` | `23` | `WILLOW_LOGS` |
+## Playing with friends
 
-### Key NPC IDs (`NpcId`)
-| ID | Constant | Description |
-| :--- | :--- | :--- |
-| `0` | `POKEY` | Guide NPC on Tutorial Island with interactive dialogue |
-| `1` | `CHICKEN` | Passive farm animal mob |
-| `2` | `STONE_GOLEM` | Hostile stone creature |
-| `3` | `OCEANFAERY` | Mystical ocean fairy entity |
+You run the server and play locally as above, while friends connect to your public IP from their own computers.
 
-### Key Object IDs (`ObjectId`)
-| ID | Constant | ID | Constant |
-| :--- | :--- | :--- | :--- |
-| `0` | `STONE_ROCK` | `12` | `BUSHES` |
-| `1` | `COPPER_ROCK` | `13` | `BUSHES_BERRY` |
-| `2` | `TIN_ROCK` | `14` | `NORMAL_TREE` |
-| `3` | `IRON_ROCK` | `15` | `OAK_TREE` |
-| `4` | `COAL_ROCK` | `16` | `MAPLE_TREE` |
-| `5` | `MITHRIL_ROCK` | `17` | `WILLOW_TREE` |
-| `6`–`11` | `NORMAL_TREE_STUMP` variants | | |
+```
+ your game ──► 127.0.0.1:43594 ─┐
+                                ├──► server listening on 0.0.0.0:43594
+ friends ──► <public IP>:43594 ─┘     (through your router's port forward)
+```
+
+### 1. Let the server listen on every address
+
+In `config/server.properties`:
+
+```
+host=0.0.0.0
+```
+
+The server then takes connections from this machine and from the internet on the same port. It can't listen on your
+public IP itself: that address belongs to your router, not your PC.
+
+### 2. Make a certificate that covers your public IP
+
+The game checks that the server's certificate names the address it connected to. The certificate must name both
+`127.0.0.1` (for you) and your public IP (for friends):
+
+```
+gradlew :midnight-server:devCertificate -PserverHost=<your public IP>
+```
+
+It always covers `localhost` and `127.0.0.1`, plus the address you give. Delete `config/tls` first if a certificate
+is already there. Your IP is only passed on the command line, so it's never written into the repository.
+
+### 3. Build the game for your friends
+
+```
+gradlew clientJar -PserverHost=<your public IP>
+```
+
+This makes **`build/beta/Midnight RPG (Beta).jar`**: the game, everything it needs, your address and the server's
+certificate (never its key), all in one file. Add `-PserverPort=<port>` if you don't use 43594. Build it again
+whenever you make a new certificate, as the jar carries a copy.
+
+### 4. Open the way in
+
+- **Router:** forward TCP port **43594** to this PC's local address (such as `192.168.1.20`). Your router's admin
+  page has a "port forwarding" or "virtual server" section.
+- **Windows Firewall:** allow Java when it asks the first time the server starts, or add an inbound rule for TCP 43594.
+
+### 5. Play
+
+1. Start the server: `gradlew :midnight-server:run`.
+2. Start your own game: `gradlew :run`. It connects to `127.0.0.1` as before.
+3. Send friends the jar. They install Java 25, then double-click it or run:
+
+   ```
+   java -jar "Midnight RPG (Beta).jar"
+   ```
+
+   On first start the game downloads its data from your server. Its data and saves are kept in the folder it's run
+   from, so keep the jar in a folder of its own.
+
+### Things to know
+
+- **When your public IP changes**, friends can't connect until you repeat steps 2 and 3 and send the new jar. Your
+  own game keeps working. A dynamic DNS name (such as one from DuckDNS or No-IP) that follows your IP avoids this:
+  pass the name instead of the IP to both commands.
+- **Testing the friends' jar on your own PC** goes out to your public IP and back, which many routers don't allow.
+  It may fail at home and still work for your friends.
+- **A friend can point the jar elsewhere** with a `config/client.properties` beside it, which overrides the built-in
+  settings. Its `server.trustedCertificate` must name a certificate file next to it.
+- **Limits per address:** each address may have 4 connections open and try 10 logins a minute. Friends on one
+  network share an address. Raise `connections.perAddress` and `login.attemptsPerMinute` in
+  `config/server.properties` if needed.
+- **One login per account:** an account can be logged in once at a time. If a connection drops, the character stays
+  in the world for 30 seconds and the game reconnects on its own.
+
+## Load testing
+
+With the server running, and its per-address limits raised for this machine:
+
+```
+set MIDNIGHT_BOT_PASSWORD=<a password for the bot accounts>
+gradlew :midnight-bots:run --args="50"
+```
+
+On Linux or macOS, use `export` instead of `set`. The bots, named `bot1`, `bot2` and so on, register (or log in on
+later runs), walk around Tutorial Island, and report every ten seconds. The server logs its own summary each minute.
+
+## Tests
+
+```
+gradlew test
+```
+
+Runs every module's tests, including ones that start a real server on a random port.
+
+## Troubleshooting
+
+| What you see | What to do |
+| :--- | :--- |
+| `Can't load the server's certificate` in the game, or the server won't start, naming `dev-cert.pem` | Make the certificate: step 1 above, or step 2 of Playing with friends. |
+| The server says `Cannot assign requested address` | `host` in `config/server.properties` names an address this PC doesn't have. Use `0.0.0.0`. |
+| Friends get "couldn't connect" or time out | Check the port forward and the firewall, and that the jar was built with your current public IP. |
+| Friends connect but the game refuses the server's certificate | The certificate doesn't name the address they connected to. Remake it with that address (step 2), rebuild the jar (step 3), and restart the server. |
+| "That account is already logged in." | The account is in the game elsewhere, or its character is still waiting after a dropped connection; try again in 30 seconds. |
+| "Too many login attempts." | Ten logins a minute from one address; wait a minute, or raise `login.attemptsPerMinute`. |
