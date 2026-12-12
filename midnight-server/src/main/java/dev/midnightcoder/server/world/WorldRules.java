@@ -13,6 +13,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.BiConsumer;
 
 /**
@@ -46,6 +47,11 @@ public final class WorldRules<K> {
 
     public void leave(K key) {
         players.remove(key);
+    }
+
+    /** @return where the player is, if they are in the world */
+    public Optional<Presence> presence(K key) {
+        return Optional.ofNullable(players.get(key));
     }
 
     /** Puts the player on the tile, or the nearest they can stand on; a region that doesn't exist is ignored. */

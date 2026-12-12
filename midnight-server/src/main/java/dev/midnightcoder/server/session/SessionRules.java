@@ -6,6 +6,7 @@ import dev.midnightcoder.server.cache.CacheTransfer;
 import dev.midnightcoder.server.cache.ServerCache;
 import dev.midnightcoder.server.item.ItemDefinitions;
 import dev.midnightcoder.server.item.ItemRules;
+import dev.midnightcoder.server.item.NpcLoot;
 import dev.midnightcoder.server.world.ServerWorld;
 import dev.midnightcoder.server.world.WorldRules;
 import dev.midnightcoder.shared.net.ClientPacket;
@@ -16,6 +17,7 @@ import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 import java.util.Optional;
+import java.util.Random;
 
 /**
  * What the server does with each packet in each state, run on the game thread.
@@ -44,13 +46,13 @@ public final class SessionRules {
     private final ItemRules<Session> items;
 
     public SessionRules(ServerConfig.Timeouts timeouts, ServerCache cache, Accounts accounts, ServerWorld world,
-                        ItemDefinitions itemDefinitions) {
+                        ItemDefinitions itemDefinitions, NpcLoot loot) {
         this.timeouts = timeouts;
         this.cache = cache;
         this.accounts = accounts;
         this.logins = new LoginRules(accounts);
         this.world = new WorldRules<>(world);
-        this.items = new ItemRules<>(itemDefinitions);
+        this.items = new ItemRules<>(itemDefinitions, loot, new Random());
     }
 
     public void handle(Session session, ClientPacket packet, long nowNanos) {
@@ -72,6 +74,14 @@ public final class SessionRules {
             }
             case ClientPacket.WalkRoute walk when session.state() == SessionState.IN_GAME -> world.walk(session, walk);
             case ClientPacket.Place place when session.state() == SessionState.IN_GAME -> world.place(session, place);
+            case ClientPacket.DropItem drop when session.state() == SessionState.IN_GAME ->
+                world.presence(session).ifPresent(presence -> items.drop(session, presence, drop));
+            case ClientPacket.TakeGroundItem take when session.state() == SessionState.IN_GAME -> items.take(session, take);
+            case ClientPacket.Equip equip when session.state() == SessionState.IN_GAME -> items.equip(session, equip);
+            case ClientPacket.Unequip unequip when session.state() == SessionState.IN_GAME -> items.unequip(session, unequip);
+            case ClientPacket.ItemsChanged claim when session.state() == SessionState.IN_GAME -> items.claim(session, claim);
+            case ClientPacket.NpcKilled kill when session.state() == SessionState.IN_GAME ->
+                world.presence(session).ifPresent(presence -> items.killed(session, presence, kill));
             case ClientPacket.Logout _ when session.state() == SessionState.IN_GAME -> {
                 world.leave(session);
                 keepItems(session);
@@ -112,9 +122,11 @@ public final class SessionRules {
         items.leave(session).ifPresent(owned -> accounts.saveItems(owned.accountId(), owned.items().stored()));
     }
 
-    /** Steps every walking player on by a tile. */
+    /** Steps every walking player on by a tile, then moves their items on and tells them what changed. */
     public void tick() {
         world.tick();
+        items.tick(world::presence);
+        items.sync(world::presence, Session::send);
     }
 
     /** Tells each player in the world where they and those around them stand, if that changed. */

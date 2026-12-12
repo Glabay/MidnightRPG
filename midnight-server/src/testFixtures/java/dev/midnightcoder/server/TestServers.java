@@ -1,6 +1,7 @@
 package dev.midnightcoder.server;
 
 import dev.midnightcoder.server.net.DevCertificate;
+import dev.midnightcoder.shared.item.ItemId;
 import dev.midnightcoder.shared.item.StarterPack;
 import dev.midnightcoder.shared.world.TilePoint;
 
@@ -42,6 +43,8 @@ public final class TestServers {
     public static final TilePoint SPAWN = new TilePoint(6, 6);
     public static final TilePoint POND = new TilePoint(3, 3);
     public static final TilePoint ROCK = new TilePoint(8, 8);
+    /** Lives in the west region, at (5, 5), and always drops three coins. */
+    public static final int COW = 1;
     private static final int GRASS = 0xFF00FF00;
     private static final int WATER = 0xFF0000FF;
     private static final int COPPER_ROCK = 0xFFA2A2A2;
@@ -69,9 +72,15 @@ public final class TestServers {
              var statement = connection.createStatement()) {
             writeItems(connection);
             statement.execute("CREATE TABLE npcs (id INTEGER PRIMARY KEY, name TEXT)");
-            statement.execute("INSERT INTO npcs VALUES (1, 'Cow')");
-            statement.execute("CREATE TABLE npc_drops (id INTEGER PRIMARY KEY, npc_id INTEGER, item_id INTEGER)");
-            statement.execute("INSERT INTO npc_drops VALUES (1, 1, 1)");
+            statement.execute("INSERT INTO npcs VALUES (%d, 'Cow')".formatted(COW));
+            statement.execute("""
+                CREATE TABLE npc_drops (id INTEGER PRIMARY KEY, npc_id INTEGER, item_id INTEGER, rarity TEXT,
+                min_amount INTEGER, max_amount INTEGER, weight INTEGER)""");
+            statement.execute("INSERT INTO npc_drops VALUES (1, %d, %d, 'ALWAYS', 3, 3, 1)".formatted(COW, ItemId.COINS));
+            statement.execute("""
+                CREATE TABLE npc_spawns (id INTEGER PRIMARY KEY, region_id INTEGER, npc_id INTEGER, tile_x INTEGER,
+                tile_y INTEGER, wander INTEGER, dialogue_id TEXT)""");
+            statement.execute("INSERT INTO npc_spawns VALUES (1, %d, %d, 5, 5, 1, '')".formatted(WEST_REGION, COW));
             statement.execute("CREATE TABLE maps (id TEXT PRIMARY KEY, png_data BLOB)");
             try (var insert = connection.prepareStatement("INSERT INTO maps VALUES ('island', ?)")) {
                 insert.setBytes(1, blob);
