@@ -2,8 +2,10 @@ package dev.midnightcoder.cache.editors;
 
 import dev.midnightcoder.cache.CacheManager;
 import dev.midnightcoder.cache.model.RegionDefinition;
+import dev.midnightcoder.cache.regions.RegionWindow;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
 
@@ -36,8 +38,15 @@ public class RegionEditor implements Editor {
             EditorFields.integer("Grid Y", def.getGridY(), def::setGridY),
             EditorFields.checkBox("Connected to neighbours", def.isConnected(), def::setConnected),
             EditorFields.integer("Arrival tile X", def.getSpawnX(), def::setSpawnX),
-            EditorFields.integer("Arrival tile Y", def.getSpawnY(), def::setSpawnY)
+            EditorFields.integer("Arrival tile Y", def.getSpawnY(), def::setSpawnY),
+            paintButton(def, cacheManager)
         );
+    }
+
+    private Button paintButton(RegionDefinition def, CacheManager cacheManager) {
+        var button = new Button("Paint this region");
+        button.setOnAction(_ -> RegionWindow.open(root.getScene().getWindow(), def, cacheManager));
+        return button;
     }
 
     private static boolean isCachedMap(CacheManager cacheManager, String value) {

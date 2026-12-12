@@ -36,6 +36,8 @@ class RegionDraftTest {
 
         var draft = RegionDraft.load(region, maps);
         draft.layer(TileLayer.OBJECT).set(new Cell(3, 2), TREE);
+        draft.moveArrival(new Cell(1, 2));
+        assertEquals(0, region.getSpawnX(), "The region keeps its arrival tile until the draft is written");
         draft.writeTo(maps);
 
         var again = RegionDraft.load(region, maps);
@@ -44,6 +46,7 @@ class RegionDraftTest {
         assertEquals(TREE, again.layer(TileLayer.OBJECT).get(new Cell(3, 2)));
         assertEquals(MapLayer.EMPTY, again.layer(TileLayer.OBJECT).get(new Cell(0, 0)));
         assertEquals(GRASS, again.layer(TileLayer.GROUND).get(new Cell(1, 1)));
+        assertEquals(new Cell(1, 2), again.arrival());
     }
 
     @Test

@@ -20,6 +20,7 @@ public final class RegionDraft {
     private final RegionDefinition region;
     private final MapLayer ground;
     private final MapLayer objects;
+    private Cell arrival;
 
     public RegionDraft(RegionDefinition region, MapLayer ground, MapLayer objects) {
         if (ground.width() != objects.width() || ground.height() != objects.height()) {
@@ -29,6 +30,7 @@ public final class RegionDraft {
         this.region = region;
         this.ground = ground;
         this.objects = objects;
+        this.arrival = new Cell(region.getSpawnX(), region.getSpawnY());
     }
 
     /** Reads the region's maps from the cache's maps. */
@@ -38,10 +40,12 @@ public final class RegionDraft {
         return new RegionDraft(region, ground, objects);
     }
 
-    /** Writes both maps back into the cache's maps. */
+    /** Writes both maps back into the cache's maps, and the arrival tile into the region. */
     public void writeTo(List<MapDefinition> maps) throws IOException {
         find(maps, region.getLandscapeMapId(), "ground").setPngData(ground.png());
         find(maps, region.getObjectMapId(), "object").setPngData(objects.png());
+        region.setSpawnX(arrival.x());
+        region.setSpawnY(arrival.y());
     }
 
     private static MapDefinition find(List<MapDefinition> maps, String id, String which) throws IOException {
@@ -68,14 +72,13 @@ public final class RegionDraft {
     }
 
     public Cell arrival() {
-        return new Cell(region.getSpawnX(), region.getSpawnY());
+        return arrival;
     }
 
-    /** Moves where players arrive, if the tile is on the map. */
+    /** Moves where players arrive, if the tile is on the map; the region takes it when the draft is written. */
     public void moveArrival(Cell cell) {
         if (ground.contains(cell)) {
-            region.setSpawnX(cell.x());
-            region.setSpawnY(cell.y());
+            arrival = cell;
         }
     }
 }
