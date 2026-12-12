@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.entity.combat;
+package dev.midnightcoder.rpg.ui;
 
 import dev.midnightcoder.engine.renderer.Renderer;
 

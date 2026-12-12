@@ -19,6 +19,8 @@ import java.awt.*;
 public abstract class Inventory extends UIPanel  {
     protected final Logger log = LoggerFactory.getLogger(this.getClass());
     protected final Player player;
+    /** The side panel showing now: opening one closes whichever was open. */
+    private static Inventory open;
 
     protected Font font;
     protected Color fontColor;
@@ -49,16 +51,11 @@ public abstract class Inventory extends UIPanel  {
 
     @Override
     public UIPanel display() {
-        var curUi = player.getCurrentInventoryView();
-        if (curUi != null && curUi != this)
-            curUi.visible = false;
+        if (open != null && open != this)
+            open.visible = false;
 
         super.display();
-
-        if (this.isVisible())
-            player.setCurrentInventoryView(this);
-        else
-            player.setCurrentInventoryView(null);
+        open = isVisible() ? this : null;
 
         return this;
     }

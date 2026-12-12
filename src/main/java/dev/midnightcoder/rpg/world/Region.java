@@ -1,12 +1,9 @@
 package dev.midnightcoder.rpg.world;
 
 import dev.midnightcoder.cache.model.RegionDefinition;
-import dev.midnightcoder.engine.renderer.camera.Camera2D;
 import dev.midnightcoder.engine.util.Vec2i;
-import dev.midnightcoder.engine.window.WindowConfig;
 import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.engine.world.tile.CollisionFlag;
-import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.GameServices;
 import dev.midnightcoder.rpg.assets.PngMapLoader;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
@@ -49,8 +46,6 @@ public class Region extends GameMap {
         mapWidth = tileMap.width;
         mapHeight = tileMap.height;
         collisionMap = buildCollisionMap();
-        camera = new Camera2D(WindowConfig.getWindowWidth(), WindowConfig.getWindowHeight(),
-            mapWidth * Tile.TILE_SIZE, mapHeight * Tile.TILE_SIZE);
 
         var factory = new NpcFactory(context, gameServices);
         for (var spawn : gameServices.cacheReader().getNpcSpawns(definition.getId())) {

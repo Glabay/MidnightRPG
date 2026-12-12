@@ -4,8 +4,6 @@ import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.engine.renderer.camera.Camera2D;
 import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.client.scene.MobView;
-import dev.midnightcoder.rpg.entity.combat.HealthBar;
-import dev.midnightcoder.rpg.entity.combat.Hitsplat;
 import dev.midnightcoder.rpg.util.GameTick;
 import dev.midnightcoder.rpg.world.EntityRef;
 import dev.midnightcoder.rpg.world.RegionEvent;

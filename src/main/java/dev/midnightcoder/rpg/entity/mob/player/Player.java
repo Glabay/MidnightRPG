@@ -1,22 +1,16 @@
 package dev.midnightcoder.rpg.entity.mob.player;
 
-import dev.midnightcoder.rpg.assets.CacheImages;
 import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.entity.combat.CombatTimer;
 import dev.midnightcoder.rpg.content.tutorial.TutorialProgress;
-import dev.midnightcoder.engine.entity.Direction;
-import dev.midnightcoder.engine.renderer.Renderer;
-import dev.midnightcoder.engine.renderer.graphics.TextureFactory;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.rpg.GameServices;
 import dev.midnightcoder.rpg.content.skills.SkillingAction;
-import dev.midnightcoder.rpg.content.skills.SkillingIndicator;
 import dev.midnightcoder.rpg.entity.combat.CombatBonuses;
 import dev.midnightcoder.rpg.entity.combat.CombatStats;
 import dev.midnightcoder.rpg.entity.combat.PlayerCombat;
 import dev.midnightcoder.rpg.entity.mob.Mob;
-import dev.midnightcoder.rpg.entity.mob.PlayerAvatar;
 import dev.midnightcoder.rpg.entity.mob.TileMotion;
 import dev.midnightcoder.rpg.entity.skill.SkillSet;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
@@ -27,7 +21,6 @@ import dev.midnightcoder.rpg.item.EquipmentSlot;
 import dev.midnightcoder.rpg.item.Item;
 import dev.midnightcoder.rpg.item.WearRequirement;
 import dev.midnightcoder.rpg.save.SavedProfile;
-import dev.midnightcoder.rpg.ui.interfaces.Inventory;
 import dev.midnightcoder.rpg.world.EntityRef;
 import dev.midnightcoder.shared.world.StepRule;
 import dev.midnightcoder.shared.world.TilePoint;
@@ -51,20 +44,18 @@ public class Player extends Mob {
     private static final Logger log = LoggerFactory.getLogger(Player.class);
     private static final int STARTING_HITPOINTS_LEVEL = 10;
 
-    private final PlayerAvatar playerAvatar;
+    private GameMap currentMap;
     private final PlayerProfile profile;
     private final SkillSet skillSet;
     private final Backpack backpack;
     private final Bank bank = new Bank();
     private final CombatTimer combatTimer = new CombatTimer();
     private Runnable respawnHandler;
-    private static final int PLAYER_SPRITE_SHEET = 5;
     private final TutorialProgress tutorialProgress = new TutorialProgress();
     private final Equipment equipment;
     private final Vec2i spawnPosition;
     private final GameServices gameServices;
 
-    private Inventory currentInventoryView;
     /** How far, in tiles, the player can stray from a banker or shopkeeper before their window closes. */
     private static final int WINDOW_STAY_DISTANCE = 3;
     private static final AtomicInteger NEXT_INDEX = new AtomicInteger(1);
@@ -94,7 +85,7 @@ public class Player extends Mob {
         this.gameServices = gameServices;
 
         motion = new TileMotion(TileMotion.fromPixels(spawnPosition.getX(), spawnPosition.getY()));
-        playerAvatar = new PlayerAvatar(spawnPosition, currentMap);
+        this.currentMap = currentMap;
         profile = new PlayerProfile(username);
         skillSet = new SkillSet(this);
         backpack = new Backpack();
@@ -105,15 +96,6 @@ public class Player extends Mob {
         combatStats = new CombatStats(getMaxHealth());
         combat = new PlayerCombat(this, gameServices.cacheReader(), gameServices.projectileManager());
 
-        // load Saved details
-        loadPlayerSettings();
-
-        loadAnimatedFrames();
-        var frames = getAvatar().getAnimatedFrames(Direction.SOUTH);
-        if (frames != null && frames.length > 0) {
-            getAvatar().animatedSprite.setFrames(frames);
-            getAvatar().setAvatarTexture(getAvatar().animatedSprite.getCurrentFrame());
-        }
     }
 
     @Override
@@ -123,17 +105,8 @@ public class Player extends Mob {
             return;
         }
         super.update(delta);
-        playerAvatar.updateHitbox();
-        updateMovement(delta);
+        updateMovement();
         closeWindowIfLeft();
-
-        // Camera follow
-        var targetX = getX() + (getAvatar().getWidth() / 2f);
-        var targetY = getY() + (getAvatar().getHeight() / 2f);
-
-        getAvatar().getCurrentMap()
-            .getCamera()
-            .follow(targetX, targetY);
 
         // Skilling
         if (skillingAction != null) {
@@ -162,25 +135,11 @@ public class Player extends Mob {
         return combatTimer;
     }
 
-    private void updateMovement(double delta) {
+    private void updateMovement() {
         if (motion.isReadyToStep()) {
             planNextStep();
         }
-        motion.update(stepRule()).ifPresent(playerAvatar::face);
-        playerAvatar.setPosition(motion.pixelX(), motion.pixelY());
-        animateWalking(delta);
-    }
-
-    private void animateWalking(double delta) {
-        var sprite = getAvatar().animatedSprite;
-        if (motion.isMoving()) {
-            sprite.update(delta);
-        }
-        else if (animating) {
-            sprite.reset();
-        }
-        animating = motion.isMoving();
-        getAvatar().setAvatarTexture(sprite.getCurrentFrame());
+        motion.update(stepRule());
     }
 
     /**
@@ -251,36 +210,11 @@ public class Player extends Mob {
 
     @Override
     public GameMap getCurrentMap() {
-        return playerAvatar != null ? playerAvatar.getCurrentMap() : null;
-    }
-
-    @Override
-    public void render(Renderer renderer) {
-        playerAvatar.render(renderer);
-        super.render(renderer);
-        renderSkillingIndicator(renderer);
-    }
-
-    private void renderSkillingIndicator(Renderer renderer) {
-        var screen = getScreenPosition();
-        if (skillingAction == null || screen == null || renderer.getGraphics2D() == null) {
-            return;
-        }
-        var itemId = skillingAction.getIconItemId();
-        var icon = itemId < 0 ? null : Item.of(itemId).getIcon();
-        SkillingIndicator.render(renderer.getGraphics2D(), screen.getX() + getWidth() / 2, screen.getY(),
-            icon == null ? null : icon.image(), skillingAction.getCycleProgress());
+        return currentMap;
     }
 
     private void loadDefaults() {
-        playerAvatar.setTexture(TextureFactory.createFromImageFile("/texture/entity/player/wizard/wizard.png"));
-        playerAvatar.getHitbox().setOffset(3, 5);
-        playerAvatar.setHitboxDimension(26, 27);
         skillSet.getSkill(SkillType.HITPOINTS).setLevel(STARTING_HITPOINTS_LEVEL);
-    }
-
-    private void loadAnimatedFrames() {
-        CacheImages.getInstance().walkingFrames(PLAYER_SPRITE_SHEET).forEach(getAvatar()::setAnimatedFrames);
     }
 
     private void loadPlayerSettings() {
@@ -322,7 +256,6 @@ public class Player extends Mob {
 
         // Restore position
         motion.teleport(TileMotion.fromPixels(savedProfile.positionX(), savedProfile.positionY()));
-        playerAvatar.setPosition(motion.pixelX(), motion.pixelY());
 
         // Restore current health
         combatStats.setCurrentHealth(savedProfile.currentHealth());
@@ -349,19 +282,7 @@ public class Player extends Mob {
 
     /// Setters here
 
-    public void setCurrentInventoryView(Inventory inventory) {
-        this.currentInventoryView = inventory;
-    }
-
     /// Getters Below here
-
-    public Inventory getCurrentInventoryView() {
-        return currentInventoryView;
-    }
-
-    public PlayerAvatar getAvatar() {
-        return playerAvatar;
-    }
 
     @Override
     public PlayerCombat getCombat() {
@@ -399,18 +320,6 @@ public class Player extends Mob {
         return equipment;
     }
 
-    public int getX() {
-        return playerAvatar.getX();
-    }
-
-    public int getY() {
-        return playerAvatar.getY();
-    }
-
-    public Vec2i getPosition() {
-        return new Vec2i(playerAvatar.getX(), playerAvatar.getY());
-    }
-
     /** Tells the player's screen what changed in their backpack, equipment, bank, skills and health. */
     public void syncClient() {
         containerSync.sync(this);
@@ -444,15 +353,12 @@ public class Player extends Mob {
     }
 
     /**
-     * Puts the player on another map, at a tile, with the camera on them.
+     * Puts the player on another map, at a tile.
      */
     public void moveTo(GameMap map, Vec2i tile) {
-        playerAvatar.moveToMap(map);
+        currentMap = map;
         interaction = null;
         motion.teleport(new TilePoint(tile.getX(), tile.getY()));
-        playerAvatar.setPosition(motion.pixelX(), motion.pixelY());
-        playerAvatar.updateHitbox();
-        map.getCamera().follow(getX() + playerAvatar.getWidth() / 2f, getY() + playerAvatar.getHeight() / 2f);
     }
 
     /**
@@ -467,9 +373,8 @@ public class Player extends Mob {
         if (respawnHandler != null) {
             respawnHandler.run();
         }
-        else if (playerAvatar != null && spawnPosition != null) {
+        else if (spawnPosition != null) {
             motion.teleport(TileMotion.fromPixels(spawnPosition.getX(), spawnPosition.getY()));
-            playerAvatar.setPosition(motion.pixelX(), motion.pixelY());
         }
         if (combatStats != null) {
             combatStats.heal(getMaxHealth(), getMaxHealth());
@@ -485,16 +390,6 @@ public class Player extends Mob {
         if (respawnHandler == null) {
             gameServices.saveManager().saveGame(this);
         }
-    }
-
-    @Override
-    public int getWidth() {
-        return playerAvatar.getWidth();
-    }
-
-    @Override
-    public int getHeight() {
-        return playerAvatar.getHeight();
     }
 
 

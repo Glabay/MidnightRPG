@@ -1,11 +1,9 @@
 package dev.midnightcoder.rpg.entity.object;
 
 import dev.midnightcoder.cache.model.ObjectDefinition;
-import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.engine.world.tile.Tile;
-import dev.midnightcoder.rpg.assets.CacheImages;
 import dev.midnightcoder.rpg.content.skills.firemaking.AddLogsAction;
 import dev.midnightcoder.rpg.content.skills.gathering.GatheringAction;
 import dev.midnightcoder.rpg.content.skills.production.ProductionMenu;
@@ -15,7 +13,6 @@ import dev.midnightcoder.rpg.GameContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.awt.image.BufferedImage;
 
 /**
  * A world object whose appearance and interactions come entirely from its cache definitions:
@@ -35,13 +32,11 @@ public class GameObject extends Entity {
     private final GameMap currentMap;
     private final GameContext context;
     private final ObjectDefinition definition;
-    private final BufferedImage image;
 
     public GameObject(int objectId, GameMap currentMap, Vec2i position, GameContext context) {
         var cacheReader = context.getGameServices().cacheReader();
         this.definition = cacheReader.getObjectDefinition(objectId)
             .orElseThrow(() -> new IllegalArgumentException("Object definition not found in cache: " + objectId));
-        this.image = CacheImages.getInstance().getTextureImage(definition.getTextureId());
         this.currentMap = currentMap;
         this.position = position;
         this.context = context;
@@ -53,19 +48,6 @@ public class GameObject extends Entity {
 
     public Vec2i getPosition() {
         return position;
-    }
-
-    @Override
-    public void render(Renderer renderer) {
-        var screenX = (int) (worldX - currentMap.getCamera().getX());
-        var screenY = (int) (worldY - currentMap.getCamera().getY());
-        renderer.renderImage(image, screenX, screenY, width, height);
-    }
-
-    @Override
-    public boolean contains(int x, int y) {
-        return x >= worldX && x <= worldX + width &&
-               y >= worldY && y <= worldY + height;
     }
 
     @Override
@@ -110,10 +92,6 @@ public class GameObject extends Entity {
 
     public GameMap getCurrentMap() {
         return currentMap;
-    }
-
-    public BufferedImage getImage() {
-        return image;
     }
 
     @Override

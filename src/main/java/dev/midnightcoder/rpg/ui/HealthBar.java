@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.entity.combat;
+package dev.midnightcoder.rpg.ui;
 
 import java.awt.Color;
 import java.awt.Graphics2D;

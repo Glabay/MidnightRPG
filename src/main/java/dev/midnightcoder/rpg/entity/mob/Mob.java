@@ -2,6 +2,7 @@ package dev.midnightcoder.rpg.entity.mob;
 
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.world.GameMap;
+import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.entity.Entity;
 import dev.midnightcoder.rpg.entity.combat.Combat;
 import dev.midnightcoder.rpg.entity.combat.CombatBonuses;
@@ -45,17 +46,6 @@ public abstract class Mob extends Entity {
         return getSkillLevel(SkillType.HITPOINTS);
     }
 
-    /**
-     * @return where the mob's top-left corner is drawn on screen, or {@code null} when it isn't on a map with a camera
-     */
-    public Vec2i getScreenPosition() {
-        var map = getCurrentMap();
-        if (map == null || map.getCamera() == null) {
-            return null;
-        }
-        return new Vec2i((int) (getX() - map.getCamera().getX()), (int) (getY() - map.getCamera().getY()));
-    }
-
     public void applyHit(int damage) {
         if (combatStats != null)
             combatStats.damage(damage);
@@ -94,6 +84,28 @@ public abstract class Mob extends Entity {
 
     public GameMap getCurrentMap() {
         return null;
+    }
+
+    /** @return the left edge, in world pixels, part-way between tiles while stepping */
+    @Override
+    public int getX() {
+        return motion.pixelX();
+    }
+
+    /** @return the top edge, in world pixels, part-way between tiles while stepping */
+    @Override
+    public int getY() {
+        return motion.pixelY();
+    }
+
+    @Override
+    public int getWidth() {
+        return Tile.TILE_SIZE;
+    }
+
+    @Override
+    public int getHeight() {
+        return Tile.TILE_SIZE;
     }
 
     public Vec2i getPosition() {

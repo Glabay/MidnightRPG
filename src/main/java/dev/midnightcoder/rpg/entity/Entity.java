@@ -34,11 +34,6 @@ public abstract class Entity extends EngineEntity {
         return height;
     }
 
-    public boolean contains(int x, int y) {
-        return x >= getX() && x <= getX() + getWidth() &&
-               y >= getY() && y <= getY() + getHeight();
-    }
-
     /**
      * The player chose one of this entity's menu options; by default nothing happens.
      */
@@ -47,7 +42,7 @@ public abstract class Entity extends EngineEntity {
 
     public boolean entityWithinDist(Entity entity, int distance, Player player) {
         var dist = Vec2i.getDistance(
-            new Vec2i(player.getAvatar().getX(), player.getAvatar().getY()),
+            new Vec2i(player.getX(), player.getY()),
             new Vec2i(entity.getX(), entity.getY())
         );
         return dist <= (distance << 5);

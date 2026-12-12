@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.content.skills;
+package dev.midnightcoder.rpg.ui;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;

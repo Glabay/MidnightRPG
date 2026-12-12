@@ -6,7 +6,7 @@ import dev.midnightcoder.engine.renderer.camera.Camera2D;
 import dev.midnightcoder.rpg.assets.CacheImages;
 import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.item.Item;
-import dev.midnightcoder.rpg.content.skills.SkillingIndicator;
+import dev.midnightcoder.rpg.ui.SkillingIndicator;
 import dev.midnightcoder.rpg.world.EntityRef;
 import dev.midnightcoder.shared.world.TilePoint;
 
