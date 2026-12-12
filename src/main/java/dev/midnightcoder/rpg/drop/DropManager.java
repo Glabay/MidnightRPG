@@ -5,8 +5,6 @@ import dev.midnightcoder.rpg.entity.ground.GroundItem;
 import dev.midnightcoder.rpg.entity.ground.GroundItemManager;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.shared.drop.DropItem;
-import dev.midnightcoder.shared.drop.DropRarity;
 import dev.midnightcoder.shared.drop.NPCDropTable;
 import dev.midnightcoder.shared.item.Item;
 import dev.midnightcoder.shared.item.ItemAmount;
@@ -33,20 +31,7 @@ public class DropManager {
      */
     public DropManager(GroundItemManager groundItemManager, List<NpcDropDefinition> drops) {
         this.groundItemManager = groundItemManager;
-        buildTables(drops).values().forEach(this::register);
-    }
-
-    /**
-     * Groups the cache's drop rows into one drop table per NPC.
-     */
-    static Map<Integer, NPCDropTable> buildTables(List<NpcDropDefinition> drops) {
-        var tables = new HashMap<Integer, NPCDropTable>();
-        for (var drop : drops) {
-            var rarity = DropRarity.fromCache(drop.getRarity());
-            var item = DropItem.of(drop.getItemId(), drop.getMinAmount(), drop.getMaxAmount(), drop.getWeight());
-            tables.computeIfAbsent(drop.getNpcId(), NPCDropTable::new).addDrop(rarity, item);
-        }
-        return tables;
+        NPCDropTable.fromCache(drops).values().forEach(this::register);
     }
 
     public void register(NPCDropTable dropTable) {

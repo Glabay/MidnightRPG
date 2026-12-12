@@ -1,6 +1,5 @@
-package dev.midnightcoder.rpg.drop;
+package dev.midnightcoder.shared.drop;
 
-import dev.midnightcoder.shared.drop.DropRarity;
 import dev.midnightcoder.cache.model.NpcDropDefinition;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -10,7 +9,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Unit tests for how {@link DropManager} turns the cache's drop rows into drop tables.
+ * Unit tests for how {@link NPCDropTable#fromCache} turns the cache's drop rows into drop tables.
  *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
@@ -18,8 +17,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-11
  */
-@DisplayName("DropManager Tests")
-class DropManagerTest {
+@DisplayName("NPCDropTable from the cache")
+class NPCDropTableCacheTest {
 
     private static NpcDropDefinition drop(int npcId, int itemId, String rarity, int weight) {
         var drop = new NpcDropDefinition(0);
@@ -33,7 +32,7 @@ class DropManagerTest {
     @Test
     @DisplayName("groups rows into one table per NPC")
     void groupsByNpc() {
-        var tables = DropManager.buildTables(List.of(
+        var tables = NPCDropTable.fromCache(List.of(
             drop(1, 10, "COMMON", 10),
             drop(2, 14, "ALWAYS", 1),
             drop(1, 3, "ULTRA", 1)
@@ -47,7 +46,7 @@ class DropManagerTest {
     @Test
     @DisplayName("keeps each item's weight within its rarity")
     void keepsWeights() {
-        var tables = DropManager.buildTables(List.of(
+        var tables = NPCDropTable.fromCache(List.of(
             drop(1, 10, "COMMON", 10),
             drop(1, 1, "common", 5)
         ));
@@ -57,13 +56,13 @@ class DropManagerTest {
     @Test
     @DisplayName("an NPC with no rows has no table")
     void noRowsNoTable() {
-        assertTrue(DropManager.buildTables(List.of()).isEmpty());
+        assertTrue(NPCDropTable.fromCache(List.of()).isEmpty());
     }
 
     @Test
     @DisplayName("rejects a rarity the game doesn't know instead of treating it as common")
     void rejectsUnknownRarity() {
         var drops = List.of(drop(1, 10, "LEGENDARY", 1));
-        assertThrows(IllegalStateException.class, () -> DropManager.buildTables(drops));
+        assertThrows(IllegalStateException.class, () -> NPCDropTable.fromCache(drops));
     }
 }

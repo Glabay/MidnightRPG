@@ -1,5 +1,6 @@
 package dev.midnightcoder.shared.drop;
 
+import dev.midnightcoder.cache.model.NpcDropDefinition;
 import dev.midnightcoder.shared.item.ItemAmount;
 
 import java.util.*;
@@ -23,6 +24,21 @@ public class NPCDropTable {
         Arrays.stream(DropRarity.values())
             .forEach(rarity ->
                 tables.put(rarity, new DropTable(rarity)));
+    }
+
+    /**
+     * Groups the cache's drop rows into one drop table per NPC.
+     *
+     * @return the tables by NPC id
+     */
+    public static Map<Integer, NPCDropTable> fromCache(List<NpcDropDefinition> drops) {
+        var tables = new HashMap<Integer, NPCDropTable>();
+        for (var drop : drops) {
+            var rarity = DropRarity.fromCache(drop.getRarity());
+            var item = DropItem.of(drop.getItemId(), drop.getMinAmount(), drop.getMaxAmount(), drop.getWeight());
+            tables.computeIfAbsent(drop.getNpcId(), NPCDropTable::new).addDrop(rarity, item);
+        }
+        return tables;
     }
 
     public int getNpcId() {
