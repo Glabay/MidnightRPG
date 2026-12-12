@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.inventory;
+package dev.midnightcoder.shared.inventory;
 
 import dev.midnightcoder.cache.model.ItemDefinition;
 import dev.midnightcoder.shared.combat.CombatType;
