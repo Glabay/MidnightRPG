@@ -34,6 +34,7 @@ import dev.midnightcoder.rpg.item.ItemOptionHandler;
 import dev.midnightcoder.rpg.entity.object.GameObject;
 import dev.midnightcoder.rpg.net.ConnectionFights;
 import dev.midnightcoder.rpg.net.ConnectionItems;
+import dev.midnightcoder.rpg.net.ConnectionSkilling;
 import dev.midnightcoder.rpg.net.ItemSync;
 import dev.midnightcoder.rpg.net.MovementSync;
 import dev.midnightcoder.rpg.net.NpcSync;
@@ -151,6 +152,7 @@ public class GameScreen extends Scene {
         objects = new ObjectSync((objectId, region, tile) -> new GameObject(objectId, region, tile, gameWorld));
         var fights = new ConnectionFights(connection::requestItems);
         player.setServerFights(fights);
+        player.setServerSkilling(new ConnectionSkilling(connection::requestItems));
         ((PlayerCombat) player.getCombat()).sendSettings(fights);
         playerContainers = new PlayerContainers(player, gameServices.cacheReader());
         tutorialOverlay = new TutorialOverlay(scene);
@@ -181,6 +183,7 @@ public class GameScreen extends Scene {
         syncItems();
         connection.takePlayerSync().ifPresent(sync -> {
             movement.receive(sync);
+            player.showServerSkilling(sync.skilling());
             scene.showOthers(sync.regionId(), sync.others());
         });
         if (!(player.getCurrentMap() instanceof Region region)) {
@@ -209,6 +212,7 @@ public class GameScreen extends Scene {
                 case ServerPacket.HealthUpdate health -> player.showHealth(health.health());
                 case ServerPacket.Killed killed -> gameWorld.getTutorial().onEvent(player, new TutorialEvent.Killed(killed.npcId()));
                 case ServerPacket.Died _ -> player.respawn();
+                case ServerPacket.SkillDone done -> skillDone(done);
                 case ServerPacket.GroundItemUpdate ground -> gameServices.groundItemManager().show(ground);
                 case ServerPacket.GameMessage message -> player.sendMessage(message.text());
                 default -> { }
@@ -216,6 +220,19 @@ public class GameScreen extends Scene {
         }
         items.update(playerContainers);
         skills.update(new PlayerExperience(player));
+    }
+
+    /** Tells the tutorial what the server's skilling did, and steps the player off a fire they lit. */
+    private void skillDone(ServerPacket.SkillDone done) {
+        var tutorial = gameWorld.getTutorial();
+        switch (done.kind()) {
+            case GATHERED -> tutorial.onEvent(player, new TutorialEvent.Gathered(done.itemId()));
+            case MADE -> tutorial.onEvent(player, new TutorialEvent.Made(done.itemId()));
+            case FIRE_LIT -> {
+                tutorial.onEvent(player, new TutorialEvent.FireLit());
+                player.stepAside();
+            }
+        }
     }
 
     /** @return how the screen names a mob the server named, if it is shown */

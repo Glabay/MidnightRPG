@@ -1,5 +1,6 @@
 package dev.midnightcoder.rpg.client.scene;
 
+import dev.midnightcoder.rpg.util.GameTick;
 import dev.midnightcoder.cache.CacheReader;
 import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.rpg.assets.CacheImages;
@@ -124,6 +125,8 @@ public final class ClientScene {
             var view = others.computeIfAbsent(other.index(), index -> new PlayerView(index, other.username(), other.tile(), true));
             view.moveTo(other.tile());
             view.setHealth(other.health(), other.maxHealth());
+            var skilling = other.skilling();
+            view.showSkilling(skilling.iconItemId(), GameTick.toUpdates(skilling.cycleTicks()), skilling.cyclesStarted());
         }
     }
 

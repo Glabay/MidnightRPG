@@ -36,7 +36,7 @@ public final class ItemOptionHandler {
             case "wield", "wear", "equip" -> player.equipFromBackpack(slot);
             case "eat", "drink", "consume" -> player.consume(slot, option.strip());
             case "drop" -> drop(player, slot);
-            case "light" -> light(player, item);
+            case "light" -> light(player, slot, item);
             case "fletch" -> make(player, item, SkillType.FLETCHING, option.strip());
             case "craft" -> make(player, item, SkillType.CRAFTING, option.strip());
             case "examine" -> examine(player, item);
@@ -61,7 +61,12 @@ public final class ItemOptionHandler {
         ProductionMenu.open(player, null, recipes, verb, context);
     }
 
-    private void light(Player player, Item item) {
+    private void light(Player player, int slot, Item item) {
+        var server = player.serverSkilling();
+        if (server.isPresent()) {
+            server.get().light(slot, item.getId());
+            return;
+        }
         context.getGameServices().cacheReader().getFireLog(item.getId()).ifPresentOrElse(
             log -> player.startSkilling(new FiremakingAction(player, log, context)),
             () -> player.sendMessage("Nothing interesting happens.")

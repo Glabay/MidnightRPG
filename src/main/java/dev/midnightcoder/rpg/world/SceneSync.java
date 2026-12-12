@@ -5,6 +5,7 @@ import dev.midnightcoder.rpg.entity.ground.GroundItem;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.object.GameObject;
+import dev.midnightcoder.rpg.util.GameTick;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -83,10 +84,12 @@ public final class SceneSync {
 
     private static ClientEvent.PlayerShown shown(Player player) {
         var action = player.getSkillingAction();
+        var server = player.getServerSkillingShown();
         return new ClientEvent.PlayerShown(player.getIndex(), player.getProfile().getUsername(),
             player.getTile().x(), player.getTile().y(), player.getCurrentHealth(), player.getMaxHealth(),
-            action == null ? ClientEvent.PlayerShown.NO_ICON : action.getIconItemId(),
-            action == null ? 0 : action.getCycleUpdates(), action == null ? 0 : action.getCyclesStarted());
+            action == null ? server.iconItemId() : action.getIconItemId(),
+            action == null ? GameTick.toUpdates(server.cycleTicks()) : action.getCycleUpdates(),
+            action == null ? server.cyclesStarted() : action.getCyclesStarted());
     }
 
     private static EntityRef.ObjectRef ref(GameObject object) {

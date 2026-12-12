@@ -13,7 +13,9 @@ import dev.midnightcoder.rpg.entity.combat.PlayerCombat;
 import dev.midnightcoder.rpg.entity.mob.Mob;
 import dev.midnightcoder.rpg.entity.mob.TileMotion;
 import dev.midnightcoder.rpg.entity.skill.SkillSet;
+import dev.midnightcoder.rpg.content.skills.ServerSkilling;
 import dev.midnightcoder.rpg.entity.combat.ServerFights;
+import dev.midnightcoder.shared.net.ServerPacket;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.item.ServerItems;
 import dev.midnightcoder.shared.skill.Skill;
@@ -73,6 +75,8 @@ public class Player extends Mob {
     /** Where item requests go once the server owns the player's items; until then the game acts on them itself. */
     private ServerItems serverItems;
     private ServerFights serverFights;
+    private ServerSkilling serverSkilling;
+    private ServerPacket.Skilling serverSkillingShown = ServerPacket.Skilling.NONE;
     private SkillingAction skillingAction;
     private StepRule extraStepRule = (fromX, fromY, toX, toY) -> true;
     private Interaction interaction;
@@ -343,6 +347,24 @@ public class Player extends Mob {
 
     public void setServerFights(ServerFights serverFights) {
         this.serverFights = serverFights;
+    }
+
+    /** @return where the player's skilling goes, once the server runs skilling */
+    public Optional<ServerSkilling> serverSkilling() {
+        return Optional.ofNullable(serverSkilling);
+    }
+
+    public void setServerSkilling(ServerSkilling serverSkilling) {
+        this.serverSkilling = serverSkilling;
+    }
+
+    /** @return what the server says the player is training, shown when the game runs no skilling of its own */
+    public ServerPacket.Skilling getServerSkillingShown() {
+        return serverSkillingShown;
+    }
+
+    public void showServerSkilling(ServerPacket.Skilling shown) {
+        this.serverSkillingShown = shown;
     }
 
     /** Tells the player's screen what changed in their backpack, equipment, bank, skills and health. */

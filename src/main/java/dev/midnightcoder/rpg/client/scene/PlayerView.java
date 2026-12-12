@@ -59,13 +59,18 @@ public final class PlayerView extends MobView {
 
     /** Shows what the player is training, restarting the progress bar when a new attempt began. */
     public void showSkilling(ClientEvent.PlayerShown shown) {
-        var icon = shown.skillIconItemId() == ClientEvent.PlayerShown.NO_ICON ? null : CacheImages.getInstance().itemIcon(Item.of(shown.skillIconItemId()));
+        showSkilling(shown.skillIconItemId(), shown.cycleUpdates(), shown.cyclesStarted());
+    }
+
+    /** @param iconItemId the item shown over their head, or {@link ClientEvent.PlayerShown#NO_ICON} for none */
+    public void showSkilling(int iconItemId, int cycleUpdates, int cyclesStarted) {
+        var icon = iconItemId == ClientEvent.PlayerShown.NO_ICON ? null : CacheImages.getInstance().itemIcon(Item.of(iconItemId));
         skillIcon = icon == null ? null : icon.image();
-        if (shown.cyclesStarted() != cyclesStarted || shown.cycleUpdates() != cycleUpdates) {
+        if (cyclesStarted != this.cyclesStarted || cycleUpdates != this.cycleUpdates) {
             updatesIntoCycle = 0;
         }
-        cycleUpdates = shown.cycleUpdates();
-        cyclesStarted = shown.cyclesStarted();
+        this.cycleUpdates = cycleUpdates;
+        this.cyclesStarted = cyclesStarted;
     }
 
     @Override

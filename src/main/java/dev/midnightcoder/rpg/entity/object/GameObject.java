@@ -2,6 +2,7 @@ package dev.midnightcoder.rpg.entity.object;
 
 import dev.midnightcoder.cache.model.ObjectDefinition;
 import dev.midnightcoder.engine.util.Vec2i;
+import dev.midnightcoder.shared.world.TilePoint;
 import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.content.skills.firemaking.AddLogsAction;
@@ -65,6 +66,12 @@ public class GameObject extends Entity {
 
     private void interact(Player player, String option) {
         var cacheReader = context.getGameServices().cacheReader();
+        var server = player.serverSkilling();
+        if (server.isPresent() && (option.equalsIgnoreCase(ADD_LOGS_OPTION)
+            || cacheReader.getSkillResource(definition.getId()).isPresent())) {
+            server.get().objectOption(new TilePoint(position.getX(), position.getY()), definition.getId(), option);
+            return;
+        }
         if (option.equalsIgnoreCase(ADD_LOGS_OPTION)) {
             context.getFireManager().find(this).ifPresentOrElse(
                 campfire -> player.startSkilling(new AddLogsAction(player, campfire, context)),
