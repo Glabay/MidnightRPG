@@ -15,6 +15,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -45,7 +46,9 @@ class PacketCodecsTest {
     static List<ClientPacket> clientPackets() {
         var tables = List.of(new TableChecksum("items", 0xFFFF_FFFFL, 75), new TableChecksum("maps", 7, 0));
         return List.of(new ClientPacket.Handshake(Protocol.VERSION, "dev-ü"), new ClientPacket.Heartbeat(),
-            new ClientPacket.CacheCheck(tables), new ClientPacket.CacheCheck(List.of()), new ClientPacket.CacheVerified(tables));
+            new ClientPacket.CacheCheck(tables), new ClientPacket.CacheCheck(List.of()), new ClientPacket.CacheVerified(tables),
+            new ClientPacket.Register("Zezima", "correct horse"), new ClientPacket.Login("zezima", "pässwörd"),
+            new ClientPacket.SaveGame(new byte[ClientPacket.MAX_SAVE_BYTES]), new ClientPacket.Logout());
     }
 
     static List<ServerPacket> serverPackets() {
@@ -57,7 +60,10 @@ class PacketCodecsTest {
             new ServerPacket.CacheUpdatePlan(List.of("items", "maps"), List.of("old"), 123_456_789L),
             new ServerPacket.CacheChunk("audio", false, new byte[ServerPacket.MAX_CHUNK_BYTES]),
             new ServerPacket.CacheChunk("items", true, new byte[]{1, 2, 3}),
-            new ServerPacket.CacheReady());
+            new ServerPacket.CacheReady(),
+            new ServerPacket.LoginAccepted("Zezima", true, new byte[0]),
+            new ServerPacket.LoginAccepted("Zezima", false, new byte[]{9, 8, 7}),
+            new ServerPacket.LoginRefused("That username is taken."));
     }
 
     @ParameterizedTest
@@ -89,6 +95,13 @@ class PacketCodecsTest {
         joined.release();
         assertEquals(new ClientPacket.Handshake(1, "a"), server.readInbound());
         assertEquals(new ClientPacket.Heartbeat(), server.readInbound());
+    }
+
+    @Test
+    @DisplayName("a password never shows in a packet's description")
+    void passwordsHidden() {
+        assertFalse(new ClientPacket.Login("zezima", "hunter2").toString().contains("hunter2"));
+        assertFalse(new ClientPacket.Register("zezima", "hunter2").toString().contains("hunter2"));
     }
 
     @Test

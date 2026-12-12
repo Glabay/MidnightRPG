@@ -70,6 +70,35 @@ public sealed interface ServerPacket {
     record Disconnect(String reason) implements ServerPacket {
     }
 
+    /**
+     * The player is logged in.
+     *
+     * @param username   the account's name as it was registered, which is how it's shown
+     * @param newAccount whether the account was just created
+     * @param save       the saved game the server keeps for the account, compressed; empty when there's none yet
+     */
+    record LoginAccepted(String username, boolean newAccount, byte[] save) implements ServerPacket {
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof LoginAccepted(var otherName, var otherNew, var otherSave)
+                && username.equals(otherName) && newAccount == otherNew && Arrays.equals(save, otherSave);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Objects.hash(username, newAccount) + Arrays.hashCode(save);
+        }
+
+        @Override
+        public String toString() {
+            return "LoginAccepted[username=%s, newAccount=%s, save=%d bytes]".formatted(username, newAccount, save.length);
+        }
+    }
+
+    /** The login or registration was refused, with what to tell the player. The connection stays open. */
+    record LoginRefused(String reason) implements ServerPacket {
+    }
+
     PacketRegistry<ServerPacket> REGISTRY = new PacketRegistry<>(
         PacketCodec.empty(1, HandshakeAccepted.class, new HandshakeAccepted()),
         new PacketCodec<>(2, HandshakeRejected.class,
@@ -100,6 +129,17 @@ public sealed interface ServerPacket {
             },
             in -> new CacheChunk(Bytes.readString(in, TableChecksum.MAX_NAME_BYTES), in.readBoolean(),
                 Bytes.readBytes(in, MAX_CHUNK_BYTES))),
-        PacketCodec.empty(7, CacheReady.class, new CacheReady())
+        PacketCodec.empty(7, CacheReady.class, new CacheReady()),
+        new PacketCodec<>(8, LoginAccepted.class,
+            (packet, out) -> {
+                Bytes.writeString(out, packet.username(), ClientPacket.MAX_USERNAME_BYTES);
+                out.writeBoolean(packet.newAccount());
+                Bytes.writeBytes(out, packet.save(), ClientPacket.MAX_SAVE_BYTES);
+            },
+            in -> new LoginAccepted(Bytes.readString(in, ClientPacket.MAX_USERNAME_BYTES), in.readBoolean(),
+                Bytes.readBytes(in, ClientPacket.MAX_SAVE_BYTES))),
+        new PacketCodec<>(9, LoginRefused.class,
+            (packet, out) -> Bytes.writeString(out, packet.reason(), MAX_REASON_BYTES),
+            in -> new LoginRefused(Bytes.readString(in, MAX_REASON_BYTES)))
     );
 }
