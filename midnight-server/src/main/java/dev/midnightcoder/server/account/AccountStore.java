@@ -92,6 +92,12 @@ public final class AccountStore implements AutoCloseable {
                     current INTEGER NOT NULL
                 )""");
             statement.execute("""
+                CREATE TABLE IF NOT EXISTS friends (
+                    account_id INTEGER NOT NULL REFERENCES accounts(id),
+                    friend_id INTEGER NOT NULL REFERENCES accounts(id),
+                    PRIMARY KEY (account_id, friend_id)
+                )""");
+            statement.execute("""
                 CREATE TABLE IF NOT EXISTS places (
                     account_id INTEGER PRIMARY KEY REFERENCES accounts(id),
                     region INTEGER NOT NULL,
@@ -291,6 +297,38 @@ public final class AccountStore implements AutoCloseable {
             upsert.setLong(1, accountId);
             upsert.setInt(2, health);
             upsert.executeUpdate();
+        }
+    }
+
+    /** @return the accounts on the account's friends list */
+    public List<Friend> loadFriends(long accountId) throws SQLException {
+        try (var select = connection.prepareStatement("""
+            SELECT accounts.id, accounts.username FROM friends JOIN accounts ON accounts.id = friends.friend_id
+            WHERE friends.account_id = ?""")) {
+            select.setLong(1, accountId);
+            try (var row = select.executeQuery()) {
+                var friends = new ArrayList<Friend>();
+                while (row.next()) {
+                    friends.add(new Friend(row.getLong("id"), row.getString("username")));
+                }
+                return friends;
+            }
+        }
+    }
+
+    public void addFriend(long accountId, long friendId) throws SQLException {
+        try (var insert = connection.prepareStatement("INSERT OR IGNORE INTO friends (account_id, friend_id) VALUES (?, ?)")) {
+            insert.setLong(1, accountId);
+            insert.setLong(2, friendId);
+            insert.executeUpdate();
+        }
+    }
+
+    public void removeFriend(long accountId, long friendId) throws SQLException {
+        try (var delete = connection.prepareStatement("DELETE FROM friends WHERE account_id = ? AND friend_id = ?")) {
+            delete.setLong(1, accountId);
+            delete.setLong(2, friendId);
+            delete.executeUpdate();
         }
     }
 

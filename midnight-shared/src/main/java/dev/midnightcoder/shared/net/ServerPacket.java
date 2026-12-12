@@ -324,6 +324,19 @@ public sealed interface ServerPacket {
     record PrivateMessageSent(String to, String text) implements ServerPacket {
     }
 
+    /** The player's whole friends list, sent again whenever it or a friend's status changes. */
+    record FriendList(List<FriendStatus> friends) implements ServerPacket {
+        public static final int MAX_FRIENDS = 100;
+
+        public FriendList {
+            friends = List.copyOf(friends);
+        }
+    }
+
+    /** A friend, and whether they can be messaged now. */
+    record FriendStatus(String username, boolean online) {
+    }
+
     /** The server let the player log out: the connection is back at the login screen. */
     record LoggedOut() implements ServerPacket {
     }
@@ -595,7 +608,14 @@ public sealed interface ServerPacket {
                 Bytes.writeString(out, packet.text(), ChatText.MAX_BYTES);
             },
             in -> new PrivateMessageSent(Bytes.readString(in, ClientPacket.MAX_USERNAME_BYTES),
-                Bytes.readString(in, ChatText.MAX_BYTES)))
+                Bytes.readString(in, ChatText.MAX_BYTES))),
+        new PacketCodec<>(35, FriendList.class,
+            (packet, out) -> Bytes.writeList(out, packet.friends(), FriendList.MAX_FRIENDS, (buf, friend) -> {
+                Bytes.writeString(buf, friend.username(), ClientPacket.MAX_USERNAME_BYTES);
+                buf.writeBoolean(friend.online());
+            }),
+            in -> new FriendList(Bytes.readList(in, FriendList.MAX_FRIENDS,
+                buf -> new FriendStatus(Bytes.readString(buf, ClientPacket.MAX_USERNAME_BYTES), buf.readBoolean()))))
     );
 
     private static void writeSlot(ByteBuf out, SlotContents slot) {

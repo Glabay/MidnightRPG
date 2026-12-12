@@ -224,6 +224,20 @@ public final class ServerConnection implements AutoCloseable {
         }
     }
 
+    /** Asks for the player of that username to go on the friends list, if this one is logged in. */
+    public void addFriend(String username) {
+        if (status instanceof ConnectionStatus.LoggedIn) {
+            send(new ClientPacket.AddFriend(username));
+        }
+    }
+
+    /** Asks for the player of that username to come off the friends list, if this one is logged in. */
+    public void removeFriend(String username) {
+        if (status instanceof ConnectionStatus.LoggedIn) {
+            send(new ClientPacket.RemoveFriend(username));
+        }
+    }
+
     /** Says the text aloud for the player's region, if they're logged in. */
     public void say(String text) {
         if (status instanceof ConnectionStatus.LoggedIn) {
@@ -330,6 +344,7 @@ public final class ServerConnection implements AutoCloseable {
             case ConnectionEvent.Received(ServerPacket.PublicChatMessage said) -> keepItemUpdate(said);
             case ConnectionEvent.Received(ServerPacket.PrivateMessageReceived received) -> keepItemUpdate(received);
             case ConnectionEvent.Received(ServerPacket.PrivateMessageSent sent) -> keepItemUpdate(sent);
+            case ConnectionEvent.Received(ServerPacket.FriendList list) -> keepItemUpdate(list);
             case ConnectionEvent.Received(ServerPacket.LoggedOut _) -> {
                 if (status instanceof ConnectionStatus.LoggedIn) {
                     backToLogin();

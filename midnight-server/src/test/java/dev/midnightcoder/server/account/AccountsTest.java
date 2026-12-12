@@ -180,6 +180,20 @@ class AccountsTest {
     }
 
     @Test
+    @DisplayName("a friend is found by name and kept with the account; one that doesn't exist isn't")
+    void friends() throws Exception {
+        var alice = (LoginOutcome.LoggedIn) accounts.register("Alice", "correct horse").join();
+        var bob = (LoginOutcome.LoggedIn) accounts.register("Bob Smith", "correct horse").join();
+        assertEquals(Optional.of(new Friend(bob.accountId(), "Bob Smith")), accounts.addFriend(alice.accountId(), "bob_smith").join());
+        assertEquals(Optional.empty(), accounts.addFriend(alice.accountId(), "Nobody").join());
+        assertEquals(List.of(new Friend(bob.accountId(), "Bob Smith")),
+            ((LoginOutcome.LoggedIn) accounts.login("Alice", "correct horse").join()).friends());
+
+        accounts.removeFriend(alice.accountId(), bob.accountId()).join();
+        assertEquals(List.of(), ((LoginOutcome.LoggedIn) accounts.login("Alice", "correct horse").join()).friends());
+    }
+
+    @Test
     @DisplayName("a muted account logs in muted; a new one isn't")
     void muted() throws Exception {
         var registered = (LoginOutcome.LoggedIn) accounts.register("Zezima", "correct horse").join();

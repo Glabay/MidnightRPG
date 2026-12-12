@@ -22,6 +22,31 @@ public final class ChatIcons {
     private ChatIcons() {
     }
 
+    /** @return two people, one behind the other, on a dark tile of the size, for the friends tab */
+    public static BufferedImage friends(int size) {
+        var image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        var g = image.createGraphics();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(new Color(0x3A3A3A));
+            g.fillRoundRect(1, 1, size - 2, size - 2, 6, 6);
+            drawPerson(g, size * 5 / 8, size, new Color(0x9A9A9A));
+            drawPerson(g, size * 3 / 8, size, FILL);
+        } finally {
+            g.dispose();
+        }
+        return image;
+    }
+
+    private static void drawPerson(java.awt.Graphics2D g, int centreX, int size, Color color) {
+        var head = size / 4;
+        g.setColor(color);
+        g.fillOval(centreX - head / 2, size / 5, head, head);
+        g.fillArc(centreX - size / 4, size / 5 + head + 1, size / 2, size / 2, 0, 180);
+        g.setColor(OUTLINE);
+        g.drawOval(centreX - head / 2, size / 5, head, head);
+    }
+
     /** @return a speech bubble filling a square of the size */
     public static BufferedImage speechBubble(int size) {
         var image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);

@@ -29,10 +29,11 @@ public sealed interface LoginOutcome {
      * @param tutorial the account's tutorial progress; empty for one that hasn't started it
      * @param place    where the account's player last stood; empty for a new player
      * @param muted    whether the account may not chat
+     * @param friends  the accounts on its friends list
      */
     record LoggedIn(long accountId, String username, boolean newAccount, byte[] save, List<StoredItem> items,
                     List<StoredSkill> skills, OptionalInt health, Optional<StoredTutorial> tutorial,
-                    Optional<StoredPlace> place, boolean muted) implements LoginOutcome {
+                    Optional<StoredPlace> place, boolean muted, List<Friend> friends) implements LoginOutcome {
         public LoggedIn {
             items = List.copyOf(items);
             skills = List.copyOf(skills);

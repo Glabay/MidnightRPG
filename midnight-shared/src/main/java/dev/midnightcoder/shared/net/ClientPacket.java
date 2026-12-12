@@ -236,6 +236,14 @@ public sealed interface ClientPacket {
     record PrivateMessage(String to, String text) implements ClientPacket {
     }
 
+    /** Puts the player of that username on this player's friends list. */
+    record AddFriend(String username) implements ClientPacket {
+    }
+
+    /** Takes the player of that username off this player's friends list. */
+    record RemoveFriend(String username) implements ClientPacket {
+    }
+
     /** The player closed the bank or shop. */
     record CloseWindow() implements ClientPacket {
     }
@@ -373,7 +381,13 @@ public sealed interface ClientPacket {
                 Bytes.writeString(out, packet.to(), MAX_USERNAME_BYTES);
                 Bytes.writeString(out, packet.text(), ChatText.MAX_BYTES);
             },
-            in -> new PrivateMessage(Bytes.readString(in, MAX_USERNAME_BYTES), Bytes.readString(in, ChatText.MAX_BYTES)))
+            in -> new PrivateMessage(Bytes.readString(in, MAX_USERNAME_BYTES), Bytes.readString(in, ChatText.MAX_BYTES))),
+        new PacketCodec<>(34, AddFriend.class,
+            (packet, out) -> Bytes.writeString(out, packet.username(), MAX_USERNAME_BYTES),
+            in -> new AddFriend(Bytes.readString(in, MAX_USERNAME_BYTES))),
+        new PacketCodec<>(35, RemoveFriend.class,
+            (packet, out) -> Bytes.writeString(out, packet.username(), MAX_USERNAME_BYTES),
+            in -> new RemoveFriend(Bytes.readString(in, MAX_USERNAME_BYTES)))
     );
 
     private static void writeMove(ByteBuf out, int slot, int itemId, int amount) {

@@ -33,19 +33,25 @@ public class BottomHUD extends UIPanel {
         SETTINGS	(5, 28, () -> MidnightRPG.getInstance().getGameScreen().getSettingsHUD().display()),
         SPELLBOOK	(6, 27, () -> MidnightRPG.getInstance().getGameScreen().getSpellbookHUD().display()),
         COMBAT		(7, 23, () -> MidnightRPG.getInstance().getGameScreen().getCombatHUD().display()),
-        INVENTORY	(8, 21, () -> MidnightRPG.getInstance().getGameScreen().getInventoryHUD().display());
+        INVENTORY	(8, 21, () -> MidnightRPG.getInstance().getGameScreen().getInventoryHUD().display()),
+        FRIENDS		(9, ChatIcons.friends(32), () -> MidnightRPG.getInstance().getGameScreen().getFriendsHUD().display());
 
         private final int slotId;
         private final UIAction action;
         private final BufferedImage icon;
 
         Tabs(int slotId, int spriteId, UIAction action) {
-            this.slotId = slotId;
-            this.action = action;
-            icon = getButtonImage(spriteId);
+            this(slotId, getButtonImage(spriteId), action);
         }
 
-        private BufferedImage getButtonImage(int spriteId) {
+        /** A tab whose icon is drawn by the game rather than kept in the cache. */
+        Tabs(int slotId, BufferedImage icon, UIAction action) {
+            this.slotId = slotId;
+            this.action = action;
+            this.icon = icon;
+        }
+
+        private static BufferedImage getButtonImage(int spriteId) {
             return CacheImages.getInstance().getTexture(spriteId).image();
         }
 
@@ -103,6 +109,7 @@ public class BottomHUD extends UIPanel {
         addComponent(getTabButton(Tabs.SPELLBOOK, mouseInputHandler));
         addComponent(getTabButton(Tabs.COMBAT, mouseInputHandler));
         addComponent(getTabButton(Tabs.INVENTORY, mouseInputHandler));
+        addComponent(getTabButton(Tabs.FRIENDS, mouseInputHandler));
     }
 
     @Override

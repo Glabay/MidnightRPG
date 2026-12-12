@@ -69,7 +69,7 @@ public final class Accounts implements AutoCloseable {
                     .<LoginOutcome>map(account -> {
                         log.info("Registered {}", account);
                         return new LoginOutcome.LoggedIn(account.id(), account.username(), true, new byte[0], List.of(), List.of(),
-                            OptionalInt.empty(), Optional.empty(), Optional.empty(), false);
+                            OptionalInt.empty(), Optional.empty(), Optional.empty(), false, List.of());
                     })
                     .orElseGet(() -> new LoginOutcome.Refused("That username is taken."));
             } catch (SQLException e) {
@@ -99,7 +99,7 @@ public final class Accounts implements AutoCloseable {
                 var kept = kept(account.id(), save);
                 return new LoginOutcome.LoggedIn(account.id(), account.username(), false, save,
                     store.loadItems(account.id()), store.loadSkills(account.id()), store.loadHealth(account.id()),
-                    kept.tutorial(), kept.place(), account.muted());
+                    kept.tutorial(), kept.place(), account.muted(), store.loadFriends(account.id()));
             } catch (SQLException e) {
                 log.error("Couldn't check a login", e);
                 return new LoginOutcome.Refused(FAILED);
@@ -168,6 +168,35 @@ public final class Accounts implements AutoCloseable {
             log.info("Took the place of account {} from its save", accountId);
         }
         return new OldSave.Contents(tutorial, place);
+    }
+
+    /**
+     * Puts the account of that username on the account's friends list.
+     *
+     * @return the friend added; empty when no account has that name
+     */
+    public CompletableFuture<Optional<Friend>> addFriend(long accountId, String username) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                var found = store.find(username);
+                if (found.isPresent()) {
+                    store.addFriend(accountId, found.get().id());
+                }
+                return found.map(friend -> new Friend(friend.id(), friend.username()));
+            } catch (SQLException e) {
+                throw new IllegalStateException("Couldn't add a friend for account " + accountId, e);
+            }
+        }, thread);
+    }
+
+    public CompletableFuture<Void> removeFriend(long accountId, long friendId) {
+        return CompletableFuture.runAsync(() -> {
+            try {
+                store.removeFriend(accountId, friendId);
+            } catch (SQLException e) {
+                log.error("Couldn't remove a friend of account {}", accountId, e);
+            }
+        }, thread);
     }
 
     /** Keeps where the account's player stands. */

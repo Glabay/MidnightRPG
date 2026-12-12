@@ -81,7 +81,9 @@ class PacketCodecsTest {
             new ClientPacket.DialogueContinue(3),
             new ClientPacket.DialogueChoose(4, 1),
             new ClientPacket.PublicChat("Hello, world"),
-            new ClientPacket.PrivateMessage("Zezima", "Hello, you"));
+            new ClientPacket.PrivateMessage("Zezima", "Hello, you"),
+            new ClientPacket.AddFriend("Zezima"),
+            new ClientPacket.RemoveFriend("Zezima"));
     }
 
     static List<ServerPacket> serverPackets() {
@@ -132,6 +134,8 @@ class PacketCodecsTest {
             new ServerPacket.PublicChatMessage("Zezima", "Selling lobbies"),
             new ServerPacket.PrivateMessageReceived("Zezima", "hey"),
             new ServerPacket.PrivateMessageSent("Bob", "hey back"),
+            new ServerPacket.FriendList(List.of(new ServerPacket.FriendStatus("Bob", true),
+                new ServerPacket.FriendStatus("Zezima", false))),
             new ServerPacket.ShopStock(List.of(new ServerPacket.StockLine(0, 10, 10), new ServerPacket.StockLine(29, 3, 0))));
     }
 

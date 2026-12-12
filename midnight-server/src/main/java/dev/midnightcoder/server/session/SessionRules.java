@@ -6,6 +6,7 @@ import dev.midnightcoder.server.cache.CacheTransfer;
 import dev.midnightcoder.server.cache.ServerCache;
 import dev.midnightcoder.server.GameData;
 import dev.midnightcoder.server.chat.ChatRules;
+import dev.midnightcoder.server.chat.FriendRules;
 import dev.midnightcoder.server.combat.CombatRules;
 import dev.midnightcoder.server.item.ItemRules;
 import dev.midnightcoder.server.npc.NpcRules;
@@ -62,6 +63,7 @@ public final class SessionRules {
     private final TutorialRules<Session> tutorial;
     private final DialogueRules<Session> dialogues;
     private final ChatRules<Session> chat;
+    private final FriendRules<Session> friends;
     private final SaveTimer saveTimer = new SaveTimer(SaveTimer.SAVE_TICKS);
     /** Closed sessions whose players stay in the world until their fight is over. */
     private final Lingering<Session> lingering = new Lingering<>(this::secondsInCombat, this::leave);
@@ -84,7 +86,9 @@ public final class SessionRules {
         // The windows start conversations and conversations open windows, so the windows find theirs when asked.
         this.windows = new WindowRules<>(npcs, data.shops(), new SessionTraders(world, items, tutorial, this::dialogues));
         this.dialogues = new DialogueRules<>(data.dialogues(), data.npcNames(), new SessionTalkers(world, tutorial, windows));
-        this.chat = new ChatRules<>(world, new SessionChatters(tutorial));
+        var chatters = new SessionChatters(tutorial);
+        this.chat = new ChatRules<>(world, chatters);
+        this.friends = new FriendRules<>(new AccountFriends(accounts), chatters::finishedTutorial);
     }
 
     private DialogueRules<Session> dialogues() {
@@ -150,6 +154,9 @@ public final class SessionRules {
                 chat.say(session, said.text(), nowNanos);
             case ClientPacket.PrivateMessage message when session.state() == SessionState.IN_GAME ->
                 chat.whisper(session, message.to(), message.text(), nowNanos);
+            case ClientPacket.AddFriend add when session.state() == SessionState.IN_GAME -> friends.add(session, add.username());
+            case ClientPacket.RemoveFriend remove when session.state() == SessionState.IN_GAME ->
+                friends.remove(session, remove.username());
             case ClientPacket.Logout _ when session.state() == SessionState.IN_GAME -> logout(session, nowNanos);
             case ClientPacket.Handshake _, ClientPacket.CacheCheck _, ClientPacket.CacheVerified _, ClientPacket.Register _,
                  ClientPacket.Login _, ClientPacket.SaveGame _, ClientPacket.Logout _, ClientPacket.WalkRoute _,
@@ -160,7 +167,7 @@ public final class SessionRules {
                  ClientPacket.Make _, ClientPacket.NpcOption _, ClientPacket.BankTransfer _,
                  ClientPacket.DepositBackpack _, ClientPacket.ShopTrade _, ClientPacket.CloseWindow _,
                  ClientPacket.DialogueContinue _, ClientPacket.DialogueChoose _, ClientPacket.PublicChat _,
-                 ClientPacket.PrivateMessage _ ->
+                 ClientPacket.PrivateMessage _, ClientPacket.AddFriend _, ClientPacket.RemoveFriend _ ->
                     refuse(session, packet);
         }
     }
@@ -177,6 +184,7 @@ public final class SessionRules {
                 skills.enter(session, account.accountId(), account.newAccount(), account.skills());
                 combat.enter(session, account.health());
                 tutorial.enter(session, account.accountId(), account.tutorial());
+                friends.enter(session, account.accountId(), account.username(), account.friends());
             });
         }
     }
@@ -223,6 +231,7 @@ public final class SessionRules {
         windows.leave(session);
         dialogues.leave(session);
         chat.leave(session);
+        friends.leave(session);
         tutorial.leave(session);
         world.leave(session);
         npcs.leave(session);
@@ -269,6 +278,7 @@ public final class SessionRules {
         world.tick();
         combat.tick();
         lingering.release();
+        friends.tick();
         npcs.tick(world.occupiedRegions(), combat::gone);
         skilling.tick();
         objects.tick();
@@ -278,6 +288,7 @@ public final class SessionRules {
         skills.sync(Session::send);
         dialogues.sync(Session::send);
         chat.sync(Session::send);
+        friends.sync(Session::send);
         windows.sync(Session::send);
         tutorial.sync(Session::send);
         world.forEachPlaced((session, presence) -> {

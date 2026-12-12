@@ -48,6 +48,7 @@ import dev.midnightcoder.rpg.net.PlayerContainers;
 import dev.midnightcoder.rpg.net.PlayerExperience;
 import dev.midnightcoder.rpg.net.ServerConnection;
 import dev.midnightcoder.rpg.net.SkillSync;
+import dev.midnightcoder.shared.chat.ChatText;
 import dev.midnightcoder.shared.net.ServerPacket;
 import dev.midnightcoder.rpg.scene.GameStartMode;
 import dev.midnightcoder.rpg.ui.MobOverlays;
@@ -76,6 +77,9 @@ import java.util.stream.Stream;
  * @since 2026-04-30
  */
 public class GameScreen extends Scene {
+    /** The longest a username can be, so the friend prompt stops there. */
+    private static final int FRIEND_NAME_CHARS = 12;
+
     private final GameStartMode startMode;
     /** The account's name, which the player goes by. */
     private final String username;
@@ -107,6 +111,8 @@ public class GameScreen extends Scene {
     private SpellbookHUD spellbookHUD;
     private MakeMenuHUD makeMenuHUD;
     private ChatHUD chatHUD;
+    private FriendsHUD friendsHUD;
+    private TextPrompt textPrompt;
     private final ClientContainers containers = new ClientContainers();
     private final ClientStats stats = new ClientStats();
     private final TravelFade travelFade = new TravelFade();
@@ -266,6 +272,7 @@ public class GameScreen extends Scene {
                 }
                 case ServerPacket.PrivateMessageReceived received -> chatHUD.addPrivateFrom(received.from(), received.text());
                 case ServerPacket.PrivateMessageSent sent -> chatHUD.addPrivateTo(sent.to(), sent.text());
+                case ServerPacket.FriendList list -> friendsHUD.show(list.friends());
                 default -> { }
             }
         }
@@ -413,6 +420,8 @@ public class GameScreen extends Scene {
         combatHUD = null;
         spellbookHUD = null;
         chatHUD = null;
+        friendsHUD = null;
+        textPrompt = null;
         dialogueInterface = null;
         bankHUD = null;
         shopHUD = null;
@@ -478,7 +487,25 @@ public class GameScreen extends Scene {
         shopHUD = new ShopHUD(player, this, mouse, shopTrading);
         amountPrompt = new AmountPrompt(input,
             amount -> player.getInterfaces().submitAmount(amount), () -> player.getInterfaces().cancelAmount());
-        chatHUD = new ChatHUD(input, mouse, player.getProfile().getUsername(), amountPrompt::isVisible, connection::say);
+        textPrompt = new TextPrompt(input);
+        chatHUD = new ChatHUD(input, mouse, player.getProfile().getUsername(),
+            () -> amountPrompt.isVisible() || textPrompt.isVisible(), connection::say);
+        friendsHUD = new FriendsHUD(player, mouse, new FriendsHUD.Actions() {
+            @Override
+            public void message(String friend) {
+                textPrompt.open("Message " + friend, ChatText.MAX_CHARS, text -> connection.whisper(friend, text));
+            }
+
+            @Override
+            public void add() {
+                textPrompt.open("Add a friend by name", FRIEND_NAME_CHARS, connection::addFriend);
+            }
+
+            @Override
+            public void remove(String friend) {
+                connection.removeFriend(friend);
+            }
+        });
 
         // - User Interactions | Inventory, combat, spellbook, settings, music, quest skill, equipment
         // - BottomBar | Chat/Dialogue window             | [I][C][S][S][M][Q][S][E]] |
@@ -506,9 +533,11 @@ public class GameScreen extends Scene {
         uiManager.addPanel(bankHUD);
         uiManager.addPanel(shopHUD);
         uiManager.addPanel(amountPrompt);
+        uiManager.addPanel(textPrompt);
         uiManager.addPanel(contextMenu);
         uiManager.addPanel(audioHUD);
         uiManager.addPanel(settingsHUD);
+        uiManager.addPanel(friendsHUD);
         uiManager.addPanel(equipmentHUD);
         uiManager.addPanel(combatHUD);
         uiManager.addPanel(spellbookHUD);
@@ -548,6 +577,10 @@ public class GameScreen extends Scene {
     public void logout() {
         gameWorld.save();
         connection.askToLogout();
+    }
+
+    public FriendsHUD getFriendsHUD() {
+        return friendsHUD;
     }
 
     public SettingsHUD getSettingsHUD() {

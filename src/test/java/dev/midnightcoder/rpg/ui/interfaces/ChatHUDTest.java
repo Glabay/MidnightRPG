@@ -1,6 +1,5 @@
 package dev.midnightcoder.rpg.ui.interfaces;
 
-import dev.midnightcoder.engine.input.keyboard.KeyboardInputManager;
 import dev.midnightcoder.engine.input.mouse.AWTMouseInputHandler;
 import dev.midnightcoder.rpg.ui.chat.ChatLog;
 import org.junit.jupiter.api.BeforeEach;
@@ -11,9 +10,7 @@ import java.awt.Canvas;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -100,11 +97,9 @@ class ChatHUDTest {
     }
 
     private void type(String text, int key) {
-        keyboard.typed = text;
-        keyboard.pressed.add(key);
+        keyboard.press(text, key);
         chat.update();
-        keyboard.typed = "";
-        keyboard.pressed.clear();
+        keyboard.clear();
     }
 
     private void click(int x, int y) {
@@ -116,40 +111,5 @@ class ChatHUDTest {
         chat.update();
         mouse.mouseReleased(new MouseEvent(source, MouseEvent.MOUSE_RELEASED, 0, 0, x, y, 1, false, MouseEvent.BUTTON1));
         chat.update();
-    }
-
-    /** A keyboard that reports one update's typing and presses. */
-    private static final class FakeKeyboard implements KeyboardInputManager {
-        String typed = "";
-        final Set<Integer> pressed = new HashSet<>();
-
-        @Override
-        public boolean isKeyPressed(int keyCode) {
-            return pressed.contains(keyCode);
-        }
-
-        @Override
-        public boolean isKeyReleased(int keyCode) {
-            return false;
-        }
-
-        @Override
-        public boolean isKeyHeld(int keyCode) {
-            return pressed.contains(keyCode);
-        }
-
-        @Override
-        public boolean noKeysHeld() {
-            return pressed.isEmpty();
-        }
-
-        @Override
-        public String typedText() {
-            return typed;
-        }
-
-        @Override
-        public void update() {
-        }
     }
 }
