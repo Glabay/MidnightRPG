@@ -52,6 +52,9 @@ public class TownNpc extends NPC {
     }
 
     private void talk(GameContext context, Player player) {
+        if (context.talkThroughServer(player, this)) {
+            return;
+        }
         if (dialogueId.isEmpty()) {
             player.sendMessage("They don't have time to chat.");
             return;

@@ -37,7 +37,7 @@ public class Pokey extends NPC {
                     player.getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
                     return;
                 }
-                if (!gs.getTutorial().talkTo(player, this)) {
+                if (!gs.talkThroughServer(player, this) && !gs.getTutorial().talkTo(player, this)) {
                     gs.getGameServices().dialogueManager().start(player, "pokey_greeting", this);
                 }
             }

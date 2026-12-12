@@ -44,7 +44,11 @@ public class Banker extends NPC {
             return;
         }
         switch (choice) {
-            case "talk-to" -> context.getGameServices().dialogueManager().start(player, DIALOGUE_ID, this);
+            case "talk-to" -> {
+                if (!context.talkThroughServer(player, this)) {
+                    context.getGameServices().dialogueManager().start(player, DIALOGUE_ID, this);
+                }
+            }
             case "bank" -> context.openBank(player, this);
             default -> player.sendMessage("Nothing interesting happens.");
         }

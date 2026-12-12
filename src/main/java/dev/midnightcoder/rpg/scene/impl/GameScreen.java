@@ -1,6 +1,7 @@
 package dev.midnightcoder.rpg.scene.impl;
 
 import dev.midnightcoder.engine.world.tile.Tile;
+import dev.midnightcoder.rpg.dialogue.DialogueManager;
 import dev.midnightcoder.rpg.client.ClientContainers;
 import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.client.ClientStats;
@@ -16,7 +17,6 @@ import dev.midnightcoder.rpg.content.combat.CombatOptions;
 import dev.midnightcoder.rpg.content.shop.ShopTrading;
 import dev.midnightcoder.rpg.MidnightRPG;
 import dev.midnightcoder.rpg.content.tutorial.Tutorial;
-import dev.midnightcoder.shared.tutorial.TutorialEvent;
 import dev.midnightcoder.rpg.entity.combat.PlayerCombat;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.engine.input.keyboard.KeyboardInputManager;
@@ -106,7 +106,12 @@ public class GameScreen extends Scene {
     private ChatHUD chatHUD;
     private final ClientContainers containers = new ClientContainers();
     private final ClientStats stats = new ClientStats();
+    /** Server lines of conversation are numbered from 1. */
+    private static final int NO_DIALOGUE = 0;
+
     private DialogueInterface dialogueInterface;
+    /** The number of the server's line of conversation on show, or {@link #NO_DIALOGUE}. */
+    private int dialogueFrame = NO_DIALOGUE;
     private BankHUD bankHUD;
     private TutorialOverlay tutorialOverlay;
     private final MobOverlays mobOverlays = new MobOverlays();
@@ -156,6 +161,7 @@ public class GameScreen extends Scene {
         player.setServerFights(fights);
         player.setServerSkilling(new ConnectionSkilling(connection::requestItems));
         player.setServerWindows(new ConnectionWindows(connection::requestItems));
+        gameWorld.getTutorial().followServer();
         ((PlayerCombat) player.getCombat()).sendSettings(fights);
         playerContainers = new PlayerContainers(player, gameServices.cacheReader());
         tutorialOverlay = new TutorialOverlay(scene);
@@ -213,7 +219,6 @@ public class GameScreen extends Scene {
                 case ServerPacket.ProjectileShown shot -> ref(shot.source()).ifPresent(source -> ref(shot.target())
                     .ifPresent(target -> scene.launch(new RegionEvent.ProjectileLaunched(source, target, shot.textureId()))));
                 case ServerPacket.HealthUpdate health -> player.showHealth(health.health());
-                case ServerPacket.Killed killed -> gameWorld.getTutorial().onEvent(player, new TutorialEvent.Killed(killed.npcId()));
                 case ServerPacket.Died _ -> player.respawn();
                 case ServerPacket.SkillDone done -> skillDone(done);
                 case ServerPacket.GroundItemUpdate ground -> gameServices.groundItemManager().show(ground);
@@ -222,6 +227,17 @@ public class GameScreen extends Scene {
                 case ServerPacket.WindowClosed _ -> player.getInterfaces().closeWindow();
                 case ServerPacket.ShopStock stock -> player.getInterfaces().getOpenShop()
                     .ifPresent(shop -> shop.replaceStock(stock.stock()));
+                case ServerPacket.TutorialUpdate tutorial ->
+                    gameWorld.getTutorial().follow(player, tutorial.step(), tutorial.briefed(), tutorial.complete());
+                case ServerPacket.DialogueShown shown -> {
+                    dialogueFrame = shown.frame();
+                    dialogueInterface.show(new ClientEvent.DialogueShown(shown.speaker(), shown.text(), shown.choices()));
+                }
+                case ServerPacket.DialogueClosed _ -> {
+                    dialogueFrame = NO_DIALOGUE;
+                    dialogueInterface.hide();
+                }
+                case ServerPacket.InfoShown info -> player.getInterfaces().showInfo(info.title(), info.text());
                 default -> { }
             }
         }
@@ -238,16 +254,10 @@ public class GameScreen extends Scene {
         }
     }
 
-    /** Tells the tutorial what the server's skilling did, and steps the player off a fire they lit. */
+    /** Steps the player off a fire the server's skilling lit. */
     private void skillDone(ServerPacket.SkillDone done) {
-        var tutorial = gameWorld.getTutorial();
-        switch (done.kind()) {
-            case GATHERED -> tutorial.onEvent(player, new TutorialEvent.Gathered(done.itemId()));
-            case MADE -> tutorial.onEvent(player, new TutorialEvent.Made(done.itemId()));
-            case FIRE_LIT -> {
-                tutorial.onEvent(player, new TutorialEvent.FireLit());
-                player.stepAside();
-            }
+        if (done.kind() == ServerPacket.SkillDoneKind.FIRE_LIT) {
+            player.stepAside();
         }
     }
 
@@ -403,6 +413,23 @@ public class GameScreen extends Scene {
         return "%d%%".formatted((int) (vol * 100));
     }
 
+    /** Reads on in the server's conversation when it is showing one, else in the game's own. */
+    private void continueDialogue(DialogueManager dialogues) {
+        if (dialogueFrame == NO_DIALOGUE) {
+            dialogues.advance(player);
+        } else {
+            player.serverWindows().ifPresent(server -> server.dialogueContinue(dialogueFrame));
+        }
+    }
+
+    private void chooseInDialogue(DialogueManager dialogues, int index) {
+        if (dialogueFrame == NO_DIALOGUE) {
+            dialogues.choose(player, index);
+        } else {
+            player.serverWindows().ifPresent(server -> server.dialogueChoose(dialogueFrame, index));
+        }
+    }
+
     private void loadHeadsUpDisplays() {
         // - TopBar  | Health: [===99/99===]          | CENTER HUD |              |
         topHUD = new TopHUD(stats, selection);
@@ -413,7 +440,8 @@ public class GameScreen extends Scene {
         contextMenu = new ContextMenu(player);
         equipmentHUD = new EquipmentHUD(player, this, mouse, itemOptionHandler);
         var dialogues = gameServices.dialogueManager();
-        dialogueInterface = new DialogueInterface(() -> dialogues.advance(player), index -> dialogues.choose(player, index));
+        dialogueInterface = new DialogueInterface(() -> continueDialogue(dialogues),
+            index -> chooseInDialogue(dialogues, index));
         banking = new Banking();
         bankHUD = new BankHUD(player, this, mouse, banking);
         shopTrading = new ShopTrading();

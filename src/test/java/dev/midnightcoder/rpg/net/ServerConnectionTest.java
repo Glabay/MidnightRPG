@@ -3,6 +3,7 @@ package dev.midnightcoder.rpg.net;
 import dev.midnightcoder.server.GameServer;
 import dev.midnightcoder.server.TestServers;
 import dev.midnightcoder.server.net.DevCertificate;
+import dev.midnightcoder.shared.tutorial.TutorialStep;
 import dev.midnightcoder.shared.inventory.ContainerKind;
 import dev.midnightcoder.shared.inventory.SlotContents;
 import dev.midnightcoder.shared.item.ItemId;
@@ -233,6 +234,27 @@ class ServerConnectionTest {
         connection.requestItems(new ClientPacket.DepositBackpack());
         connection.requestItems(new ClientPacket.ShopTrade(ClientPacket.ShopMove.SELL, 0, ItemId.COINS, 1));
         connection.requestItems(new ClientPacket.CloseWindow());
+    }
+
+    @Test
+    @DisplayName("a new player hears where their tutorial starts, and talking to an NPC and reading on reach the server")
+    void talk() {
+        connection = ServerConnection.open(config(server.port(), certificate), CURRENT, cache);
+        await(ConnectionStatus.Connected.class::isInstance);
+        connection.register("Zezima", "correct horse");
+        await(ConnectionStatus.LoggedIn.class::isInstance);
+        connection.move(new ClientPacket.Place(1, TestServers.WEST_REGION, TestServers.SPAWN));
+        assertEquals(new ServerPacket.TutorialUpdate(TutorialStep.MEET_POKEY, false, false),
+            awaitItems(ServerPacket.TutorialUpdate.class, _ -> true));
+        var banker = awaitItems(ServerPacket.NpcUpdate.class, update -> !update.npcs().isEmpty()).npcs().stream()
+            .filter(npc -> npc.npcId() == TestServers.BANKER).findFirst().orElseThrow();
+
+        connection.requestItems(new ClientPacket.NpcOption(banker.index(), "Talk-to"));
+        // The test cache has no conversations, so the banker has none to start.
+        assertEquals(new ServerPacket.GameMessage("They don't have time to chat."),
+            awaitItems(ServerPacket.GameMessage.class, _ -> true));
+        connection.requestItems(new ClientPacket.DialogueContinue(1));
+        connection.requestItems(new ClientPacket.DialogueChoose(1, 0));
     }
 
     /** Updates the connection until the server says something of the player's items that matches. */

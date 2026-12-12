@@ -14,7 +14,7 @@ import dev.midnightcoder.shared.net.ClientPacket;
  */
 public interface ServerWindows {
 
-    /** Chooses an option of the NPC with that number on the server, such as Bank or Trade. */
+    /** Chooses an option of the NPC with that number on the server, such as Talk-to, Bank or Trade. */
     void npcOption(int npcIndex, String option);
 
     /** @param slot a bank slot to withdraw from, or a backpack slot to deposit from */
@@ -26,4 +26,10 @@ public interface ServerWindows {
     void shopTrade(ClientPacket.ShopMove move, int slot, int itemId, int amount);
 
     void closeWindow();
+
+    /** Reads on past the server's line of conversation numbered {@code frame}. */
+    void dialogueContinue(int frame);
+
+    /** Picks the option at {@code choice} on the server's line of conversation numbered {@code frame}. */
+    void dialogueChoose(int frame, int choice);
 }

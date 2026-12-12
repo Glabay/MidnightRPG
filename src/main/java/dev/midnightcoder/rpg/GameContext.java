@@ -40,4 +40,7 @@ public interface GameContext {
     void openBank(Player player, NPC banker);
 
     void openShop(Player player, NPC shopkeeper);
+
+    /** @return true when the server runs the NPC, and has been asked to start what they have to say */
+    boolean talkThroughServer(Player player, NPC npc);
 }

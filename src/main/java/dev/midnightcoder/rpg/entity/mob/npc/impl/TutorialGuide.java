@@ -39,6 +39,9 @@ public class TutorialGuide extends NPC {
                     player.getInterfaces().showInfo("Too far away", "You are too far away to interact with this.");
                     return;
                 }
+                if (context.talkThroughServer(player, this)) {
+                    return;
+                }
                 if (!context.getTutorial().talkTo(player, this)) {
                     context.getTutorial().remind(player, this);
                 }

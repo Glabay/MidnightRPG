@@ -36,6 +36,8 @@ public class Tutorial {
     /** Updates left before each player can be told again that an area is locked. */
     private final Map<Player, Integer> lockedMessageCooldowns = new WeakHashMap<>();
     private final Map<Player, ClientEvent> shownTo = new WeakHashMap<>();
+    /** True once the server runs the tutorial: then progress only moves as the server says. */
+    private boolean followsServer;
 
     /**
      * @param sailToMainland moves a player who finished the tutorial off the island
@@ -46,7 +48,25 @@ public class Tutorial {
         this.sailToMainland = sailToMainland;
     }
 
+    /** From now on, the server moves the tutorial on, and this only shows where it is. */
+    public void followServer() {
+        followsServer = true;
+    }
+
+    /** Takes the player's progress as the server has it, telling them of a new step. */
+    public void follow(Player player, TutorialStep step, boolean briefed, boolean complete) {
+        var progress = player.getTutorialProgress();
+        var moved = progress.getStep() != step || progress.isBriefed() != briefed || progress.isComplete() != complete;
+        progress.restore(step, briefed, complete);
+        if (moved) {
+            announceStep(player);
+        }
+    }
+
     public void onEvent(Player player, TutorialEvent event) {
+        if (followsServer) {
+            return;
+        }
         if (player.getTutorialProgress().onEvent(event)) {
             keepProgress(player);
             announceStep(player);

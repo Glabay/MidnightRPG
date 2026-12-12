@@ -40,4 +40,14 @@ public record ConnectionWindows(Consumer<ClientPacket> send) implements ServerWi
     public void closeWindow() {
         send.accept(new ClientPacket.CloseWindow());
     }
+
+    @Override
+    public void dialogueContinue(int frame) {
+        send.accept(new ClientPacket.DialogueContinue(frame));
+    }
+
+    @Override
+    public void dialogueChoose(int frame, int choice) {
+        send.accept(new ClientPacket.DialogueChoose(frame, choice));
+    }
 }

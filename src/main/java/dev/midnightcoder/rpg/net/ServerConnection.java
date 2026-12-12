@@ -211,7 +211,7 @@ public final class ServerConnection implements AutoCloseable {
                  ClientPacket.ChooseCombatStyle _, ClientPacket.Autocast _, ClientPacket.Consume _,
                  ClientPacket.ObjectOption _, ClientPacket.Light _, ClientPacket.Make _, ClientPacket.NpcOption _,
                  ClientPacket.BankTransfer _, ClientPacket.DepositBackpack _, ClientPacket.ShopTrade _,
-                 ClientPacket.CloseWindow _ -> {
+                 ClientPacket.CloseWindow _, ClientPacket.DialogueContinue _, ClientPacket.DialogueChoose _ -> {
                 if (status instanceof ConnectionStatus.LoggedIn) {
                     send(request);
                 }
@@ -295,6 +295,9 @@ public final class ServerConnection implements AutoCloseable {
             case ConnectionEvent.Received(ServerPacket.WindowClosed closed) -> keepItemUpdate(closed);
             case ConnectionEvent.Received(ServerPacket.ShopStock stock) -> keepItemUpdate(stock);
             case ConnectionEvent.Received(ServerPacket.TutorialUpdate update) -> keepItemUpdate(update);
+            case ConnectionEvent.Received(ServerPacket.DialogueShown shown) -> keepItemUpdate(shown);
+            case ConnectionEvent.Received(ServerPacket.DialogueClosed closed) -> keepItemUpdate(closed);
+            case ConnectionEvent.Received(ServerPacket.InfoShown info) -> keepItemUpdate(info);
             case ConnectionEvent.Received(ServerPacket.Heartbeat _) -> { }
             case ConnectionEvent.Received(ServerPacket.Disconnect disconnect) ->
                 end(new ConnectionStatus.Offline(disconnect.reason(), true));

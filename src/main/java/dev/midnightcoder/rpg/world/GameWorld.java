@@ -295,6 +295,11 @@ public class GameWorld implements GameContext {
         player.getInterfaces().openShop(shop, shopkeeper);
     }
 
+    @Override
+    public boolean talkThroughServer(Player player, NPC npc) {
+        return askServer(player, npc, "Talk-to");
+    }
+
     /** @return true when the server runs the NPC and the player's windows, and has been asked to open one */
     private static boolean askServer(Player player, NPC npc, String option) {
         var server = player.serverWindows();
