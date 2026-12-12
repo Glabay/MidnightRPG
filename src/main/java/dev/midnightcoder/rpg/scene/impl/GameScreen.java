@@ -1,5 +1,7 @@
 package dev.midnightcoder.rpg.scene.impl;
 
+import dev.midnightcoder.cache.model.RegionDefinition;
+import dev.midnightcoder.rpg.ui.TravelFade;
 import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.dialogue.DialogueManager;
 import dev.midnightcoder.rpg.client.ClientContainers;
@@ -106,6 +108,7 @@ public class GameScreen extends Scene {
     private ChatHUD chatHUD;
     private final ClientContainers containers = new ClientContainers();
     private final ClientStats stats = new ClientStats();
+    private final TravelFade travelFade = new TravelFade();
     /** Server lines of conversation are numbered from 1. */
     private static final int NO_DIALOGUE = 0;
 
@@ -175,6 +178,7 @@ public class GameScreen extends Scene {
     public void update(double delta) {
         gameWorld.update(delta);
         syncWithServer();
+        travelFade.update();
         scene.update(delta);
         mobOverlays.update(delta);
 
@@ -201,9 +205,22 @@ public class GameScreen extends Scene {
         npcs.update(region);
         objects.update(region);
         movement.update(region.getId(), player.getTile(), player.getRoute());
-        movement.correction(region.getId(), player.getTile(), player.isWalking()).ifPresent(correction ->
-            gameWorld.travelTo(new World.Destination(correction.regionId(),
-                new Vec2i(correction.tile().x(), correction.tile().y()))));
+        movement.correction(region.getId(), player.getTile(), player.isWalking()).ifPresent(correction -> {
+            var destination = new World.Destination(correction.regionId(),
+                new Vec2i(correction.tile().x(), correction.tile().y()));
+            if (correction.regionId() == region.getId()) {
+                gameWorld.travelTo(destination);
+            } else {
+                travel(destination);
+            }
+        });
+    }
+
+    /** Fades out, moves the player to the region the server put them in, names it, and fades back in. */
+    private void travel(World.Destination destination) {
+        var name = gameServices.cacheReader().getRegion(destination.regionId())
+            .map(RegionDefinition::getName).orElse("");
+        travelFade.start(name, () -> gameWorld.travelTo(destination));
     }
 
     /** Takes in what the server said of the player's items and skills, and claims the items the game's own rules changed. */
@@ -354,6 +371,8 @@ public class GameScreen extends Scene {
 
         // Heads-up display
         uiManager.render(renderer);
+
+        travelFade.render(renderer);
     }
 
     @Override
