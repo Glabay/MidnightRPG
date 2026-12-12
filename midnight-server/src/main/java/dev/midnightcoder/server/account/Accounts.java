@@ -91,20 +91,41 @@ public final class Accounts implements AutoCloseable {
                 if (!Passwords.matches(password, account.salt(), account.iterations(), account.passwordHash())) {
                     return new LoginOutcome.WrongDetails(Usernames.key(username));
                 }
-                if (account.banned()) {
-                    return new LoginOutcome.Refused("This account has been banned.");
-                }
-                store.recordLogin(account.id());
-                var save = store.loadSave(account.id());
-                var kept = kept(account.id(), save);
-                return new LoginOutcome.LoggedIn(account.id(), account.username(), false, save,
-                    store.loadItems(account.id()), store.loadSkills(account.id()), store.loadHealth(account.id()),
-                    kept.tutorial(), kept.place(), account.muted(), store.loadFriends(account.id()));
+                return enter(account);
             } catch (SQLException e) {
                 log.error("Couldn't check a login", e);
                 return new LoginOutcome.Refused(FAILED);
             }
         }, thread);
+    }
+
+    /**
+     * Logs back in to the account of a player who has proved who they are another way, as when they take back their
+     * character after the connection dropped. Runs after any save already handed to the accounts thread, so it loads
+     * what was just kept.
+     */
+    public CompletableFuture<LoginOutcome> resume(String username) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                var found = store.find(username);
+                return found.isPresent() ? enter(found.get()) : new LoginOutcome.Refused(FAILED);
+            } catch (SQLException e) {
+                log.error("Couldn't resume a login", e);
+                return new LoginOutcome.Refused(FAILED);
+            }
+        }, thread);
+    }
+
+    private LoginOutcome enter(Account account) throws SQLException {
+        if (account.banned()) {
+            return new LoginOutcome.Refused("This account has been banned.");
+        }
+        store.recordLogin(account.id());
+        var save = store.loadSave(account.id());
+        var kept = kept(account.id(), save);
+        return new LoginOutcome.LoggedIn(account.id(), account.username(), false, save,
+            store.loadItems(account.id()), store.loadSkills(account.id()), store.loadHealth(account.id()),
+            kept.tutorial(), kept.place(), account.muted(), store.loadFriends(account.id()));
     }
 
     /** Keeps the account's saved game, if it is one: compressed, of a sane size, and a SQLite file. */

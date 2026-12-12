@@ -93,6 +93,29 @@ public sealed interface ServerPacket {
      * @param newAccount whether the account was just created
      * @param save       the saved game the server keeps for the account, compressed; empty when there's none yet
      */
+    /**
+     * The secret that takes the character back if the connection drops, sent with each login. It works once, and only
+     * while the character waits in the world. Never shown.
+     */
+    record ResumeToken(byte[] token) implements ServerPacket {
+        public static final int TOKEN_BYTES = 32;
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof ResumeToken(var otherToken) && Arrays.equals(token, otherToken);
+        }
+
+        @Override
+        public int hashCode() {
+            return Arrays.hashCode(token);
+        }
+
+        @Override
+        public String toString() {
+            return "ResumeToken[hidden]";
+        }
+    }
+
     record LoginAccepted(String username, boolean newAccount, byte[] save) implements ServerPacket {
         @Override
         public boolean equals(Object other) {
@@ -615,7 +638,10 @@ public sealed interface ServerPacket {
                 buf.writeBoolean(friend.online());
             }),
             in -> new FriendList(Bytes.readList(in, FriendList.MAX_FRIENDS,
-                buf -> new FriendStatus(Bytes.readString(buf, ClientPacket.MAX_USERNAME_BYTES), buf.readBoolean()))))
+                buf -> new FriendStatus(Bytes.readString(buf, ClientPacket.MAX_USERNAME_BYTES), buf.readBoolean())))),
+        new PacketCodec<>(36, ResumeToken.class,
+            (packet, out) -> Bytes.writeBytes(out, packet.token(), ResumeToken.TOKEN_BYTES),
+            in -> new ResumeToken(Bytes.readBytes(in, ResumeToken.TOKEN_BYTES)))
     );
 
     private static void writeSlot(ByteBuf out, SlotContents slot) {

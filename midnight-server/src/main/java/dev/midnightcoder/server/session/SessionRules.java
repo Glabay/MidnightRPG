@@ -2,6 +2,7 @@ package dev.midnightcoder.server.session;
 
 import dev.midnightcoder.server.ServerConfig;
 import dev.midnightcoder.server.account.Accounts;
+import dev.midnightcoder.server.account.LoginOutcome;
 import dev.midnightcoder.server.cache.CacheTransfer;
 import dev.midnightcoder.server.cache.ServerCache;
 import dev.midnightcoder.server.GameData;
@@ -44,6 +45,10 @@ public final class SessionRules {
     static final String TOO_NEW = "The server hasn't been updated for your version of the game yet. Please try again later.";
     static final String TOO_SLOW = "The connection took too long to start.";
     static final String LOGIN_TOO_SLOW = "You took too long to log in.";
+    /** How long a character whose connection dropped waits in the world for the player to come back. */
+    static final Duration GRACE = Duration.ofSeconds(30);
+    public static final String CANT_RESUME = "Your connection was lost for too long. Please log in again.";
+    public static final String STILL_FIGHTING = "Your character is still in a fight. Please try again in %d seconds.";
     static final String TOO_MANY_PACKETS = "The game sent too much too fast, so the server closed the connection.";
     static final String UPDATE_FAILED = "Your game's data didn't update correctly. Please try again.";
     /** Caps how much of a cache update one session sends per update, so one download can't hog the game thread. */
@@ -67,13 +72,14 @@ public final class SessionRules {
     private final FriendRules<Session> friends;
     private final SaveTimer saveTimer = new SaveTimer(SaveTimer.SAVE_TICKS);
     /** Closed sessions whose players stay in the world until their fight is over. */
-    private final Lingering<Session> lingering = new Lingering<>(this::secondsInCombat, this::leave);
+    private final Lingering<Session> lingering = new Lingering<>(this::secondsInCombat, this::leave, System::nanoTime);
+    private final ResumeTokens<Session> tokens = new ResumeTokens<>();
 
     public SessionRules(ServerConfig.Timeouts timeouts, ServerCache cache, Accounts accounts, GameData data) {
         this.timeouts = timeouts;
         this.cache = cache;
         this.accounts = accounts;
-        this.logins = new LoginRules(accounts);
+        this.logins = new LoginRules(accounts, this::takeBack);
         this.tutorial = new TutorialRules<>(accounts::saveTutorial);
         this.world = new WorldRules<>(data.world(),
             (session, region, from, to) -> tutorial.allowsStep(session, region.id(), from, to));
@@ -109,6 +115,7 @@ public final class SessionRules {
             case ClientPacket.Register register when session.state() == SessionState.LOGIN ->
                 logins.register(session, register, nowNanos);
             case ClientPacket.Login login when session.state() == SessionState.LOGIN -> logins.login(session, login, nowNanos);
+            case ClientPacket.Resume resume when session.state() == SessionState.LOGIN -> resume(session, resume.token(), nowNanos);
             case ClientPacket.SaveGame save when session.state() == SessionState.IN_GAME -> {
                 logins.save(session, save);
                 saveProgress(session);
@@ -160,7 +167,7 @@ public final class SessionRules {
                 friends.remove(session, remove.username());
             case ClientPacket.Logout _ when session.state() == SessionState.IN_GAME -> logout(session, nowNanos);
             case ClientPacket.Handshake _, ClientPacket.CacheCheck _, ClientPacket.CacheVerified _, ClientPacket.Register _,
-                 ClientPacket.Login _, ClientPacket.SaveGame _, ClientPacket.Logout _, ClientPacket.WalkRoute _,
+                 ClientPacket.Login _, ClientPacket.Resume _, ClientPacket.SaveGame _, ClientPacket.Logout _, ClientPacket.WalkRoute _,
                  ClientPacket.DropItem _, ClientPacket.TakeGroundItem _, ClientPacket.Equip _,
                  ClientPacket.Unequip _, ClientPacket.ItemsChanged _,
                  ClientPacket.Attack _, ClientPacket.ChooseCombatStyle _, ClientPacket.Autocast _,
@@ -186,6 +193,7 @@ public final class SessionRules {
                 combat.enter(session, account.health());
                 tutorial.enter(session, account.accountId(), account.tutorial());
                 friends.enter(session, account.accountId(), account.username(), account.friends());
+                session.send(new ServerPacket.ResumeToken(tokens.issue(session)));
             });
         }
     }
@@ -197,6 +205,7 @@ public final class SessionRules {
             session.send(new ServerPacket.LogoutRefused(seconds));
             return;
         }
+        tokens.forget(session);
         keepProgress(session);
         leaveWorld(session);
         logins.logout(session, nowNanos);
@@ -208,7 +217,46 @@ public final class SessionRules {
      * connection went in the middle of a fight stays in the world until it is over, so leaving can't end one.
      */
     public void forget(Session session) {
-        lingering.gone(session);
+        var playing = session.state() == SessionState.IN_GAME && session.account().isPresent();
+        lingering.gone(session, playing ? GRACE : Duration.ZERO);
+    }
+
+    /** A new connection asks for the character its token belongs to, waiting in the world after a drop. */
+    private void resume(Session session, byte[] token, long nowNanos) {
+        var waiting = tokens.find(token).filter(lingering::has);
+        if (waiting.isEmpty()) {
+            logins.refuseResume(session, CANT_RESUME);
+            return;
+        }
+        var old = waiting.get();
+        if (!refusedForFight(session, old)) {
+            var username = old.account().orElseThrow().username();
+            lingering.leaveNow(old);
+            logins.resume(session, username, nowNanos);
+        }
+    }
+
+    /** A player logged in to an account already in the game: they get the character if it's only waiting. */
+    private boolean takeBack(Session session, LoginOutcome.LoggedIn account, long nowNanos) {
+        var waiting = lingering.find(old -> old.account().filter(kept -> kept.accountId() == account.accountId()).isPresent());
+        if (waiting.isEmpty()) {
+            return false;
+        }
+        if (!refusedForFight(session, waiting.get())) {
+            // Loaded again once the waiting character's progress is kept, which this login's load came before.
+            lingering.leaveNow(waiting.get());
+            logins.resume(session, account.username(), nowNanos);
+        }
+        return true;
+    }
+
+    private boolean refusedForFight(Session session, Session old) {
+        var seconds = combat.secondsInCombat(old);
+        if (seconds > 0) {
+            logins.refuseResume(session, STILL_FIGHTING.formatted(seconds));
+            return true;
+        }
+        return false;
     }
 
     /** Lets every player still lingering after a fight leave at once, as the server shuts down. */
@@ -221,6 +269,7 @@ public final class SessionRules {
     }
 
     private void leave(Session session) {
+        tokens.forget(session);
         keepProgress(session);
         leaveWorld(session);
         logins.forget(session);

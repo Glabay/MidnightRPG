@@ -244,6 +244,27 @@ public sealed interface ClientPacket {
     record RemoveFriend(String username) implements ClientPacket {
     }
 
+    /**
+     * Takes back the character a dropped connection left in the world, proving it with the token the server gave at
+     * login. Sent in place of a login. The token is a secret: it is never shown.
+     */
+    record Resume(byte[] token) implements ClientPacket {
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Resume(var otherToken) && Arrays.equals(token, otherToken);
+        }
+
+        @Override
+        public int hashCode() {
+            return Arrays.hashCode(token);
+        }
+
+        @Override
+        public String toString() {
+            return "Resume[token hidden]";
+        }
+    }
+
     /** The player closed the bank or shop. */
     record CloseWindow() implements ClientPacket {
     }
@@ -387,7 +408,10 @@ public sealed interface ClientPacket {
             in -> new AddFriend(Bytes.readString(in, MAX_USERNAME_BYTES))),
         new PacketCodec<>(35, RemoveFriend.class,
             (packet, out) -> Bytes.writeString(out, packet.username(), MAX_USERNAME_BYTES),
-            in -> new RemoveFriend(Bytes.readString(in, MAX_USERNAME_BYTES)))
+            in -> new RemoveFriend(Bytes.readString(in, MAX_USERNAME_BYTES))),
+        new PacketCodec<>(36, Resume.class,
+            (packet, out) -> Bytes.writeBytes(out, packet.token(), ServerPacket.ResumeToken.TOKEN_BYTES),
+            in -> new Resume(Bytes.readBytes(in, ServerPacket.ResumeToken.TOKEN_BYTES)))
     );
 
     private static void writeMove(ByteBuf out, int slot, int itemId, int amount) {

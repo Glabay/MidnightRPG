@@ -4,6 +4,7 @@ import dev.midnightcoder.cache.CacheManifest;
 import dev.midnightcoder.cache.CacheTables;
 import dev.midnightcoder.server.account.LoginGuard;
 import dev.midnightcoder.server.net.DevCertificate;
+import dev.midnightcoder.server.session.SessionRules;
 import dev.midnightcoder.shared.net.ClientPacket;
 import dev.midnightcoder.shared.net.Protocol;
 import dev.midnightcoder.shared.net.ServerPacket;
@@ -20,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.zip.Deflater;
 
@@ -137,7 +139,7 @@ class LoginTest {
     }
 
     @Test
-    @DisplayName("leaving without logging out frees the account")
+    @DisplayName("leaving without logging out leaves the character for the next login to take")
     void disconnectFrees() throws Exception {
         var first = atLogin();
         first.send(new ClientPacket.Register("Zezima", PASSWORD));
@@ -151,6 +153,41 @@ class LoginTest {
             answer = client.next();
         } while (answer instanceof ServerPacket.LoginRefused && System.nanoTime() < deadline);
         assertInstanceOf(ServerPacket.LoginAccepted.class, answer);
+    }
+
+    @Test
+    @DisplayName("a dropped player's token takes the character back once, with the progress kept, and a new token")
+    void resume() throws Exception {
+        var first = atLogin();
+        first.send(new ClientPacket.Register("Zezima", PASSWORD));
+        assertInstanceOf(ServerPacket.LoginAccepted.class, first.next());
+        var token = first.next(ServerPacket.ResumeToken.class).token();
+        var save = save("level 99");
+        first.send(new ClientPacket.SaveGame(save));
+        first.close();
+
+        var deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        TestClient again;
+        ServerPacket answer;
+        do {
+            again = atLogin();
+            again.send(new ClientPacket.Resume(token));
+            answer = again.next();
+        } while (answer instanceof ServerPacket.LoginRefused && System.nanoTime() < deadline);
+        assertEquals(new ServerPacket.LoginAccepted("Zezima", false, save), answer);
+        assertFalse(Arrays.equals(token, again.next(ServerPacket.ResumeToken.class).token()));
+
+        var third = atLogin();
+        third.send(new ClientPacket.Resume(token));
+        assertEquals(new ServerPacket.LoginRefused(SessionRules.CANT_RESUME), third.next());
+    }
+
+    @Test
+    @DisplayName("a token no character is waiting for is refused")
+    void unknownToken() throws Exception {
+        var client = atLogin();
+        client.send(new ClientPacket.Resume(new byte[ServerPacket.ResumeToken.TOKEN_BYTES]));
+        assertEquals(new ServerPacket.LoginRefused(SessionRules.CANT_RESUME), client.next());
     }
 
     @Test

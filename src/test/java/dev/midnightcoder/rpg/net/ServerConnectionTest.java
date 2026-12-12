@@ -195,6 +195,31 @@ class ServerConnectionTest {
     }
 
     @Test
+    @DisplayName("a game whose connection went takes its character back on a new one with the token from its login")
+    void resume() {
+        connection = ServerConnection.open(config(server.port(), certificate), CURRENT, cache);
+        await(ConnectionStatus.Connected.class::isInstance);
+        connection.register("Zezima", "correct horse");
+        await(status -> connection.resumeToken().isPresent());
+        var token = connection.resumeToken().orElseThrow();
+        connection.close();
+
+        connection = ServerConnection.open(config(server.port(), certificate), CURRENT, cache);
+        ServerPacket answer = null;
+        // The server may not have seen the first connection go yet, and turns the token down until it has.
+        for (var attempt = 0; attempt < 4 && !(answer instanceof ServerPacket.LoginAccepted); attempt++) {
+            await(ConnectionStatus.Connected.class::isInstance);
+            connection.resume(token);
+            await(status -> !(status instanceof ConnectionStatus.LoggingIn));
+            answer = connection.takeLoginResult().orElseThrow();
+        }
+        assertEquals(new ServerPacket.LoginAccepted("Zezima", false, new byte[0]), answer);
+        assertEquals(new ConnectionStatus.LoggedIn("Zezima"), connection.status());
+        await(status -> connection.resumeToken().isPresent());
+        assertFalse(java.util.Arrays.equals(token, connection.resumeToken().orElseThrow()), "a new token comes with it");
+    }
+
+    @Test
     @DisplayName("a new player is sent their starter items, and what they drop lies at their feet")
     void items() {
         connection = ServerConnection.open(config(server.port(), certificate), CURRENT, cache);

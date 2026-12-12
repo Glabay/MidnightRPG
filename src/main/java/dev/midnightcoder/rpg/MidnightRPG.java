@@ -18,6 +18,7 @@ import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.item.ItemManager;
 import dev.midnightcoder.rpg.net.ClientCache;
 import dev.midnightcoder.rpg.net.ConnectionStatus;
+import dev.midnightcoder.rpg.net.Reconnect;
 import dev.midnightcoder.rpg.net.ServerConnection;
 import dev.midnightcoder.rpg.save.SaveFiles;
 import dev.midnightcoder.rpg.save.SaveManager;
@@ -65,6 +66,9 @@ public class MidnightRPG implements Game {
     private LoginScreen loginScreen;
     /** Why the player is being sent back to the login screen, when it wasn't their choice. */
     private String sentBackBecause;
+    private final Reconnect reconnect = new Reconnect();
+    private static final String RECONNECTING = "Connection lost. Reconnecting...";
+    private static final String COULDNT_RECONNECT = "Couldn't reconnect in time. Please log in again.";
 
     /** Where the game is on its way to the login screen. */
     private enum Stage {
@@ -134,6 +138,7 @@ public class MidnightRPG implements Game {
             case LOADING_DATA -> loadData();
             case MENU -> {
                 watchForUpdates();
+                resumeIfDue();
                 collectLogin();
             }
         }
@@ -145,6 +150,12 @@ public class MidnightRPG implements Game {
             // the server agreed to leaves the connection open, and needs no explaining.
             if (!(connection.status() instanceof ConnectionStatus.Connected)) {
                 sentBackBecause = connection.status().message();
+            }
+            if (connection.dropped()) {
+                connection.resumeToken().ifPresent(token -> {
+                    reconnect.dropped(token, System.nanoTime());
+                    sentBackBecause = RECONNECTING;
+                });
             }
             logoutRequested = true;
         }
@@ -161,19 +172,43 @@ public class MidnightRPG implements Game {
         }
     }
 
+    /**
+     * After the connection dropped in play, takes the character back as soon as a new connection is ready, or gives
+     * up once the server would have let it go.
+     */
+    private void resumeIfDue() {
+        var now = System.nanoTime();
+        if (reconnect.expired(now)) {
+            loginScreen.tell(COULDNT_RECONNECT);
+            return;
+        }
+        reconnect.due(connection.status() instanceof ConnectionStatus.Connected, now).ifPresent(connection::resume);
+    }
+
     /** Enters the game once the server accepts the login, or tells the player why it didn't. */
     private void collectLogin() {
         connection.takeLoginResult().ifPresent(result -> {
+            var resumed = reconnect.sent();
+            reconnect.finish();
             if (result instanceof ServerPacket.LoginRefused(var reason)) {
                 loginScreen.refused(reason);
             } else if (result instanceof ServerPacket.LoginAccepted accepted) {
-                enterGame(accepted);
+                enterGame(accepted, resumed);
             }
         });
     }
 
-    /** Puts the account's save where the game reads it, or clears it for a new character, and starts playing. */
-    private void enterGame(ServerPacket.LoginAccepted accepted) {
+    /**
+     * Puts the account's save where the game reads it, or clears it for a new character, and starts playing. Taking a
+     * character back after a drop keeps the save the game just wrote, which is newer than the server's, and sends it.
+     */
+    private void enterGame(ServerPacket.LoginAccepted accepted, boolean resumed) {
+        if (resumed && Files.exists(SaveManager.SAVE_FILE)) {
+            gameScreen = createGameScreen(GameStartMode.LOAD_GAME, accepted.username());
+            sceneManager.setScene(gameScreen);
+            uploadSave();
+            return;
+        }
         var mode = accepted.save().length == 0 ? GameStartMode.NEW_GAME : GameStartMode.LOAD_GAME;
         try {
             if (mode == GameStartMode.NEW_GAME) {

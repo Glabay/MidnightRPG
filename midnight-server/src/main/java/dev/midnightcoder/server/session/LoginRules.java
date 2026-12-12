@@ -29,10 +29,22 @@ final class LoginRules {
     static final String TOO_MANY_REFUSALS = "Too many failed attempts to log in.";
 
     private final Accounts accounts;
+    private final TakeBack takeBack;
     private final LoginGuard guard = new LoginGuard();
 
-    LoginRules(Accounts accounts) {
+    /** Gives a player who logs in the character a dropped connection of theirs left waiting in the world. */
+    @FunctionalInterface
+    interface TakeBack {
+        /**
+         * @return whether the account's character was waiting and is being taken back, or the player was told why
+         * not; false when the account is in the game on a live connection
+         */
+        boolean takeBack(Session session, LoginOutcome.LoggedIn account, long nowNanos);
+    }
+
+    LoginRules(Accounts accounts, TakeBack takeBack) {
         this.accounts = accounts;
+        this.takeBack = takeBack;
     }
 
     void register(Session session, ClientPacket.Register register, long nowNanos) {
@@ -41,6 +53,16 @@ final class LoginRules {
 
     void login(Session session, ClientPacket.Login login, long nowNanos) {
         start(session, login.username(), nowNanos, () -> accounts.login(login.username(), login.password()));
+    }
+
+    /** Logs the session in to the account of the character it has just taken back. */
+    void resume(Session session, String username, long nowNanos) {
+        start(session, username, nowNanos, () -> accounts.resume(username));
+    }
+
+    /** Turns down a session's attempt to take back a character, counting it as a refused login. */
+    void refuseResume(Session session, String reason) {
+        refuse(session, reason);
     }
 
     private void start(Session session, String username, long nowNanos,
@@ -80,10 +102,13 @@ final class LoginRules {
     }
 
     private void enter(Session session, LoginOutcome.LoggedIn loggedIn, long nowNanos) {
-        if (!guard.loggedIn(loggedIn.accountId(), Usernames.key(loggedIn.username()))) {
-            refuse(session, LoginGuard.ALREADY_ONLINE);
+        if (guard.isOnline(loggedIn.accountId())) {
+            if (!takeBack.takeBack(session, loggedIn, nowNanos)) {
+                refuse(session, LoginGuard.ALREADY_ONLINE);
+            }
             return;
         }
+        guard.loggedIn(loggedIn.accountId(), Usernames.key(loggedIn.username()));
         session.setAccount(loggedIn);
         session.moveTo(SessionState.IN_GAME, nowNanos);
         session.send(new ServerPacket.LoginAccepted(loggedIn.username(), loggedIn.newAccount(), loggedIn.save()));

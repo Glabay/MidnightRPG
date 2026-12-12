@@ -60,6 +60,10 @@ public final class ServerConnection implements AutoCloseable {
     private ConnectionStatus status;
     private CompletableFuture<List<TableChecksum>> checking;
     private CacheDownload download;
+    /** The secret the server gave with the last login, to take the character back if this connection drops. */
+    private byte[] resumeToken;
+    /** Whether the connection was lost in play, rather than ended by the server with a reason. */
+    private boolean dropped;
     /** The server's answer to the last login, until the game takes it. */
     private ServerPacket loginResult;
     /** Where the server last said the player and those around them stand, until the game takes it. */
@@ -159,6 +163,24 @@ public final class ServerConnection implements AutoCloseable {
     /** Creates an account and logs in to it; the answer comes from {@link #takeLoginResult()}. Only once connected. */
     public void register(String username, String password) {
         startLogin(new ClientPacket.Register(username, password));
+    }
+
+    /**
+     * Takes back the character a dropped connection left in the world, with the token it was given; the answer comes
+     * from {@link #takeLoginResult()}. Only once connected.
+     */
+    public void resume(byte[] token) {
+        startLogin(new ClientPacket.Resume(token));
+    }
+
+    /** @return whether the connection was lost while logged in, rather than ended by the server with a reason */
+    public boolean dropped() {
+        return dropped;
+    }
+
+    /** @return the secret that takes this connection's character back if it drops, once logged in */
+    public Optional<byte[]> resumeToken() {
+        return Optional.ofNullable(resumeToken);
     }
 
     private void startLogin(ClientPacket attempt) {
@@ -312,6 +334,7 @@ public final class ServerConnection implements AutoCloseable {
                 status = new ConnectionStatus.LoggedIn(accepted.username());
                 loginResult = accepted;
             }
+            case ConnectionEvent.Received(ServerPacket.ResumeToken token) -> resumeToken = token.token();
             case ConnectionEvent.Received(ServerPacket.LoginRefused refused) -> {
                 status = new ConnectionStatus.Connected(false);
                 loginResult = refused;
@@ -353,8 +376,14 @@ public final class ServerConnection implements AutoCloseable {
             case ConnectionEvent.Received(ServerPacket.Heartbeat _) -> { }
             case ConnectionEvent.Received(ServerPacket.Disconnect disconnect) ->
                 end(new ConnectionStatus.Offline(disconnect.reason(), true));
-            case ConnectionEvent.Failed(var message) -> end(new ConnectionStatus.Offline(message, true));
-            case ConnectionEvent.Closed _ -> end(new ConnectionStatus.Offline("The server closed the connection.", true));
+            case ConnectionEvent.Failed(var message) -> {
+                dropped = status instanceof ConnectionStatus.LoggedIn;
+                end(new ConnectionStatus.Offline(message, true));
+            }
+            case ConnectionEvent.Closed _ -> {
+                dropped = status instanceof ConnectionStatus.LoggedIn;
+                end(new ConnectionStatus.Offline("The server closed the connection.", true));
+            }
         }
     }
 
