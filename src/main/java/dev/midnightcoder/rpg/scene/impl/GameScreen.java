@@ -260,6 +260,7 @@ public class GameScreen extends Scene {
                     dialogueInterface.hide();
                 }
                 case ServerPacket.InfoShown info -> player.getInterfaces().showInfo(info.title(), info.text());
+                case ServerPacket.PublicChatMessage said -> player.sendMessage(said.speaker() + ": " + said.text());
                 default -> { }
             }
         }

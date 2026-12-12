@@ -313,6 +313,7 @@ public final class ServerConnection implements AutoCloseable {
             case ConnectionEvent.Received(ServerPacket.DialogueClosed closed) -> keepItemUpdate(closed);
             case ConnectionEvent.Received(ServerPacket.InfoShown info) -> keepItemUpdate(info);
             case ConnectionEvent.Received(ServerPacket.LogoutRefused refused) -> keepItemUpdate(refused);
+            case ConnectionEvent.Received(ServerPacket.PublicChatMessage said) -> keepItemUpdate(said);
             case ConnectionEvent.Received(ServerPacket.LoggedOut _) -> {
                 if (status instanceof ConnectionStatus.LoggedIn) {
                     backToLogin();

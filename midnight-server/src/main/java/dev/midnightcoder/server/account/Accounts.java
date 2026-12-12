@@ -69,7 +69,7 @@ public final class Accounts implements AutoCloseable {
                     .<LoginOutcome>map(account -> {
                         log.info("Registered {}", account);
                         return new LoginOutcome.LoggedIn(account.id(), account.username(), true, new byte[0], List.of(), List.of(),
-                            OptionalInt.empty(), Optional.empty(), Optional.empty());
+                            OptionalInt.empty(), Optional.empty(), Optional.empty(), false);
                     })
                     .orElseGet(() -> new LoginOutcome.Refused("That username is taken."));
             } catch (SQLException e) {
@@ -99,7 +99,7 @@ public final class Accounts implements AutoCloseable {
                 var kept = kept(account.id(), save);
                 return new LoginOutcome.LoggedIn(account.id(), account.username(), false, save,
                     store.loadItems(account.id()), store.loadSkills(account.id()), store.loadHealth(account.id()),
-                    kept.tutorial(), kept.place());
+                    kept.tutorial(), kept.place(), account.muted());
             } catch (SQLException e) {
                 log.error("Couldn't check a login", e);
                 return new LoginOutcome.Refused(FAILED);

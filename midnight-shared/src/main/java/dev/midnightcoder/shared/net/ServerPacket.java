@@ -1,5 +1,6 @@
 package dev.midnightcoder.shared.net;
 
+import dev.midnightcoder.shared.chat.ChatText;
 import dev.midnightcoder.shared.inventory.ContainerKind;
 import dev.midnightcoder.shared.inventory.SlotContents;
 import dev.midnightcoder.shared.shop.Shop;
@@ -311,6 +312,10 @@ public sealed interface ServerPacket {
     record DialogueClosed() implements ServerPacket {
     }
 
+    /** Something a player in the region said aloud, the player's own included. */
+    record PublicChatMessage(String speaker, String text) implements ServerPacket {
+    }
+
     /** The server let the player log out: the connection is back at the login screen. */
     record LoggedOut() implements ServerPacket {
     }
@@ -561,7 +566,14 @@ public sealed interface ServerPacket {
         PacketCodec.empty(30, LoggedOut.class, new LoggedOut()),
         new PacketCodec<>(31, LogoutRefused.class,
             (packet, out) -> out.writeInt(packet.secondsLeft()),
-            in -> new LogoutRefused(in.readInt()))
+            in -> new LogoutRefused(in.readInt())),
+        new PacketCodec<>(32, PublicChatMessage.class,
+            (packet, out) -> {
+                Bytes.writeString(out, packet.speaker(), ClientPacket.MAX_USERNAME_BYTES);
+                Bytes.writeString(out, packet.text(), ChatText.MAX_BYTES);
+            },
+            in -> new PublicChatMessage(Bytes.readString(in, ClientPacket.MAX_USERNAME_BYTES),
+                Bytes.readString(in, ChatText.MAX_BYTES)))
     );
 
     private static void writeSlot(ByteBuf out, SlotContents slot) {

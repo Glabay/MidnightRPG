@@ -5,6 +5,7 @@ import dev.midnightcoder.server.account.Accounts;
 import dev.midnightcoder.server.cache.CacheTransfer;
 import dev.midnightcoder.server.cache.ServerCache;
 import dev.midnightcoder.server.GameData;
+import dev.midnightcoder.server.chat.ChatRules;
 import dev.midnightcoder.server.combat.CombatRules;
 import dev.midnightcoder.server.item.ItemRules;
 import dev.midnightcoder.server.npc.NpcRules;
@@ -60,6 +61,7 @@ public final class SessionRules {
     private final WindowRules<Session> windows;
     private final TutorialRules<Session> tutorial;
     private final DialogueRules<Session> dialogues;
+    private final ChatRules<Session> chat;
     private final SaveTimer saveTimer = new SaveTimer(SaveTimer.SAVE_TICKS);
     /** Closed sessions whose players stay in the world until their fight is over. */
     private final Lingering<Session> lingering = new Lingering<>(this::secondsInCombat, this::leave);
@@ -82,6 +84,7 @@ public final class SessionRules {
         // The windows start conversations and conversations open windows, so the windows find theirs when asked.
         this.windows = new WindowRules<>(npcs, data.shops(), new SessionTraders(world, items, tutorial, this::dialogues));
         this.dialogues = new DialogueRules<>(data.dialogues(), data.npcNames(), new SessionTalkers(world, tutorial, windows));
+        this.chat = new ChatRules<>(world, new SessionChatters(tutorial));
     }
 
     private DialogueRules<Session> dialogues() {
@@ -143,6 +146,8 @@ public final class SessionRules {
             case ClientPacket.DialogueContinue click when session.state() == SessionState.IN_GAME ->
                 dialogues.proceed(session, click);
             case ClientPacket.DialogueChoose pick when session.state() == SessionState.IN_GAME -> dialogues.choose(session, pick);
+            case ClientPacket.PublicChat said when session.state() == SessionState.IN_GAME ->
+                chat.say(session, said.text(), nowNanos);
             case ClientPacket.Logout _ when session.state() == SessionState.IN_GAME -> logout(session, nowNanos);
             case ClientPacket.Handshake _, ClientPacket.CacheCheck _, ClientPacket.CacheVerified _, ClientPacket.Register _,
                  ClientPacket.Login _, ClientPacket.SaveGame _, ClientPacket.Logout _, ClientPacket.WalkRoute _,
@@ -152,7 +157,7 @@ public final class SessionRules {
                  ClientPacket.Consume _, ClientPacket.ObjectOption _, ClientPacket.Light _,
                  ClientPacket.Make _, ClientPacket.NpcOption _, ClientPacket.BankTransfer _,
                  ClientPacket.DepositBackpack _, ClientPacket.ShopTrade _, ClientPacket.CloseWindow _,
-                 ClientPacket.DialogueContinue _, ClientPacket.DialogueChoose _ ->
+                 ClientPacket.DialogueContinue _, ClientPacket.DialogueChoose _, ClientPacket.PublicChat _ ->
                     refuse(session, packet);
         }
     }
@@ -214,6 +219,7 @@ public final class SessionRules {
         skilling.stop(session);
         windows.leave(session);
         dialogues.leave(session);
+        chat.leave(session);
         tutorial.leave(session);
         world.leave(session);
         npcs.leave(session);
@@ -268,6 +274,7 @@ public final class SessionRules {
         items.sync(world::presence, Session::send);
         skills.sync(Session::send);
         dialogues.sync(Session::send);
+        chat.sync(Session::send);
         windows.sync(Session::send);
         tutorial.sync(Session::send);
         world.forEachPlaced((session, presence) -> {

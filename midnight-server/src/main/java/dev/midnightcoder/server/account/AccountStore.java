@@ -137,7 +137,7 @@ public final class AccountStore implements AutoCloseable {
 
     public Optional<Account> find(String username) throws SQLException {
         try (var select = connection.prepareStatement("""
-            SELECT id, username, password_hash, salt, iterations, banned FROM accounts WHERE username_key = ?""")) {
+            SELECT id, username, password_hash, salt, iterations, banned, muted FROM accounts WHERE username_key = ?""")) {
             select.setString(1, Usernames.key(username));
             try (var row = select.executeQuery()) {
                 return row.next() ? Optional.of(account(row)) : Optional.empty();
@@ -156,6 +156,15 @@ public final class AccountStore implements AutoCloseable {
     public void setBanned(long accountId, boolean banned) throws SQLException {
         try (var update = connection.prepareStatement("UPDATE accounts SET banned = ? WHERE id = ?")) {
             update.setInt(1, banned ? 1 : 0);
+            update.setLong(2, accountId);
+            update.executeUpdate();
+        }
+    }
+
+    /** Stops or lets the account chat; it takes effect at its next login. */
+    public void setMuted(long accountId, boolean muted) throws SQLException {
+        try (var update = connection.prepareStatement("UPDATE accounts SET muted = ? WHERE id = ?")) {
+            update.setInt(1, muted ? 1 : 0);
             update.setLong(2, accountId);
             update.executeUpdate();
         }
@@ -343,7 +352,7 @@ public final class AccountStore implements AutoCloseable {
 
     private static Account account(ResultSet row) throws SQLException {
         return new Account(row.getLong("id"), row.getString("username"), row.getBytes("password_hash"),
-            row.getBytes("salt"), row.getInt("iterations"), row.getInt("banned") != 0);
+            row.getBytes("salt"), row.getInt("iterations"), row.getInt("banned") != 0, row.getInt("muted") != 0);
     }
 
     @Override

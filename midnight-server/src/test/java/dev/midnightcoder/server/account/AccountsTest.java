@@ -180,6 +180,15 @@ class AccountsTest {
     }
 
     @Test
+    @DisplayName("a muted account logs in muted; a new one isn't")
+    void muted() throws Exception {
+        var registered = (LoginOutcome.LoggedIn) accounts.register("Zezima", "correct horse").join();
+        assertFalse(registered.muted());
+        store.setMuted(registered.accountId(), true);
+        assertTrue(((LoginOutcome.LoggedIn) accounts.login("Zezima", "correct horse").join()).muted());
+    }
+
+    @Test
     @DisplayName("only compressed SQLite files of a sane size count as saves")
     void looksLikeSave() {
         assertTrue(Accounts.looksLikeSave(save("ok")));
