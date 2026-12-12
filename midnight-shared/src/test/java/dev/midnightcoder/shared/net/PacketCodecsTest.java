@@ -78,7 +78,9 @@ class PacketCodecsTest {
             new ClientPacket.BankTransfer(ClientPacket.BankMove.WITHDRAW, 3, 10, Integer.MAX_VALUE),
             new ClientPacket.DepositBackpack(),
             new ClientPacket.ShopTrade(ClientPacket.ShopMove.SELL, 27, 54, 5),
-            new ClientPacket.CloseWindow());
+            new ClientPacket.CloseWindow(),
+            new ClientPacket.DialogueContinue(3),
+            new ClientPacket.DialogueChoose(4, 1));
     }
 
     static List<ServerPacket> serverPackets() {
@@ -120,6 +122,10 @@ class PacketCodecsTest {
             new ServerPacket.WindowOpened(ServerPacket.WindowKind.BANK, 4, "", false),
             new ServerPacket.WindowClosed(),
             new ServerPacket.TutorialUpdate(TutorialStep.CATCH_FISH, true, false),
+            new ServerPacket.DialogueShown(3, "Pokey", "Ready to sail, %s?", List.of("Yes", "Not yet")),
+            new ServerPacket.DialogueShown(4, "", "Welcome.", List.of()),
+            new ServerPacket.DialogueClosed(),
+            new ServerPacket.InfoShown("Survival Guide", "Your task: Light a fire."),
             new ServerPacket.ShopStock(List.of(new ServerPacket.StockLine(0, 10, 10), new ServerPacket.StockLine(29, 3, 0))));
     }
 

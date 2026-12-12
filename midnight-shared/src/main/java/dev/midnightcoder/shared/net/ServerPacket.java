@@ -291,6 +291,31 @@ public sealed interface ServerPacket {
     record StockLine(int itemId, int amount, int baseAmount) {
     }
 
+    /**
+     * A line of the conversation the player is having, and the options to pick from when it asks them to choose.
+     *
+     * @param frame counts the lines the player has been shown, so a click meant for one line can't move on the next
+     */
+    record DialogueShown(int frame, String speaker, String text, List<String> choices) implements ServerPacket {
+        public static final int MAX_SPEAKER_BYTES = 64;
+        public static final int MAX_TEXT_BYTES = 1024;
+        public static final int MAX_CHOICES = 8;
+        public static final int MAX_CHOICE_BYTES = 256;
+
+        public DialogueShown {
+            choices = List.copyOf(choices);
+        }
+    }
+
+    /** The conversation has ended. */
+    record DialogueClosed() implements ServerPacket {
+    }
+
+    /** A box of information for the player to read, such as what a guide reminds them to do. */
+    record InfoShown(String title, String text) implements ServerPacket {
+        public static final int MAX_TITLE_BYTES = 64;
+    }
+
     /** Where the player is in the tutorial, sent when they enter the game and whenever it moves on. */
     record TutorialUpdate(TutorialStep step, boolean briefed, boolean complete) implements ServerPacket {
     }
@@ -507,7 +532,24 @@ public sealed interface ServerPacket {
                 out.writeBoolean(packet.briefed());
                 out.writeBoolean(packet.complete());
             },
-            in -> new TutorialUpdate(Bytes.readEnum(in, TutorialStep.class), in.readBoolean(), in.readBoolean()))
+            in -> new TutorialUpdate(Bytes.readEnum(in, TutorialStep.class), in.readBoolean(), in.readBoolean())),
+        new PacketCodec<>(27, DialogueShown.class,
+            (packet, out) -> {
+                out.writeInt(packet.frame());
+                Bytes.writeString(out, packet.speaker(), DialogueShown.MAX_SPEAKER_BYTES);
+                Bytes.writeString(out, packet.text(), DialogueShown.MAX_TEXT_BYTES);
+                Bytes.writeStrings(out, packet.choices(), DialogueShown.MAX_CHOICES, DialogueShown.MAX_CHOICE_BYTES);
+            },
+            in -> new DialogueShown(in.readInt(), Bytes.readString(in, DialogueShown.MAX_SPEAKER_BYTES),
+                Bytes.readString(in, DialogueShown.MAX_TEXT_BYTES),
+                Bytes.readStrings(in, DialogueShown.MAX_CHOICES, DialogueShown.MAX_CHOICE_BYTES))),
+        PacketCodec.empty(28, DialogueClosed.class, new DialogueClosed()),
+        new PacketCodec<>(29, InfoShown.class,
+            (packet, out) -> {
+                Bytes.writeString(out, packet.title(), InfoShown.MAX_TITLE_BYTES);
+                Bytes.writeString(out, packet.text(), MAX_MESSAGE_BYTES);
+            },
+            in -> new InfoShown(Bytes.readString(in, InfoShown.MAX_TITLE_BYTES), Bytes.readString(in, MAX_MESSAGE_BYTES)))
     );
 
     private static void writeSlot(ByteBuf out, SlotContents slot) {

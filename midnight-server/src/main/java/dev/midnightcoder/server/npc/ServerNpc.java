@@ -78,6 +78,11 @@ public final class ServerNpc {
         return wanders;
     }
 
+    /** @return the conversation its spawn gives it, empty for none */
+    public String dialogue() {
+        return dialogue;
+    }
+
     public boolean isWalking() {
         return !route.isEmpty();
     }

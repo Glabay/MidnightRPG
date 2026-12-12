@@ -5,6 +5,7 @@ import dev.midnightcoder.server.TestServers;
 import dev.midnightcoder.server.item.ItemDefinitions;
 import dev.midnightcoder.server.item.PlayerItems;
 import dev.midnightcoder.server.npc.NpcRules;
+import dev.midnightcoder.server.npc.ServerNpc;
 import dev.midnightcoder.server.world.Presence;
 import dev.midnightcoder.server.world.ServerWorld;
 import dev.midnightcoder.server.world.WorldRules;
@@ -116,6 +117,21 @@ class WindowRulesTest {
     }
 
     @Test
+    @DisplayName("talking to an NPC waits until the player is near them, as the bank and shops do")
+    void talkTo() {
+        enter("alice", SPAWN);
+        place("alice", AWAY);
+        rules.npcOption("alice", new ClientPacket.NpcOption(index(SHOPKEEPER), "Talk-to"));
+        tick();
+        assertEquals(List.of(), players.talkedTo);
+
+        place("alice", SPAWN);
+        rules.npcOption("alice", new ClientPacket.NpcOption(index(SHOPKEEPER), "Talk-to"));
+        tick();
+        assertEquals(List.of(SHOPKEEPER), players.talkedTo);
+    }
+
+    @Test
     @DisplayName("one player's purchase empties the shelf for everyone, until the shop restocks")
     void sharedStock() {
         enter("alice", SPAWN);
@@ -202,6 +218,7 @@ class WindowRulesTest {
         private WorldRules<String> places;
         private final Map<String, PlayerItems> items = new HashMap<>();
         private final List<String> banksOpened = new ArrayList<>();
+        private final List<Integer> talkedTo = new ArrayList<>();
 
         @Override
         public Optional<Presence> presence(String key) {
@@ -216,6 +233,11 @@ class WindowRulesTest {
         @Override
         public void bankOpened(String key) {
             banksOpened.add(key);
+        }
+
+        @Override
+        public void talkTo(String key, ServerNpc npc) {
+            talkedTo.add(npc.npcId());
         }
     }
 }

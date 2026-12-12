@@ -114,6 +114,7 @@ public final class TestServers {
                 stock TEXT)""");
             statement.execute("INSERT INTO shops VALUES (%d, 'Log Shop', %d, 0, '%d:%d')"
                 .formatted(SHOP, SHOPKEEPER, ItemId.NORMAL_LOGS, SHOP_LOGS));
+            statement.execute("CREATE TABLE dialogues (id INTEGER PRIMARY KEY, dialogue_id TEXT, start_frame_id TEXT, frames BLOB)");
             writeSkilling(statement);
             writeCombat(statement);
             statement.execute("CREATE TABLE maps (id TEXT PRIMARY KEY, png_data BLOB)");

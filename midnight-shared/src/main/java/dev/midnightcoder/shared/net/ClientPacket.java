@@ -225,6 +225,14 @@ public sealed interface ClientPacket {
     record ShopTrade(ShopMove move, int slot, int itemId, int amount) implements ClientPacket {
     }
 
+    /** The player clicked to read on past the line of conversation numbered {@code frame}. */
+    record DialogueContinue(int frame) implements ClientPacket {
+    }
+
+    /** The player picked the option at {@code choice}, counted from 0, on the line numbered {@code frame}. */
+    record DialogueChoose(int frame, int choice) implements ClientPacket {
+    }
+
     /** The player closed the bank or shop. */
     record CloseWindow() implements ClientPacket {
     }
@@ -350,7 +358,16 @@ public sealed interface ClientPacket {
                 writeMove(out, packet.slot(), packet.itemId(), packet.amount());
             },
             in -> new ShopTrade(Bytes.readEnum(in, ShopMove.class), in.readInt(), in.readInt(), in.readInt())),
-        PacketCodec.empty(29, CloseWindow.class, new CloseWindow())
+        PacketCodec.empty(29, CloseWindow.class, new CloseWindow()),
+        new PacketCodec<>(30, DialogueContinue.class,
+            (packet, out) -> out.writeInt(packet.frame()),
+            in -> new DialogueContinue(in.readInt())),
+        new PacketCodec<>(31, DialogueChoose.class,
+            (packet, out) -> {
+                out.writeInt(packet.frame());
+                out.writeInt(packet.choice());
+            },
+            in -> new DialogueChoose(in.readInt(), in.readInt()))
     );
 
     private static void writeMove(ByteBuf out, int slot, int itemId, int amount) {

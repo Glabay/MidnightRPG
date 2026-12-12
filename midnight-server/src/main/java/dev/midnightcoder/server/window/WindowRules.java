@@ -49,6 +49,9 @@ public final class WindowRules<K> {
 
         /** The player's bank just opened. */
         void bankOpened(K key);
+
+        /** The player, near enough, chose to talk to the NPC. */
+        void talkTo(K key, ServerNpc npc);
     }
 
     /** An open window: the bank when {@code shop} is empty. */
@@ -66,7 +69,7 @@ public final class WindowRules<K> {
         this.players = players;
     }
 
-    /** Opens the bank or shop once the player has stopped walking, if the NPC is then near enough. */
+    /** Opens the bank or shop, or starts a conversation, once the player has stopped walking, if the NPC is then near enough. */
     public void npcOption(K key, ClientPacket.NpcOption option) {
         viewer(key).pending = option;
     }
@@ -204,19 +207,29 @@ public final class WindowRules<K> {
             viewer.say(TOO_FAR);
             return;
         }
-        var index = npc.get().index();
         switch (option.option().strip().toLowerCase(Locale.ROOT)) {
-            case "bank" -> {
-                viewer.show(new Open(npc.get(), Optional.empty()),
-                    new ServerPacket.WindowOpened(ServerPacket.WindowKind.BANK, index, "", false));
-                players.bankOpened(key);
-            }
-            case "trade" -> shops.forNpc(npc.get().npcId()).ifPresentOrElse(
-                shop -> viewer.show(new Open(npc.get(), Optional.of(shop)), new ServerPacket.WindowOpened(
-                    ServerPacket.WindowKind.SHOP, index, shop.getDefinition().getName(), shop.getDefinition().isGeneralStore())),
-                () -> viewer.say(NOTHING_TO_TRADE));
+            case "bank" -> openBank(key, npc.get());
+            case "trade" -> openShop(key, npc.get());
+            case "talk-to" -> players.talkTo(key, npc.get());
             default -> viewer.say(NOTHING_HAPPENS);
         }
+    }
+
+    /** Shows the player their bank, kept by the banker; as a conversation with them ends. */
+    public void openBank(K key, ServerNpc banker) {
+        viewer(key).show(new Open(banker, Optional.empty()),
+            new ServerPacket.WindowOpened(ServerPacket.WindowKind.BANK, banker.index(), "", false));
+        players.bankOpened(key);
+    }
+
+    /** Shows the player the shopkeeper's shop, if they keep one; as a conversation with them ends. */
+    public void openShop(K key, ServerNpc shopkeeper) {
+        var viewer = viewer(key);
+        shops.forNpc(shopkeeper.npcId()).ifPresentOrElse(
+            shop -> viewer.show(new Open(shopkeeper, Optional.of(shop)), new ServerPacket.WindowOpened(
+                ServerPacket.WindowKind.SHOP, shopkeeper.index(), shop.getDefinition().getName(),
+                shop.getDefinition().isGeneralStore())),
+            () -> viewer.say(NOTHING_TO_TRADE));
     }
 
     private static boolean nearby(ServerNpc npc, Optional<Presence> presence) {

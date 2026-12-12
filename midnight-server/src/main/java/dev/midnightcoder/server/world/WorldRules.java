@@ -111,6 +111,15 @@ public final class WorldRules<K> {
         presence.walk(route);
     }
 
+    /** Sends a placed player to the region's arrival point, as by boat; a region that doesn't exist is ignored. */
+    public void sendTo(K key, int regionId) {
+        var presence = players.get(key);
+        var region = world.region(regionId);
+        if (presence != null && presence.isPlaced() && region.isPresent()) {
+            presence.placeAt(region.get(), region.get().nearestWalkable(region.get().spawn()));
+        }
+    }
+
     /** Steps every walking player one tile, then carries those who stopped on a region's edge across it. */
     public void tick() {
         for (var entry : players.entrySet()) {
