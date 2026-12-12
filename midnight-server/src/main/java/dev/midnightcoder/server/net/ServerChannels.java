@@ -36,7 +36,7 @@ public final class ServerChannels extends ChannelInitializer<SocketChannel> {
     public ServerChannels(ServerConfig config, GameLoop loop) throws SSLException {
         this.config = config;
         this.loop = loop;
-        this.limit = new ConnectionLimit(config.connectionsPerAddress());
+        this.limit = new ConnectionLimit(config.limits().connectionsPerAddress());
         this.tls = SslContextBuilder.forServer(config.certificate().toFile(), config.privateKey().toFile())
             .protocols("TLSv1.3")
             .build();

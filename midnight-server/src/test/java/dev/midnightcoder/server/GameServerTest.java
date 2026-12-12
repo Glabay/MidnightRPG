@@ -109,7 +109,8 @@ class GameServerTest {
         server.close();
         var config = TestServers.config(folder, HANDSHAKE_TIMEOUT);
         server = GameServer.start(new ServerConfig(config.host(), config.port(), config.certificate(),
-            config.privateKey(), config.cache(), config.accounts(), config.timeouts(), 2));
+            config.privateKey(), config.cache(), config.accounts(), config.timeouts(),
+            new ServerConfig.Limits(2, TestServers.LOGIN_ATTEMPTS_PER_MINUTE)));
         try (var first = new TestClient(server.port(), certificate);
              var _ = new TestClient(server.port(), certificate)) {
             assertThrows(Exception.class, () -> new TestClient(server.port(), certificate).close());
@@ -210,6 +211,7 @@ class GameServerTest {
         properties.setProperty("accounts.path", "../data/accounts.db");
         properties.setProperty("password.iterations", "600000");
         properties.setProperty("connections.perAddress", "4");
+        properties.setProperty("login.attemptsPerMinute", "10");
         properties.setProperty("login.timeoutSeconds", "900");
         properties.setProperty("handshake.timeoutSeconds", "10");
         properties.setProperty("cacheCheck.timeoutSeconds", "60");

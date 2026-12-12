@@ -20,7 +20,6 @@ import java.util.Set;
  * @since 2026-12-11
  */
 public final class LoginGuard {
-    static final int ATTEMPTS_PER_ADDRESS = 10;
     static final Duration ATTEMPT_WINDOW = Duration.ofMinutes(1);
     static final int WRONG_PASSWORDS_BEFORE_LOCK = 5;
     static final Duration LOCK_TIME = Duration.ofMinutes(5);
@@ -28,11 +27,17 @@ public final class LoginGuard {
     public static final String LOCKED = "Too many wrong passwords for this account. Please try again in a few minutes.";
     public static final String ALREADY_ONLINE = "That account is already logged in.";
 
+    private final int attemptsPerAddress;
     private final Map<InetAddress, Deque<Long>> attempts = new HashMap<>();
     private final Map<String, Failures> failures = new HashMap<>();
     private final Set<Long> online = new HashSet<>();
 
     private record Failures(int count, long lockedUntilNanos) {
+    }
+
+    /** @param attemptsPerAddress the most logins one address may try in {@link #ATTEMPT_WINDOW} */
+    public LoginGuard(int attemptsPerAddress) {
+        this.attemptsPerAddress = attemptsPerAddress;
     }
 
     /** Counts an attempt from the address. @return why it's refused, or {@code null} when it may go ahead */
@@ -41,7 +46,7 @@ public final class LoginGuard {
         while (!recent.isEmpty() && nowNanos - recent.peekFirst() > ATTEMPT_WINDOW.toNanos()) {
             recent.removeFirst();
         }
-        if (recent.size() >= ATTEMPTS_PER_ADDRESS) {
+        if (recent.size() >= attemptsPerAddress) {
             return TOO_MANY_ATTEMPTS;
         }
         recent.addLast(nowNanos);

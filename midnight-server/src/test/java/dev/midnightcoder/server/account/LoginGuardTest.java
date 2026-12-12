@@ -19,13 +19,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class LoginGuardTest {
     private static final long SECOND = 1_000_000_000L;
-    private final LoginGuard guard = new LoginGuard();
+    private static final int ATTEMPTS = 10;
+    private final LoginGuard guard = new LoginGuard(ATTEMPTS);
     private final InetAddress home = InetAddress.getLoopbackAddress();
 
     @Test
     @DisplayName("one address gets ten attempts a minute")
     void perAddress() throws Exception {
-        for (var i = 0; i < LoginGuard.ATTEMPTS_PER_ADDRESS; i++) {
+        for (var i = 0; i < ATTEMPTS; i++) {
             assertNull(guard.attempt(home, "player" + i, i * SECOND));
         }
         assertEquals(LoginGuard.TOO_MANY_ATTEMPTS, guard.attempt(home, "another", 20 * SECOND));

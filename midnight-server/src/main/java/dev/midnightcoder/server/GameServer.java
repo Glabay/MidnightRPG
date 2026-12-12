@@ -57,7 +57,7 @@ public final class GameServer implements AutoCloseable {
         var cache = ServerCache.load(config.cache());
         var data = GameData.load(config.cache());
         var accounts = new Accounts(AccountStore.open(config.accounts().database()), config.accounts().passwordIterations());
-        var loop = new GameLoop(new SessionRules(config.timeouts(), cache, accounts, data));
+        var loop = new GameLoop(new SessionRules(config.timeouts(), config.limits(), cache, accounts, data));
         var channels = new ServerChannels(config, loop);
         var acceptor = new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory());
         var workers = new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory());

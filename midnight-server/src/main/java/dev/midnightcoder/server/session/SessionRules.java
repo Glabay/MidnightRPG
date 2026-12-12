@@ -75,11 +75,12 @@ public final class SessionRules {
     private final Lingering<Session> lingering = new Lingering<>(this::secondsInCombat, this::leave, System::nanoTime);
     private final ResumeTokens<Session> tokens = new ResumeTokens<>();
 
-    public SessionRules(ServerConfig.Timeouts timeouts, ServerCache cache, Accounts accounts, GameData data) {
+    public SessionRules(ServerConfig.Timeouts timeouts, ServerConfig.Limits limits, ServerCache cache, Accounts accounts,
+                        GameData data) {
         this.timeouts = timeouts;
         this.cache = cache;
         this.accounts = accounts;
-        this.logins = new LoginRules(accounts, this::takeBack);
+        this.logins = new LoginRules(accounts, this::takeBack, limits.loginAttemptsPerMinute());
         this.tutorial = new TutorialRules<>(accounts::saveTutorial);
         this.world = new WorldRules<>(data.world(),
             (session, region, from, to) -> tutorial.allowsStep(session, region.id(), from, to));

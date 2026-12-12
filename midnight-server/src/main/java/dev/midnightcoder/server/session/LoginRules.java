@@ -30,7 +30,7 @@ final class LoginRules {
 
     private final Accounts accounts;
     private final TakeBack takeBack;
-    private final LoginGuard guard = new LoginGuard();
+    private final LoginGuard guard;
 
     /** Gives a player who logs in the character a dropped connection of theirs left waiting in the world. */
     @FunctionalInterface
@@ -42,9 +42,10 @@ final class LoginRules {
         boolean takeBack(Session session, LoginOutcome.LoggedIn account, long nowNanos);
     }
 
-    LoginRules(Accounts accounts, TakeBack takeBack) {
+    LoginRules(Accounts accounts, TakeBack takeBack, int attemptsPerMinute) {
         this.accounts = accounts;
         this.takeBack = takeBack;
+        this.guard = new LoginGuard(attemptsPerMinute);
     }
 
     void register(Session session, ClientPacket.Register register, long nowNanos) {

@@ -21,7 +21,16 @@ import java.util.Properties;
  * @since 2026-12-11
  */
 public record ServerConfig(String host, int port, Path certificate, Path privateKey, Path cache, Accounts accounts,
-                           Timeouts timeouts, int connectionsPerAddress) {
+                           Timeouts timeouts, Limits limits) {
+
+    /**
+     * What one address may do, so a single machine can't take up the server. A load test from one machine raises them.
+     *
+     * @param connectionsPerAddress  the most connections it may have open at once
+     * @param loginAttemptsPerMinute the most logins and registrations it may try in a minute
+     */
+    public record Limits(int connectionsPerAddress, int loginAttemptsPerMinute) {
+    }
 
     /**
      * @param database           the accounts database, made if it isn't there
@@ -66,7 +75,8 @@ public record ServerConfig(String host, int port, Path certificate, Path private
                 seconds(properties, file, "login.timeoutSeconds"),
                 seconds(properties, file, "idle.timeoutSeconds"),
                 seconds(properties, file, "heartbeat.intervalSeconds")),
-            Integer.parseInt(required(properties, file, "connections.perAddress")));
+            new Limits(Integer.parseInt(required(properties, file, "connections.perAddress")),
+                Integer.parseInt(required(properties, file, "login.attemptsPerMinute"))));
     }
 
     private static String required(Properties properties, Path file, String key) {
