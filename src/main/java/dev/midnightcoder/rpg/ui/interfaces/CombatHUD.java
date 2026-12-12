@@ -4,7 +4,7 @@ import dev.midnightcoder.cache.CacheReader;
 import dev.midnightcoder.cache.model.SpellDefinition;
 import dev.midnightcoder.engine.input.mouse.AWTMouseInputHandler;
 import dev.midnightcoder.rpg.client.ClientStats;
-import dev.midnightcoder.rpg.entity.combat.CombatStyle;
+import dev.midnightcoder.shared.combat.CombatStyle;
 import dev.midnightcoder.shared.combat.CombatType;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.shared.skill.SkillType;

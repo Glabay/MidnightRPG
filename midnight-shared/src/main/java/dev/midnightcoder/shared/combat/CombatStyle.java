@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.entity.combat;
+package dev.midnightcoder.shared.combat;
 
 import dev.midnightcoder.shared.combat.CombatType;
 import dev.midnightcoder.shared.skill.SkillType;

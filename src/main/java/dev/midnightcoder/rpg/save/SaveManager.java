@@ -5,7 +5,7 @@ import dev.midnightcoder.rpg.content.tutorial.TutorialStep;
 import dev.midnightcoder.rpg.content.tutorial.TutorialProgress;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.shared.inventory.container.Bank;
-import dev.midnightcoder.rpg.entity.skill.Skill;
+import dev.midnightcoder.shared.skill.Skill;
 import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.shared.item.EquipmentSlot;
 import dev.midnightcoder.shared.item.Item;

@@ -20,7 +20,7 @@ import dev.midnightcoder.rpg.content.tutorial.TutorialStep;
 import dev.midnightcoder.rpg.content.tutorial.TutorialTarget;
 import dev.midnightcoder.rpg.dialogue.DialogueManager;
 import dev.midnightcoder.rpg.drop.DropManager;
-import dev.midnightcoder.rpg.entity.combat.CombatStyle;
+import dev.midnightcoder.shared.combat.CombatStyle;
 import dev.midnightcoder.shared.combat.CombatType;
 import dev.midnightcoder.rpg.entity.combat.projectile.ProjectileManager;
 import dev.midnightcoder.rpg.entity.ground.GroundItemManager;

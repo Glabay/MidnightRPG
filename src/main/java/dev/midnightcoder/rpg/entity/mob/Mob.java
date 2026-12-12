@@ -6,7 +6,7 @@ import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.entity.Entity;
 import dev.midnightcoder.rpg.entity.combat.Combat;
 import dev.midnightcoder.shared.combat.CombatBonuses;
-import dev.midnightcoder.rpg.entity.combat.CombatStats;
+import dev.midnightcoder.shared.combat.CombatStats;
 import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.rpg.world.EntityRef;
 import dev.midnightcoder.rpg.world.Region;

@@ -5,7 +5,7 @@ import dev.midnightcoder.shared.inventory.SlotContents;
 import dev.midnightcoder.cache.model.SkillRecipeDefinition;
 import dev.midnightcoder.rpg.content.tutorial.TutorialTarget;
 import dev.midnightcoder.rpg.content.tutorial.TutorialZone;
-import dev.midnightcoder.rpg.entity.combat.CombatStyle;
+import dev.midnightcoder.shared.combat.CombatStyle;
 import dev.midnightcoder.shared.combat.CombatType;
 import dev.midnightcoder.shared.skill.SkillType;
 

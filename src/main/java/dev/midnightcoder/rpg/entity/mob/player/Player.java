@@ -8,7 +8,7 @@ import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.rpg.GameServices;
 import dev.midnightcoder.rpg.content.skills.SkillingAction;
 import dev.midnightcoder.shared.combat.CombatBonuses;
-import dev.midnightcoder.rpg.entity.combat.CombatStats;
+import dev.midnightcoder.shared.combat.CombatStats;
 import dev.midnightcoder.rpg.entity.combat.PlayerCombat;
 import dev.midnightcoder.rpg.entity.mob.Mob;
 import dev.midnightcoder.rpg.entity.mob.TileMotion;

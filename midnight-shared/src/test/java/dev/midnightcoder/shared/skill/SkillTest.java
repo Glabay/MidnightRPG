@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.entity.skill;
+package dev.midnightcoder.shared.skill;
 
 import dev.midnightcoder.shared.skill.SkillType;
 import org.junit.jupiter.api.BeforeEach;

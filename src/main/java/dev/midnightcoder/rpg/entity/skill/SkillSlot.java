@@ -1,5 +1,6 @@
 package dev.midnightcoder.rpg.entity.skill;
 
+import dev.midnightcoder.shared.skill.Skill;
 import dev.midnightcoder.engine.renderer.ui.components.UIPanel;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.rpg.MidnightRPG;

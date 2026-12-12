@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.entity.combat;
+package dev.midnightcoder.shared.combat;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

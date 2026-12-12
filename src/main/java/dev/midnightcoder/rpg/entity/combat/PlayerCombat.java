@@ -1,5 +1,7 @@
 package dev.midnightcoder.rpg.entity.combat;
 
+import dev.midnightcoder.shared.combat.CombatFormulas;
+import dev.midnightcoder.shared.combat.CombatStyle;
 import dev.midnightcoder.shared.combat.CombatType;
 import dev.midnightcoder.cache.CacheReader;
 import dev.midnightcoder.cache.model.AmmunitionDefinition;

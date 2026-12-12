@@ -1,6 +1,6 @@
 package dev.midnightcoder.rpg.content.combat;
 
-import dev.midnightcoder.rpg.entity.combat.CombatStyle;
+import dev.midnightcoder.shared.combat.CombatStyle;
 import dev.midnightcoder.shared.combat.CombatType;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.shared.skill.SkillType;

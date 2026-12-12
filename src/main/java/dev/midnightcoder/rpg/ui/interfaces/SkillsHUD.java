@@ -5,7 +5,7 @@ import dev.midnightcoder.engine.renderer.graphics.TextureFactory;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.rpg.client.ClientStats;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.entity.skill.Skill;
+import dev.midnightcoder.shared.skill.Skill;
 import dev.midnightcoder.rpg.entity.skill.SkillSlot;
 import dev.midnightcoder.shared.skill.SkillType;
 

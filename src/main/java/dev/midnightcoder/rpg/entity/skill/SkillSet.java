@@ -1,5 +1,6 @@
 package dev.midnightcoder.rpg.entity.skill;
 
+import dev.midnightcoder.shared.skill.Skill;
 import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.rpg.entity.mob.Mob;
 import dev.midnightcoder.rpg.entity.mob.player.Player;

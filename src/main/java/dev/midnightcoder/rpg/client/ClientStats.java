@@ -1,7 +1,7 @@
 package dev.midnightcoder.rpg.client;
 
 import dev.midnightcoder.shared.combat.CombatType;
-import dev.midnightcoder.rpg.entity.skill.Skill;
+import dev.midnightcoder.shared.skill.Skill;
 import dev.midnightcoder.shared.skill.SkillType;
 
 import java.util.Arrays;

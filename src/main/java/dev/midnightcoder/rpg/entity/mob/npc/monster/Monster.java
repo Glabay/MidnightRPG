@@ -3,7 +3,7 @@ package dev.midnightcoder.rpg.entity.mob.npc.monster;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.rpg.drop.DropManager;
-import dev.midnightcoder.rpg.entity.combat.CombatStats;
+import dev.midnightcoder.shared.combat.CombatStats;
 import dev.midnightcoder.rpg.entity.combat.NpcCombat;
 import dev.midnightcoder.rpg.entity.mob.Mob;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
