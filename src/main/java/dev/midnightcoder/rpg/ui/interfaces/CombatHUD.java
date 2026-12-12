@@ -5,9 +5,9 @@ import dev.midnightcoder.cache.model.SpellDefinition;
 import dev.midnightcoder.engine.input.mouse.AWTMouseInputHandler;
 import dev.midnightcoder.rpg.client.ClientStats;
 import dev.midnightcoder.rpg.entity.combat.CombatStyle;
-import dev.midnightcoder.rpg.entity.combat.CombatType;
+import dev.midnightcoder.shared.combat.CombatType;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.entity.skill.SkillType;
+import dev.midnightcoder.shared.skill.SkillType;
 
 import java.util.List;
 import java.util.function.Consumer;

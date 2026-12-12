@@ -7,8 +7,8 @@ import dev.midnightcoder.rpg.content.skills.SkillChecks;
 import dev.midnightcoder.rpg.content.skills.SkillingAction;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.object.GameObject;
-import dev.midnightcoder.rpg.entity.skill.SkillType;
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.shared.skill.SkillType;
+import dev.midnightcoder.shared.item.Item;
 import dev.midnightcoder.rpg.GameContext;
 
 import java.util.List;

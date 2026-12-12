@@ -1,9 +1,10 @@
 package dev.midnightcoder.rpg.entity.combat;
 
+import dev.midnightcoder.shared.combat.CombatType;
 import dev.midnightcoder.rpg.entity.mob.Mob;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.npc.monster.Monster;
-import dev.midnightcoder.rpg.entity.skill.SkillType;
+import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.rpg.util.GameTick;
 
 /**

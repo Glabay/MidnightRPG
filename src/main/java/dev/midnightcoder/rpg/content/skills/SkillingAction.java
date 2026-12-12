@@ -3,7 +3,7 @@ package dev.midnightcoder.rpg.content.skills;
 import dev.midnightcoder.rpg.content.tutorial.TutorialEvent;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.object.GameObject;
-import dev.midnightcoder.rpg.entity.skill.SkillType;
+import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.rpg.GameContext;
 import dev.midnightcoder.rpg.util.GameTick;
 

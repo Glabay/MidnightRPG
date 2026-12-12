@@ -5,7 +5,7 @@ import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.entity.Entity;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.shared.item.Item;
 
 import java.util.Arrays;
 import java.util.Optional;

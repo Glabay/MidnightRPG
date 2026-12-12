@@ -1,7 +1,7 @@
 package dev.midnightcoder.rpg.content.skills;
 
 import dev.midnightcoder.cache.model.SkillToolDefinition;
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.shared.item.Item;
 
 import java.util.Collection;
 import java.util.Comparator;

@@ -10,7 +10,7 @@ import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.npc.NpcManager;
 import dev.midnightcoder.rpg.entity.mob.npc.behaviors.CombatBehavior;
 import dev.midnightcoder.rpg.entity.skill.SkillSet;
-import dev.midnightcoder.rpg.entity.skill.SkillType;
+import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.rpg.GameContext;
 
 /**

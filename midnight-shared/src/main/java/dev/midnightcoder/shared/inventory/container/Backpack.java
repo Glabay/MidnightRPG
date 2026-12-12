@@ -1,6 +1,6 @@
-package dev.midnightcoder.rpg.inventory.container;
+package dev.midnightcoder.shared.inventory.container;
 
-import dev.midnightcoder.rpg.inventory.Inventory;
+import dev.midnightcoder.shared.inventory.Inventory;
 
 /**
  * @author Glabay | Glabay-Studios

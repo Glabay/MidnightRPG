@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.item;
+package dev.midnightcoder.shared.item;
 
 /**
  * @author Glabay | Glabay-Studios

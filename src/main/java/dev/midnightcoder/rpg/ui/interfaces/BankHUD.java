@@ -9,7 +9,7 @@ import dev.midnightcoder.engine.renderer.ui.components.UIPanel;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.rpg.content.bank.Banking;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.inventory.container.Bank;
+import dev.midnightcoder.shared.inventory.container.Bank;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
 import dev.midnightcoder.rpg.ui.container.Slot;
 import dev.midnightcoder.rpg.ui.container.SlotBinding;

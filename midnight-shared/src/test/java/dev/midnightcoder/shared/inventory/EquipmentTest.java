@@ -1,10 +1,10 @@
 package dev.midnightcoder.rpg.inventory;
 
 import dev.midnightcoder.cache.model.ItemDefinition;
-import dev.midnightcoder.rpg.entity.combat.CombatType;
-import dev.midnightcoder.rpg.inventory.container.Equipment;
-import dev.midnightcoder.rpg.item.EquipmentSlot;
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.shared.combat.CombatType;
+import dev.midnightcoder.shared.inventory.container.Equipment;
+import dev.midnightcoder.shared.item.EquipmentSlot;
+import dev.midnightcoder.shared.item.Item;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

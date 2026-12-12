@@ -8,7 +8,7 @@ import dev.midnightcoder.rpg.client.ContainerKind;
 import dev.midnightcoder.rpg.content.bank.Banking;
 import dev.midnightcoder.rpg.content.shop.ShopTrading;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.shared.item.Item;
 import dev.midnightcoder.rpg.item.ItemOptionHandler;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
 import dev.midnightcoder.rpg.ui.container.Slot;
@@ -18,6 +18,7 @@ import java.awt.*;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -60,7 +61,13 @@ public class InventoryHUD extends Inventory  {
             slots.forEach(slot -> slot.render(renderer));
             renderer.setFont(font);
             renderer.setColor(Color.BLACK);
-            var string = getSelectedGameItem() instanceof Item item ? item.getDefinition().getName() : "";
+            var string = slots.stream()
+                .filter(Slot::isHovered)
+                .map(Slot::getItem)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .map(item -> item.getDefinition().getName())
+                .orElse("");
             renderer.renderText(string, getTextCentered(renderer, string), position.getY() + size.getHeight() - 20);
         }
     }

@@ -3,7 +3,8 @@ package dev.midnightcoder.rpg.client.scene;
 import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.engine.renderer.camera.Camera2D;
 import dev.midnightcoder.engine.world.tile.Tile;
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.rpg.assets.CacheImages;
+import dev.midnightcoder.shared.item.Item;
 import dev.midnightcoder.rpg.world.EntityRef;
 
 import java.util.List;
@@ -64,7 +65,7 @@ public final class GroundItemView implements SceneView {
 
     @Override
     public void render(Renderer renderer, Camera2D camera) {
-        renderer.renderImage(item.getIcon().image(), x * Tile.TILE_SIZE - (int) camera.getX(), y * Tile.TILE_SIZE - (int) camera.getY());
+        renderer.renderImage(CacheImages.getInstance().itemIcon(item).image(), x * Tile.TILE_SIZE - (int) camera.getX(), y * Tile.TILE_SIZE - (int) camera.getY());
     }
 
     public int getWorldX() {

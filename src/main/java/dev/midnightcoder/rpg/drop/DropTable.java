@@ -1,6 +1,6 @@
 package dev.midnightcoder.rpg.drop;
 
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.shared.item.Item;
 
 import java.util.ArrayList;
 import java.util.List;

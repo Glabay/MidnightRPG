@@ -1,7 +1,7 @@
 package dev.midnightcoder.rpg.entity.ground;
 
 import dev.midnightcoder.cache.model.ItemDefinition;
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.shared.item.Item;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

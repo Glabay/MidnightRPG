@@ -1,8 +1,8 @@
-package dev.midnightcoder.rpg.inventory;
+package dev.midnightcoder.shared.inventory;
 
 import dev.midnightcoder.cache.model.ItemDefinition;
-import dev.midnightcoder.rpg.inventory.container.Backpack;
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.shared.inventory.container.Backpack;
+import dev.midnightcoder.shared.item.Item;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

@@ -4,8 +4,8 @@ import dev.midnightcoder.cache.model.SkillRecipeDefinition;
 import dev.midnightcoder.rpg.content.tutorial.TutorialTarget;
 import dev.midnightcoder.rpg.content.tutorial.TutorialZone;
 import dev.midnightcoder.rpg.entity.combat.CombatStyle;
-import dev.midnightcoder.rpg.entity.combat.CombatType;
-import dev.midnightcoder.rpg.entity.skill.SkillType;
+import dev.midnightcoder.shared.combat.CombatType;
+import dev.midnightcoder.shared.skill.SkillType;
 
 import java.util.List;
 

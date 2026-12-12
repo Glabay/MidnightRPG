@@ -17,6 +17,8 @@ repositories {
 
 dependencies {
     api 'io.netty:netty-codec-base:4.2.22.Final'
+    // Items and the rules over them are read from the cache's definitions.
+    api(project(":midnight-cache"))
 
     testImplementation platform('org.junit:junit-bom:6.0.0')
     testImplementation 'org.junit.jupiter:junit-jupiter'

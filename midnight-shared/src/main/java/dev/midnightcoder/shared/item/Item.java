@@ -1,20 +1,19 @@
-package dev.midnightcoder.rpg.item;
+package dev.midnightcoder.shared.item;
 
 import dev.midnightcoder.cache.CacheReader;
 import dev.midnightcoder.cache.model.ItemDefinition;
-import dev.midnightcoder.engine.entity.item.GameItem;
-import dev.midnightcoder.engine.renderer.graphics.Texture;
-import dev.midnightcoder.rpg.assets.CacheImages;
 
 import java.util.Optional;
 
 /**
+ * A stack of one item: what it is, from the cache, and how many. Drawing it is the client's business.
+ *
  * @author Glabay | Glabay-Studios
  * @project MidnightRPG
  * @social Discord: Glabay
  * @since 2026-05-03
  */
-public class Item extends GameItem {
+public class Item {
     private final ItemDefinition definition;
     private int quantity;
 
@@ -86,10 +85,6 @@ public class Item extends GameItem {
         return Optional.of(slots[index]);
     }
 
-    public Texture getIcon() {
-        return CacheImages.getInstance().getTexture(definition.getSpriteId());
-    }
-
     public String getItemDescription() {
         return getDefinition().getDescription();
     }
@@ -104,9 +99,5 @@ public class Item extends GameItem {
             }
         }
         return Optional.empty();
-    }
-
-    @Override
-    public void update(double delta) {
     }
 }

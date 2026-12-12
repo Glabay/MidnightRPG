@@ -1,8 +1,8 @@
 package dev.midnightcoder.rpg.client;
 
-import dev.midnightcoder.rpg.entity.combat.CombatType;
+import dev.midnightcoder.shared.combat.CombatType;
 import dev.midnightcoder.rpg.entity.skill.Skill;
-import dev.midnightcoder.rpg.entity.skill.SkillType;
+import dev.midnightcoder.shared.skill.SkillType;
 
 import java.util.Arrays;
 import java.util.EnumMap;

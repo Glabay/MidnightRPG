@@ -1,7 +1,7 @@
 package dev.midnightcoder.rpg.save;
 
-import dev.midnightcoder.rpg.entity.skill.SkillType;
-import dev.midnightcoder.rpg.item.EquipmentSlot;
+import dev.midnightcoder.shared.skill.SkillType;
+import dev.midnightcoder.shared.item.EquipmentSlot;
 
 import java.util.HashMap;
 import java.util.Map;

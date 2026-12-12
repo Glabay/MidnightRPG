@@ -1,8 +1,8 @@
-package dev.midnightcoder.rpg.inventory.container;
+package dev.midnightcoder.shared.inventory.container;
 
-import dev.midnightcoder.rpg.entity.combat.CombatBonuses;
-import dev.midnightcoder.rpg.item.EquipmentSlot;
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.shared.combat.CombatBonuses;
+import dev.midnightcoder.shared.item.EquipmentSlot;
+import dev.midnightcoder.shared.item.Item;
 
 import java.util.EnumMap;
 import java.util.Map;

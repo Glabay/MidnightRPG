@@ -1,5 +1,6 @@
 package dev.midnightcoder.rpg.item;
 
+import dev.midnightcoder.shared.item.Item;
 import dev.midnightcoder.cache.CacheReader;
 import dev.midnightcoder.cache.model.ItemDefinition;
 import dev.midnightcoder.rpg.assets.CacheDefinition;

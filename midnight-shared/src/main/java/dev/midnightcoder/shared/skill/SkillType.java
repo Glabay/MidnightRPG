@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.entity.skill;
+package dev.midnightcoder.shared.skill;
 
 /**
  * @author Glabay | Glabay-Studios

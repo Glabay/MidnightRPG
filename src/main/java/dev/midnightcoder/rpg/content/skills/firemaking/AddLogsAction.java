@@ -3,8 +3,8 @@ package dev.midnightcoder.rpg.content.skills.firemaking;
 import dev.midnightcoder.cache.model.FireLogDefinition;
 import dev.midnightcoder.rpg.content.skills.SkillingAction;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.entity.skill.SkillType;
-import dev.midnightcoder.rpg.inventory.Inventory;
+import dev.midnightcoder.shared.skill.SkillType;
+import dev.midnightcoder.shared.inventory.Inventory;
 import dev.midnightcoder.rpg.GameContext;
 import dev.midnightcoder.rpg.util.GameTick;
 

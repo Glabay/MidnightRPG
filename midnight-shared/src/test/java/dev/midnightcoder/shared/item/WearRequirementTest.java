@@ -1,7 +1,7 @@
-package dev.midnightcoder.rpg.item;
+package dev.midnightcoder.shared.item;
 
 import dev.midnightcoder.cache.model.ItemDefinition;
-import dev.midnightcoder.rpg.entity.skill.SkillType;
+import dev.midnightcoder.shared.skill.SkillType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

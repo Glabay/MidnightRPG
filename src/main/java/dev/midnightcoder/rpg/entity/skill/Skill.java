@@ -1,5 +1,6 @@
 package dev.midnightcoder.rpg.entity.skill;
 
+import dev.midnightcoder.shared.skill.SkillType;
 import java.text.DecimalFormat;
 
 /**

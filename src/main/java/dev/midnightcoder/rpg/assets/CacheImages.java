@@ -4,6 +4,7 @@ import dev.midnightcoder.cache.CacheReader;
 import dev.midnightcoder.cache.model.SpriteSheet;
 import dev.midnightcoder.engine.entity.Direction;
 import dev.midnightcoder.engine.renderer.graphics.Texture;
+import dev.midnightcoder.shared.item.Item;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -57,6 +58,11 @@ public final class CacheImages {
      */
     public Texture getTexture(int spriteId) {
         return sprites.computeIfAbsent(spriteId, id -> new Texture(decode(id)));
+    }
+
+    /** @return the picture of the item drawn in slots and on the ground */
+    public Texture itemIcon(Item item) {
+        return getTexture(item.getDefinition().getSpriteId());
     }
 
     /**

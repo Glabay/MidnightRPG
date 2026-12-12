@@ -4,8 +4,8 @@ import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.client.ContainerKind;
 import dev.midnightcoder.rpg.client.SlotContents;
 import dev.midnightcoder.rpg.content.shop.Shop;
-import dev.midnightcoder.rpg.item.EquipmentSlot;
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.shared.item.EquipmentSlot;
+import dev.midnightcoder.shared.item.Item;
 
 import java.util.ArrayList;
 import java.util.Arrays;

@@ -1,7 +1,7 @@
 package dev.midnightcoder.rpg.entity.mob.player;
 
 import dev.midnightcoder.rpg.client.ClientEvent;
-import dev.midnightcoder.rpg.entity.skill.SkillType;
+import dev.midnightcoder.shared.skill.SkillType;
 
 import java.util.EnumMap;
 import java.util.Map;

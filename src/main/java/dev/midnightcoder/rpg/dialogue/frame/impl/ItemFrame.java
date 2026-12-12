@@ -1,7 +1,7 @@
 package dev.midnightcoder.rpg.dialogue.frame.impl;
 
 import dev.midnightcoder.rpg.dialogue.frame.DialogueFrame;
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.shared.item.Item;
 
 /**
  * @author Glabay | Glabay-Studios

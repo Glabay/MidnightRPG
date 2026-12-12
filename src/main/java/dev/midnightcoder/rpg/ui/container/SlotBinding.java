@@ -1,6 +1,6 @@
 package dev.midnightcoder.rpg.ui.container;
 
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.shared.item.Item;
 
 import java.util.List;
 import java.util.Optional;

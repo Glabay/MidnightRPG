@@ -4,7 +4,7 @@ import dev.midnightcoder.cache.CacheReader;
 import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.rpg.assets.CacheImages;
 import dev.midnightcoder.rpg.client.ClientEvent;
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.shared.item.Item;
 import dev.midnightcoder.rpg.world.EntityRef;
 import dev.midnightcoder.rpg.world.RegionEvent;
 import dev.midnightcoder.shared.net.ServerPacket;

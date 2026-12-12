@@ -1,6 +1,6 @@
 package dev.midnightcoder.rpg.entity.mob.player;
 
-import dev.midnightcoder.rpg.entity.skill.SkillType;
+import dev.midnightcoder.shared.skill.SkillType;
 
 /**
  * @author Glabay | Glabay-Studios

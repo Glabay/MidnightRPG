@@ -8,7 +8,7 @@ import dev.midnightcoder.rpg.client.ClientContainers;
 import dev.midnightcoder.rpg.client.ContainerKind;
 import dev.midnightcoder.rpg.content.shop.ShopTrading;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.shared.item.Item;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
 import dev.midnightcoder.rpg.ui.container.Slot;
 import dev.midnightcoder.rpg.ui.container.SlotBinding;

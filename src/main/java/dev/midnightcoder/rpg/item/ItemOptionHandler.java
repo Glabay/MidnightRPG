@@ -1,9 +1,11 @@
 package dev.midnightcoder.rpg.item;
 
+import dev.midnightcoder.shared.item.EquipmentSlot;
+import dev.midnightcoder.shared.item.Item;
 import dev.midnightcoder.rpg.content.skills.firemaking.FiremakingAction;
 import dev.midnightcoder.rpg.content.skills.production.ProductionMenu;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.entity.skill.SkillType;
+import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.rpg.entity.ground.GroundItem;
 import dev.midnightcoder.rpg.GameContext;
 

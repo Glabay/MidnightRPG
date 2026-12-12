@@ -2,8 +2,8 @@ package dev.midnightcoder.rpg.content.shop;
 
 import dev.midnightcoder.cache.model.ItemDefinition;
 import dev.midnightcoder.cache.model.ShopDefinition;
-import dev.midnightcoder.rpg.inventory.Inventory;
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.shared.inventory.Inventory;
+import dev.midnightcoder.shared.item.Item;
 import dev.midnightcoder.rpg.util.ItemId;
 
 import java.util.ArrayList;

@@ -7,7 +7,7 @@ import dev.midnightcoder.rpg.client.ClientStats;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.skill.Skill;
 import dev.midnightcoder.rpg.entity.skill.SkillSlot;
-import dev.midnightcoder.rpg.entity.skill.SkillType;
+import dev.midnightcoder.shared.skill.SkillType;
 
 import java.awt.*;
 import java.util.ArrayList;

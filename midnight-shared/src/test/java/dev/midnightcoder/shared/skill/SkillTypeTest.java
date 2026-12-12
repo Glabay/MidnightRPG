@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.entity.skill;
+package dev.midnightcoder.shared.skill;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

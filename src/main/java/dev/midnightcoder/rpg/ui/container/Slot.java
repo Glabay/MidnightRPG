@@ -6,7 +6,8 @@ import dev.midnightcoder.engine.renderer.graphics.TextureFactory;
 import dev.midnightcoder.engine.renderer.ui.components.UIPanel;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.window.WindowConfig;
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.rpg.assets.CacheImages;
+import dev.midnightcoder.shared.item.Item;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
 
 import java.awt.*;
@@ -54,7 +55,6 @@ public class Slot extends Rectangle {
         var rightMouseButtonDown = mouse.getButton() == MouseEvent.BUTTON3;
         if (!contains(new Point(mouse.getX(), mouse.getY()))) {
             if (inside) {
-                panel.setSelectedItem(null);
                 panel.setMousePressed(false);
             }
             inside = false;
@@ -65,7 +65,6 @@ public class Slot extends Rectangle {
         inside = true;
 
         var item = getItem();
-        panel.setSelectedItem(item);
         if (item == null)
             return;
 
@@ -120,7 +119,7 @@ public class Slot extends Rectangle {
         renderer.setFont(slotFont);
         var item = getItem();
         if (item != null) {
-            renderer.renderImage(item.getIcon().image(), (int) getX() + 4, (int) getY() + 4);
+            renderer.renderImage(CacheImages.getInstance().itemIcon(item).image(), (int) getX() + 4, (int) getY() + 4);
             if (item.getQuantity() > 1) {
                 renderer.renderText(formatQuantity(item.getQuantity()), (int) getX() + 26, (int) getY() + 36);
             }
@@ -134,6 +133,11 @@ public class Slot extends Rectangle {
 
     public int getSlotSize() {
         return this.size;
+    }
+
+    /** @return whether the mouse is over the slot */
+    public boolean isHovered() {
+        return inside;
     }
 
     public boolean hasAnItem() {

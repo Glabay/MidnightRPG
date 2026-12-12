@@ -1,9 +1,9 @@
 package dev.midnightcoder.rpg.content.combat;
 
 import dev.midnightcoder.rpg.entity.combat.CombatStyle;
-import dev.midnightcoder.rpg.entity.combat.CombatType;
+import dev.midnightcoder.shared.combat.CombatType;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.entity.skill.SkillType;
+import dev.midnightcoder.shared.skill.SkillType;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

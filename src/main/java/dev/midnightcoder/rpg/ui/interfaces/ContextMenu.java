@@ -1,6 +1,5 @@
 package dev.midnightcoder.rpg.ui.interfaces;
 
-import dev.midnightcoder.engine.entity.item.GameItem;
 import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.engine.renderer.graphics.TextureFactory;
 import dev.midnightcoder.engine.renderer.ui.components.UIPanel;
@@ -60,9 +59,6 @@ public class ContextMenu extends UIPanel {
 
     public ContextMenu withSelectedEntity(MenuActionable entity) {
         this.selectedEntity = entity;
-        if (entity instanceof GameItem i) {
-            this.setSelectedItem(i);
-        }
         return this;
     }
 

@@ -2,8 +2,8 @@ package dev.midnightcoder.rpg.content.skills.firemaking;
 
 import dev.midnightcoder.cache.model.FireLogDefinition;
 import dev.midnightcoder.cache.model.ItemDefinition;
-import dev.midnightcoder.rpg.inventory.container.Backpack;
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.shared.inventory.container.Backpack;
+import dev.midnightcoder.shared.item.Item;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

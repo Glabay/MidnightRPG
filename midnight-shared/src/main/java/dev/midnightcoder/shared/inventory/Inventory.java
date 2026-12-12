@@ -1,7 +1,7 @@
-package dev.midnightcoder.rpg.inventory;
+package dev.midnightcoder.shared.inventory;
 
 import dev.midnightcoder.cache.model.ItemDefinition;
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.shared.item.Item;
 
 /**
  * @author Glabay | Glabay-Studios

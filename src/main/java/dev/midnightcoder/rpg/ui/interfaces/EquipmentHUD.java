@@ -8,7 +8,7 @@ import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.window.WindowConfig;
 import dev.midnightcoder.rpg.client.ClientContainers;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.item.EquipmentSlot;
+import dev.midnightcoder.shared.item.EquipmentSlot;
 import dev.midnightcoder.rpg.item.ItemOptionHandler;
 import dev.midnightcoder.rpg.scene.impl.GameScreen;
 import dev.midnightcoder.rpg.ui.container.Slot;

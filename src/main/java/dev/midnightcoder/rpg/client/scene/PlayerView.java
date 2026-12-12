@@ -5,7 +5,7 @@ import dev.midnightcoder.engine.renderer.graphics.TextureFactory;
 import dev.midnightcoder.engine.renderer.camera.Camera2D;
 import dev.midnightcoder.rpg.assets.CacheImages;
 import dev.midnightcoder.rpg.client.ClientEvent;
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.shared.item.Item;
 import dev.midnightcoder.rpg.ui.SkillingIndicator;
 import dev.midnightcoder.rpg.world.EntityRef;
 import dev.midnightcoder.shared.world.TilePoint;
@@ -56,7 +56,7 @@ public final class PlayerView extends MobView {
 
     /** Shows what the player is training, restarting the progress bar when a new attempt began. */
     public void showSkilling(ClientEvent.PlayerShown shown) {
-        var icon = shown.skillIconItemId() == ClientEvent.PlayerShown.NO_ICON ? null : Item.of(shown.skillIconItemId()).getIcon();
+        var icon = shown.skillIconItemId() == ClientEvent.PlayerShown.NO_ICON ? null : CacheImages.getInstance().itemIcon(Item.of(shown.skillIconItemId()));
         skillIcon = icon == null ? null : icon.image();
         if (shown.cyclesStarted() != cyclesStarted || shown.cycleUpdates() != cycleUpdates) {
             updatesIntoCycle = 0;

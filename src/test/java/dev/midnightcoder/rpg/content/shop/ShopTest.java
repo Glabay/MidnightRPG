@@ -2,8 +2,8 @@ package dev.midnightcoder.rpg.content.shop;
 
 import dev.midnightcoder.cache.model.ItemDefinition;
 import dev.midnightcoder.cache.model.ShopDefinition;
-import dev.midnightcoder.rpg.inventory.container.Backpack;
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.shared.inventory.container.Backpack;
+import dev.midnightcoder.shared.item.Item;
 import dev.midnightcoder.rpg.util.ItemId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

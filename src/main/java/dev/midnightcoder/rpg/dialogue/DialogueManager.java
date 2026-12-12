@@ -8,7 +8,7 @@ import dev.midnightcoder.rpg.dialogue.frame.DialogueFrame;
 import dev.midnightcoder.rpg.dialogue.frame.impl.*;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.shared.item.Item;
 import dev.midnightcoder.rpg.GameContext;
 
 import java.util.HashMap;

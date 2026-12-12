@@ -1,5 +1,6 @@
 package dev.midnightcoder.rpg.entity.combat;
 
+import dev.midnightcoder.shared.combat.CombatType;
 import dev.midnightcoder.cache.CacheReader;
 import dev.midnightcoder.cache.model.AmmunitionDefinition;
 import dev.midnightcoder.cache.model.SpellDefinition;
@@ -8,8 +9,8 @@ import dev.midnightcoder.rpg.entity.combat.projectile.Projectile;
 import dev.midnightcoder.rpg.entity.combat.projectile.ProjectileManager;
 import dev.midnightcoder.rpg.entity.mob.Mob;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.entity.skill.SkillType;
-import dev.midnightcoder.rpg.item.EquipmentSlot;
+import dev.midnightcoder.shared.skill.SkillType;
+import dev.midnightcoder.shared.item.EquipmentSlot;
 import dev.midnightcoder.rpg.util.GameTick;
 import dev.midnightcoder.rpg.world.RegionEvent;
 

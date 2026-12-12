@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.entity.combat;
+package dev.midnightcoder.shared.combat;
 
 /**
  * @author Glabay | The Midnight Coder
