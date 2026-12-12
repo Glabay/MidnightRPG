@@ -69,6 +69,51 @@ public sealed interface ClientEvent {
     record TutorialHidden() implements ClientEvent {
     }
 
+    /**
+     * The player is now in this region: the screen drops everything it was showing and draws this region's
+     * landscape. What is in the region follows.
+     *
+     * @param you the index of the player this screen belongs to
+     */
+    record RegionEntered(int regionId, int you) implements ClientEvent {
+    }
+
+    /** An NPC is in the region, or something about it changed. */
+    record NpcShown(int index, int npcId, int x, int y, int health, int maxHealth) implements ClientEvent {
+    }
+
+    /** An NPC left the region or died. */
+    record NpcHidden(int index) implements ClientEvent {
+    }
+
+    /**
+     * A player is in the region, or something about them changed.
+     *
+     * @param skillIconItemId the item shown over their head while they train a skill, or {@link #NO_ICON}
+     * @param cycleUpdates    how many updates each attempt at the skill takes
+     * @param cyclesStarted   counts attempts; the progress bar restarts when it changes
+     */
+    record PlayerShown(int index, String username, int x, int y, int health, int maxHealth, int skillIconItemId,
+                       int cycleUpdates, int cyclesStarted) implements ClientEvent {
+        public static final int NO_ICON = -1;
+    }
+
+    record PlayerHidden(int index) implements ClientEvent {
+    }
+
+    /** An object stands on this tile now, replacing whatever stood there. */
+    record ObjectShown(int x, int y, int objectId) implements ClientEvent {
+    }
+
+    record ObjectHidden(int x, int y) implements ClientEvent {
+    }
+
+    record GroundItemShown(int uid, int itemId, int amount, int x, int y) implements ClientEvent {
+    }
+
+    record GroundItemHidden(int uid) implements ClientEvent {
+    }
+
     /** A line for the player's chat box, such as "You get some logs." */
     record MessageShown(String text) implements ClientEvent {
     }

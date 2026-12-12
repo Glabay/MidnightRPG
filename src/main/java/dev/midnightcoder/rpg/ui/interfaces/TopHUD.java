@@ -7,11 +7,11 @@ import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.window.WindowConfig;
 
 import dev.midnightcoder.rpg.client.ClientStats;
-import dev.midnightcoder.rpg.entity.Entity;
-import dev.midnightcoder.rpg.entity.ground.GroundItem;
-import dev.midnightcoder.rpg.entity.mob.npc.NPC;
-import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.entity.skill.SkillType;
+import dev.midnightcoder.rpg.client.scene.GroundItemView;
+import dev.midnightcoder.rpg.client.scene.NpcView;
+import dev.midnightcoder.rpg.client.scene.PlayerView;
+import dev.midnightcoder.rpg.client.scene.SceneView;
+import dev.midnightcoder.rpg.client.scene.Selection;
 
 import java.awt.*;
 
@@ -22,8 +22,8 @@ import java.awt.*;
  * @since 2026-05-02
  */
 public class TopHUD extends UIPanel {
-    private final Player player;
     private final ClientStats stats;
+    private final Selection selection;
 
     private UIProgressBar uiHealthBar;
     private UILabel uiHealthBarLabel;
@@ -31,10 +31,10 @@ public class TopHUD extends UIPanel {
     private UILabel mobInfo2;
 
 
-    public TopHUD(Player player, ClientStats stats) {
+    public TopHUD(ClientStats stats, Selection selection) {
         super(new Vec2i(), new Vec2i(WindowConfig.getWindowWidth(), 32));
-        this.player = player;
         this.stats = stats;
+        this.selection = selection;
         addTopPanel();
         display();
     }
@@ -67,46 +67,38 @@ public class TopHUD extends UIPanel {
     }
 
     public void update() {
-        if (visible) {
-            if (player != null) {
-                uiHealthBar.setProgress(stats.getMaxHealth() > 0 ? stats.getHealth() / (double) stats.getMaxHealth() : 0);
-                uiHealthBarLabel.updateText("Health: " + stats.getHealth() + "/" + stats.getMaxHealth());
+        if (!visible) {
+            return;
+        }
+        uiHealthBar.setProgress(stats.getMaxHealth() > 0 ? stats.getHealth() / (double) stats.getMaxHealth() : 0);
+        uiHealthBarLabel.updateText("Health: " + stats.getHealth() + "/" + stats.getMaxHealth());
+        selection.get().ifPresentOrElse(this::describe, this::clearMobInfo);
+    }
 
-                if (player.getSelectedEntity() != null) {
-                    if (entityWithinDist(player.getSelectedEntity())) {
-                        if (player.getSelectedEntity() instanceof NPC target) {
-                            mobInfo.setColor(0xFF13FF);
-                            mobInfo.updateText(((NPC) player.getSelectedEntity()).getDefinition().getName());
-                            mobInfo2.updateText("Level %d - Health %d/%d".formatted(
-                                target.getDefinition().getCombatLevel(), target.getCurrentHealth(), target.getSkillLevel(SkillType.HITPOINTS)));
-                        }
-                        if (player.getSelectedEntity() instanceof GroundItem target) {
-                            mobInfo.setColor(0xFF13FF);
-                            mobInfo.updateText(target.getItem().getDefinition().getName());
-                            mobInfo2.updateText(target.getItem().getDefinition().getDescription());
-                        }
-                        if (player.getSelectedEntity() instanceof Player target) {
-                            mobInfo.setColor(0xFF13FF);
-                            mobInfo.updateText(target.getProfile().getUsername());
-                            mobInfo2.updateText("Health: " + target.getCombatStats().getCurrentHealth());
-                        }
-                    } else player.setSelectedEntity(null);
-                } else clearMobInfo();
+    private void describe(SceneView view) {
+        switch (view) {
+            case NpcView npc -> {
+                mobInfo.setColor(0xFF13FF);
+                mobInfo.updateText(npc.name());
+                mobInfo2.updateText("Level %d - Health %d/%d".formatted(
+                    npc.getDefinition().getCombatLevel(), npc.getHealth(), npc.getMaxHealth()));
             }
+            case GroundItemView item -> {
+                mobInfo.setColor(0xFF13FF);
+                mobInfo.updateText(item.name());
+                mobInfo2.updateText(item.getItem().getDefinition().getDescription());
+            }
+            case PlayerView other -> {
+                mobInfo.setColor(0xFF13FF);
+                mobInfo.updateText(other.name());
+                mobInfo2.updateText("Health: " + other.getHealth());
+            }
+            default -> clearMobInfo();
         }
     }
 
     private void clearMobInfo() {
         mobInfo.updateText("");
         mobInfo2.updateText("");
-    }
-
-    private boolean entityWithinDist(Entity entity) {
-        double dist = Vec2i.getDistance(
-            new Vec2i(player.getAvatar().getX(), player.getAvatar().getY()),
-            new Vec2i(entity.getX(), entity.getY())
-        );
-        // return true if we're within 11 tiles
-        return dist <= (11 << 5);
     }
 }

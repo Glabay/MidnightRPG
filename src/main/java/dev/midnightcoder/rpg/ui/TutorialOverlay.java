@@ -3,19 +3,16 @@ package dev.midnightcoder.rpg.ui;
 import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.engine.window.WindowConfig;
 import dev.midnightcoder.rpg.client.ClientEvent;
+import dev.midnightcoder.rpg.client.scene.ClientScene;
+import dev.midnightcoder.rpg.client.scene.PlayerView;
 import dev.midnightcoder.rpg.content.tutorial.TutorialTarget;
 import dev.midnightcoder.rpg.content.tutorial.TutorialZone;
-import dev.midnightcoder.rpg.entity.mob.npc.NPC;
-import dev.midnightcoder.rpg.entity.mob.player.Player;
-import dev.midnightcoder.rpg.entity.object.GameObject;
-import dev.midnightcoder.rpg.scene.impl.GameScreen;
 
 import java.awt.*;
 import java.awt.geom.AffineTransform;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Stream;
 
 import static dev.midnightcoder.engine.world.tile.Tile.TILE_SIZE;
 
@@ -36,11 +33,11 @@ public class TutorialOverlay {
     private static final Color ZONE_EDGE = new Color(200, 40, 40, 170);
     private static final Font ZONE_FONT = new Font("Verdana", Font.BOLD, 12);
 
-    private final GameScreen gameScreen;
+    private final ClientScene scene;
     private ClientEvent.TutorialShown shown;
 
-    public TutorialOverlay(GameScreen gameScreen) {
-        this.gameScreen = gameScreen;
+    public TutorialOverlay(ClientScene scene) {
+        this.scene = scene;
     }
 
     /** @param shown what to draw, or {@code null} to draw nothing */
@@ -54,14 +51,15 @@ public class TutorialOverlay {
     public void render(Renderer renderer) {
         var g2d = renderer.getGraphics2D();
         var shown = this.shown;
-        if (g2d == null || shown == null) {
+        var self = scene.you().orElse(null);
+        if (g2d == null || shown == null || self == null || scene.getMap() == null) {
             return;
         }
-        var camera = gameScreen.getCurrentMap().getCamera();
+        var camera = scene.getMap().getCamera();
         var cameraX = (int) camera.getX();
         var cameraY = (int) camera.getY();
         renderZones(g2d, shown.lockedZones(), cameraX, cameraY);
-        findTarget(gameScreen.getPlayer(), shown.target()).ifPresent(point -> renderArrow(g2d, point.x - cameraX, point.y - cameraY));
+        findTarget(self, shown.target()).ifPresent(point -> renderArrow(g2d, point.x - cameraX, point.y - cameraY));
     }
 
     private void renderZones(Graphics2D g2d, List<TutorialZone> lockedZones, int cameraX, int cameraY) {
@@ -83,27 +81,19 @@ public class TutorialOverlay {
     /**
      * @return the world position, in pixels, of the top middle of what the player should head for
      */
-    private Optional<Point> findTarget(Player player, TutorialTarget target) {
-        var nearest = Comparator.<Point>comparingDouble(point -> point.distanceSq(player.getX(), player.getY()));
+    private Optional<Point> findTarget(PlayerView self, TutorialTarget target) {
+        var nearest = Comparator.<Point>comparingDouble(point -> point.distanceSq(self.getX(), self.getY()));
         return switch (target) {
             case TutorialTarget.None _ -> Optional.empty();
-            case TutorialTarget.Npc(var npcId) -> npcs()
-                .filter(npc -> npc.getId() == npcId && !npc.isDespawned())
-                .map(npc -> new Point(npc.getX() + Math.max(npc.getWidth(), TILE_SIZE) / 2, npc.getY()))
+            case TutorialTarget.Npc(var npcId) -> scene.npcs().stream()
+                .filter(npc -> npc.getDefinition().getId() == npcId)
+                .map(npc -> new Point(npc.getX() + TILE_SIZE / 2, npc.getY()))
                 .min(nearest);
-            case TutorialTarget.Objects(var objectIds) -> objects()
+            case TutorialTarget.Objects(var objectIds) -> scene.objects().stream()
                 .filter(object -> objectIds.contains(object.getDefinition().getId()))
-                .map(object -> new Point(object.getPosition().getX() * TILE_SIZE + TILE_SIZE / 2, object.getPosition().getY() * TILE_SIZE))
+                .map(object -> new Point(object.getX() * TILE_SIZE + TILE_SIZE / 2, object.getY() * TILE_SIZE))
                 .min(nearest);
         };
-    }
-
-    private Stream<NPC> npcs() {
-        return gameScreen.getCurrentMap().getEntities().stream().filter(NPC.class::isInstance).map(NPC.class::cast);
-    }
-
-    private Stream<GameObject> objects() {
-        return gameScreen.getCurrentMap().getGameObjects().stream().filter(GameObject.class::isInstance).map(GameObject.class::cast);
     }
 
     private void renderArrow(Graphics2D g2d, int screenX, int screenY) {

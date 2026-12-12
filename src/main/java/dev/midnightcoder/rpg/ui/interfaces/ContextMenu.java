@@ -5,9 +5,6 @@ import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.engine.renderer.graphics.TextureFactory;
 import dev.midnightcoder.engine.renderer.ui.components.UIPanel;
 import dev.midnightcoder.engine.util.Vec2i;
-import dev.midnightcoder.rpg.entity.Entity;
-import dev.midnightcoder.rpg.entity.ground.GroundItem;
-import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.ui.container.ContextOption;
 import dev.midnightcoder.rpg.util.MenuActionable;
@@ -35,7 +32,7 @@ public class ContextMenu extends UIPanel {
     private String[] menuOpts;
     private String title;
     private MenuActionable selectedEntity;
-    private Entity entity;
+    private Color titleColor = Color.WHITE;
 
     private int width = 75;
     private int height;
@@ -48,16 +45,17 @@ public class ContextMenu extends UIPanel {
     }
 
     public ContextMenu newMenu() {
-        this.entity = null;
+        this.titleColor = Color.WHITE;
         this.selectedEntity = null;
         this.title = null;
         this.menuOpts = null;
         return this;
     }
 
-    public ContextMenu forEntity(Entity entity) {
-        this.entity = entity;
-        title = getEntityTitle();
+    /** Titles the menu with what was clicked, in the colour for its kind. */
+    public ContextMenu forTarget(String name, Color color) {
+        this.title = name;
+        this.titleColor = color;
         return this;
     }
 
@@ -117,9 +115,9 @@ public class ContextMenu extends UIPanel {
             // Draw the background
             renderer.getGraphics2D().drawImage(background, x, y, width, height, null);
             // Draw the title
-            renderer.getGraphics2D().setColor(getEntityTitleColor());
+            renderer.getGraphics2D().setColor(titleColor);
             renderer.getGraphics2D().setFont(menuFont);
-            renderer.getGraphics2D().drawString(getEntityTitle(), x + 8, y + 20); // title
+            renderer.getGraphics2D().drawString(title != null ? title : "Choose", x + 8, y + 20); // title
             renderer.getGraphics2D().drawLine(x + 1, y + padding, x + width - 3, y + padding);
 
             for (var opts : menuOptions)
@@ -133,23 +131,5 @@ public class ContextMenu extends UIPanel {
 
     public Vec2i getPosition() {
         return position;
-    }
-
-    private String getEntityTitle() {
-        return switch (entity) {
-            case Player _ -> "Player";
-            case NPC npc -> npc.getDefinition().getName();
-            case GroundItem gi -> gi.getItem().getDefinition().getName();
-            case null, default -> "Choose";
-        };
-    }
-
-    private Color getEntityTitleColor() {
-        return switch (entity) {
-            case Player _ -> Color.CYAN;
-            case NPC _ -> Color.YELLOW;
-            case GroundItem _ -> Color.GREEN;
-            case null, default -> Color.WHITE;
-        };
     }
 }

@@ -4,6 +4,14 @@ import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.client.ClientContainers;
 import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.client.ClientStats;
+import dev.midnightcoder.rpg.client.scene.ClientScene;
+import dev.midnightcoder.rpg.client.scene.GroundItemView;
+import dev.midnightcoder.rpg.client.scene.MobView;
+import dev.midnightcoder.rpg.client.scene.NpcView;
+import dev.midnightcoder.rpg.client.scene.ObjectView;
+import dev.midnightcoder.rpg.client.scene.PlayerView;
+import dev.midnightcoder.rpg.client.scene.SceneView;
+import dev.midnightcoder.rpg.client.scene.Selection;
 import dev.midnightcoder.rpg.content.combat.CombatOptions;
 import dev.midnightcoder.rpg.content.shop.ShopTrading;
 import dev.midnightcoder.rpg.entity.combat.CombatTimer;
@@ -33,10 +41,12 @@ import dev.midnightcoder.rpg.ui.UIManager;
 import dev.midnightcoder.rpg.ui.interfaces.*;
 import dev.midnightcoder.rpg.util.MenuActionable;
 import dev.midnightcoder.rpg.world.GameWorld;
+import dev.midnightcoder.rpg.world.PlayerRequests;
 import dev.midnightcoder.rpg.world.Region;
 import dev.midnightcoder.shared.world.TilePoint;
 import dev.midnightcoder.shared.world.WalkGoal;
 
+import java.awt.Color;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -56,7 +66,6 @@ public class GameScreen extends Scene {
     private final UIManager uiManager;
     private final MusicTrack music;
     private final GameServices gameServices;
-    private final GroundItemManager groundItemManager;
 
     private GameWorld gameWorld;
     private Player player;
@@ -79,7 +88,9 @@ public class GameScreen extends Scene {
     private BankHUD bankHUD;
     private TutorialOverlay tutorialOverlay;
     private final MobOverlays mobOverlays = new MobOverlays();
-    private GameMap shownMap;
+    private ClientScene scene;
+    private Selection selection;
+    private PlayerRequests requests;
     private SettingsHUD settingsHUD;
     private TutorialHUD tutorialHUD;
     private AmountPrompt amountPrompt;
@@ -96,7 +107,6 @@ public class GameScreen extends Scene {
         this.startMode = startMode;
         this.music = new MusicTrack();
         this.gameServices = gameServices;
-        this.groundItemManager = gameServices.groundItemManager();
     }
 
     @Override
@@ -107,8 +117,11 @@ public class GameScreen extends Scene {
         gameWorld = new GameWorld(gameServices);
         gameServices.dialogueManager().setContext(gameWorld);
         gameWorld.setRegionWatcher(mobOverlays::onEvent);
+        requests = new PlayerRequests(gameWorld);
+        scene = new ClientScene(gameServices.cacheReader());
+        selection = new Selection(scene);
         player = gameWorld.start(startMode == GameStartMode.NEW_GAME);
-        tutorialOverlay = new TutorialOverlay(this);
+        tutorialOverlay = new TutorialOverlay(scene);
 
         loadHeadsUpDisplays();
         player.getInterfaces().setClient(this::show);
@@ -118,10 +131,7 @@ public class GameScreen extends Scene {
     @Override
     public void update(double delta) {
         gameWorld.update(delta);
-        if (getCurrentMap() != shownMap) {
-            shownMap = getCurrentMap();
-            mobOverlays.clear();
-        }
+        scene.update(delta);
         mobOverlays.update(delta);
 
         // UI
@@ -130,192 +140,82 @@ public class GameScreen extends Scene {
         handleEntityClicks();
     }
 
-    private Region currentRegion() {
-        return (Region) gameWorld.getCurrentMap();
-    }
-
     private void handleEntityClicks() {
         var mouseB = mouse.getButton();
         if (mouseB == MouseEvent.NOBUTTON) {
             mousePressed = false;
             return;
         }
+        if (mousePressed || scene.getMap() == null || isOverPanel(mouse.getX(), mouse.getY())) {
+            return;
+        }
+        var camera = scene.getMap().getCamera();
+        var worldX = (int) (mouse.getX() + camera.getX());
+        var worldY = (int) (mouse.getY() + camera.getY());
+        var clicked = scene.viewAt(worldX, worldY);
+        if (clicked.isPresent()) {
+            onViewClicked(clicked.get(), mouseB);
+            mousePressed = true;
+        }
+        else if (mouseB == MouseEvent.BUTTON1) {
+            requests.walkTo(player, new TilePoint(worldX / Tile.TILE_SIZE, worldY / Tile.TILE_SIZE));
+            mousePressed = true;
+        }
+    }
 
-        if (mousePressed) return; // Wait for release
-
-        // Check if clicking on UI
+    private boolean isOverPanel(int mouseX, int mouseY) {
         for (UIPanel panel : uiManager.getPanels()) {
             if (panel.isVisible()) {
-                int mx = mouse.getX();
-                int my = mouse.getY();
-                int px = panel.position.getX();
-                int py = panel.position.getY();
-                int pw = panel.getSize().getX();
-                int ph = panel.getSize().getY();
-                if (mx >= px && mx <= px + pw && my >= py && my <= py + ph) {
-                    return; // Clicking on UI, don't check entities
+                var px = panel.position.getX();
+                var py = panel.position.getY();
+                if (mouseX >= px && mouseX <= px + panel.getSize().getX() && mouseY >= py && mouseY <= py + panel.getSize().getY()) {
+                    return true;
                 }
             }
         }
-
-        // Convert mouse screen coordinates to world coordinates
-        int worldX = (int) (mouse.getX() + getCurrentMap().getCamera().getX());
-        int worldY = (int) (mouse.getY() + getCurrentMap().getCamera().getY());
-
-        // Check NPCs
-        for (var e : getCurrentMap().getEntities()) {
-            NPC npc = (NPC) e;
-            if (!npc.isDespawned() && !npc.isDead() && npc.contains(worldX, worldY)) {
-                onEntityClicked(npc, mouseB);
-                mousePressed = true;
-                return;
-            }
-        }
-
-        // Check Ground Items
-        for (var item : groundItemManager.getGroundItems()) {
-            if (item.contains(worldX, worldY)) {
-                onEntityClicked(item, mouseB);
-                mousePressed = true;
-                return;
-            }
-        }
-
-        // Check GameObjects
-        for (var obj : getCurrentMap().getGameObjects()) {
-            GameObject gameObject = (GameObject) obj;
-            if (gameObject.contains(worldX, worldY)) {
-                onEntityClicked(gameObject, mouseB);
-                mousePressed = true;
-                return;
-            }
-        }
-
-        // Check Player
-        if (player.contains(worldX, worldY)) {
-            onEntityClicked(player, mouseB);
-            mousePressed = true;
-            return;
-        }
-
-        if (mouseB == MouseEvent.BUTTON1) {
-            walkToClickedTile(worldX, worldY);
-            mousePressed = true;
-        }
-    }
-
-    private void walkToClickedTile(int worldX, int worldY) {
-        var tile = new TilePoint(worldX / Tile.TILE_SIZE, worldY / Tile.TILE_SIZE);
-        if (!currentRegion().getCollisionMap().inBounds(tile.x(), tile.y())) {
-            return;
-        }
-        var from = player.getTile();
-        gameWorld.getTutorial().blocksEntry(player, from.x(), from.y(), tile.x(), tile.y());
-        player.walkHere(tile);
+        return false;
     }
 
     /**
-     * Options that do something to a thing in the world walk the player over to it first. Examining works from
-     * anywhere, and attacking closes the distance as the fight needs: right up for melee, only into range for
-     * bows and spells.
+     * A right click lists what can be done to the thing; a left click selects it for the top bar and does its
+     * default, such as picking an item up. Either way the game is only asked, and checks the request itself.
      */
-    private MenuActionable walkingFirst(Entity entity, MenuActionable action) {
-        var goal = walkGoal(entity);
-        if (goal == null) {
-            return action;
-        }
-        return option -> {
-            if (option.equalsIgnoreCase("examine") || option.equalsIgnoreCase("attack")) {
-                action.handleMenuOption(option);
-                return;
-            }
-            player.interact(goal, () -> action.handleMenuOption(option));
-        };
-    }
-
-    /**
-     * @return where to stand to use the entity, or {@code null} when using it needs no walking
-     */
-    private Supplier<WalkGoal> walkGoal(Entity entity) {
-        return switch (entity) {
-            case NPC npc -> () -> WalkGoal.beside(npc.getTile(), 1);
-            case GameObject object -> () -> WalkGoal.beside(
-                new TilePoint(object.getPosition().getX(), object.getPosition().getY()), object.getDefinition().getSize());
-            case GroundItem item -> () -> WalkGoal.tile(
-                new TilePoint(item.getTilePosition().getX(), item.getTilePosition().getY()));
-            default -> null;
-        };
-    }
-
-    private void onEntityClicked(Entity entity, int button) {
-        if (button == MouseEvent.BUTTON3) { // Right click
-            var menuOpts = new ArrayList<String>();
-            if (entity instanceof NPC npc) {
-                menuOpts.addAll(Arrays.stream(npc.getDefinition().getActions()).toList());
-            }
-            else if (entity instanceof GroundItem groundItem) {
-                menuOpts.addAll(Arrays.stream(groundItem.getItem().getDefinition().getGroundActions()).toList());
-            }
-            else if (entity instanceof GameObject gameObject) {
-                menuOpts.addAll(Arrays.stream(gameObject.getDefinition().getActions()).toList());
-            }
-            else if (entity instanceof Player player) {
-                // TODO: interactions like Trade, Attack, etc.
-            }
-
-            menuOpts.removeIf(s -> s == null || s.isBlank());
-
-            MenuActionable action = walkingFirst(entity, option -> entity.handleMenuOption(player, option));
+    private void onViewClicked(SceneView view, int button) {
+        var ref = view.ref();
+        if (button == MouseEvent.BUTTON3) {
             contextMenu.setPosition(new Vec2i(mouse.getX(), mouse.getY()))
                 .newMenu()
-                .forEntity(entity)
-                .withSelectedEntity(action)
-                .withOptions(menuOpts.toArray(new String[0]))
+                .forTarget(view.name(), titleColor(view))
+                .withSelectedEntity(option -> requests.chooseOption(player, ref, option))
+                .withOptions(view.options().toArray(new String[0]))
                 .init();
             contextMenu.display();
         }
         else if (button == MouseEvent.BUTTON1) {
-            player.setSelectedEntity(entity);
-            if (entity instanceof GroundItem groundItem) {
-                MenuActionable pickUp = walkingFirst(groundItem, option -> groundItem.handleMenuOption(player, option));
-                groundItem.getDefaultOption().ifPresent(pickUp::handleMenuOption);
-            }
+            selection.select(ref);
+            view.defaultOption().ifPresent(option -> requests.chooseOption(player, ref, option));
         }
+    }
+
+    private static Color titleColor(SceneView view) {
+        return switch (view) {
+            case PlayerView _ -> Color.CYAN;
+            case NpcView _ -> Color.YELLOW;
+            case GroundItemView _ -> Color.GREEN;
+            case ObjectView _ -> Color.WHITE;
+        };
     }
 
     @Override
     public void render(Renderer renderer) {
-        // Landscape map
-        if (Objects.nonNull(getCurrentMap()))
-            getCurrentMap().renderTileMap(renderer);
-
-        // Object map
-        if (!getCurrentMap().getGameObjects().isEmpty()) {
-            getCurrentMap().getGameObjects()
-                .stream().map(GameObject.class::cast)
-                .forEach(obj -> obj.render(renderer));
+        scene.render(renderer);
+        var map = scene.getMap();
+        if (map != null) {
+            scene.views()
+                .filter(MobView.class::isInstance)
+                .map(MobView.class::cast)
+                .forEach(mob -> mobOverlays.render(renderer, mob, map.getCamera()));
         }
-
-        // Ground items
-        groundItemManager.render(renderer);
-
-        // Entities - Player
-        if (Objects.nonNull(player)) {
-            player.render(renderer);
-            mobOverlays.render(renderer, player);
-        }
-
-        // Entities - NetworkPlayer
-
-        // Entities - NPCs
-        if (!getCurrentMap().getEntities().isEmpty())
-            getCurrentMap().getEntities()
-                .stream().map(NPC.class::cast)
-                .filter(npc -> !npc.isDespawned())
-                .forEach(npc -> {
-                    npc.render(renderer);
-                    mobOverlays.render(renderer, npc);
-                });
 
         // Projectiles
         gameServices.projectileManager().render(renderer);
@@ -386,7 +286,7 @@ public class GameScreen extends Scene {
 
     private void loadHeadsUpDisplays() {
         // - TopBar  | Health: [===99/99===]          | CENTER HUD |              |
-        topHUD = new TopHUD(player, stats);
+        topHUD = new TopHUD(stats, selection);
         tutorialHUD = new TutorialHUD();
 
         // - Anything central | Equipment, bank/storage, settings
@@ -492,6 +392,14 @@ public class GameScreen extends Scene {
             case ClientEvent.HealthChanged change -> stats.apply(change);
             case ClientEvent.CombatSettingsChanged change -> stats.apply(change);
             case ClientEvent.MessageShown(var text) -> chatHUD.addMessage(text);
+            case ClientEvent.RegionEntered _ -> {
+                scene.apply(event);
+                mobOverlays.clear();
+                selection.clear();
+            }
+            case ClientEvent.NpcShown _, ClientEvent.NpcHidden _, ClientEvent.PlayerShown _, ClientEvent.PlayerHidden _,
+                 ClientEvent.ObjectShown _, ClientEvent.ObjectHidden _, ClientEvent.GroundItemShown _,
+                 ClientEvent.GroundItemHidden _ -> scene.apply(event);
             case ClientEvent.TutorialShown shown -> {
                 tutorialHUD.show(shown);
                 tutorialOverlay.show(shown);
@@ -578,8 +486,13 @@ public class GameScreen extends Scene {
         return gameWorld;
     }
 
+    /** @return the landscape the screen is showing, with its camera */
     public GameMap getCurrentMap() {
-        return gameWorld.getCurrentMap();
+        return scene.getMap();
+    }
+
+    public ClientScene getScene() {
+        return scene;
     }
 
     public GameServices getGameServices() {

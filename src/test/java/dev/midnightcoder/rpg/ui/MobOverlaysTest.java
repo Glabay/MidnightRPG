@@ -1,6 +1,6 @@
 package dev.midnightcoder.rpg.ui;
 
-import dev.midnightcoder.rpg.entity.mob.Mob;
+import dev.midnightcoder.rpg.world.EntityRef;
 import dev.midnightcoder.rpg.world.RegionEvent;
 
 import org.junit.jupiter.api.DisplayName;
@@ -21,12 +21,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class MobOverlaysTest {
     private final MobOverlays overlays = new MobOverlays();
 
-    private static Mob mob() {
-        return new Mob() {
-            @Override
-            public void update(double delta) {
-            }
-        };
+    private static int nextIndex = 1;
+
+    private static EntityRef mob() {
+        return new EntityRef.NpcRef(nextIndex++);
     }
 
     @Test

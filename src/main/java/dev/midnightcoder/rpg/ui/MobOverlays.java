@@ -1,14 +1,17 @@
 package dev.midnightcoder.rpg.ui;
 
 import dev.midnightcoder.engine.renderer.Renderer;
+import dev.midnightcoder.engine.renderer.camera.Camera2D;
+import dev.midnightcoder.engine.world.tile.Tile;
+import dev.midnightcoder.rpg.client.scene.MobView;
 import dev.midnightcoder.rpg.entity.combat.HealthBar;
 import dev.midnightcoder.rpg.entity.combat.Hitsplat;
-import dev.midnightcoder.rpg.entity.mob.Mob;
 import dev.midnightcoder.rpg.util.GameTick;
+import dev.midnightcoder.rpg.world.EntityRef;
 import dev.midnightcoder.rpg.world.RegionEvent;
 
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -31,7 +34,7 @@ public final class MobOverlays {
         private int healthBarUpdates;
     }
 
-    private final Map<Mob, Shown> shown = new IdentityHashMap<>();
+    private final Map<EntityRef, Shown> shown = new HashMap<>();
 
     public void onEvent(RegionEvent event) {
         switch (event) {
@@ -61,33 +64,33 @@ public final class MobOverlays {
     }
 
     /**
-     * @return whether the mob's health bar is showing
+     * @return whether the health bar of the mob is showing
      */
-    public boolean isHealthBarShown(Mob mob) {
-        var marks = shown.get(mob);
+    public boolean isHealthBarShown(EntityRef ref) {
+        var marks = shown.get(ref);
         return marks != null && marks.healthBarUpdates > 0;
     }
 
     /**
      * @return how many hitsplats are showing over the mob
      */
-    public int hitsplatCount(Mob mob) {
-        var marks = shown.get(mob);
+    public int hitsplatCount(EntityRef ref) {
+        var marks = shown.get(ref);
         return marks == null ? 0 : marks.hitsplats.size();
     }
 
     /** Draws the mob's marks over it; call after drawing the mob. */
-    public void render(Renderer renderer, Mob mob) {
-        var marks = shown.get(mob);
-        var screen = mob.getScreenPosition();
-        if (marks == null || screen == null || renderer.getGraphics2D() == null) {
+    public void render(Renderer renderer, MobView mob, Camera2D camera) {
+        var marks = shown.get(mob.ref());
+        if (marks == null || renderer.getGraphics2D() == null) {
             return;
         }
-        var width = mob.getWidth() > 0 ? mob.getWidth() : 32;
-        var height = mob.getHeight() > 0 ? mob.getHeight() : 32;
+        var screen = mob.screenPosition(camera);
+        var width = Tile.TILE_SIZE;
+        var height = Tile.TILE_SIZE;
         if (marks.healthBarUpdates > 0) {
             HealthBar.render(renderer.getGraphics2D(), screen.getX() + width / 2, screen.getY() - 2,
-                mob.getCurrentHealth(), mob.getMaxHealth());
+                mob.getHealth(), mob.getMaxHealth());
         }
         var centerX = screen.getX() + width / 2;
         var centerY = screen.getY() + height / 2;

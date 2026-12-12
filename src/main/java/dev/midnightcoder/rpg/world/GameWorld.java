@@ -49,6 +49,7 @@ public class GameWorld implements GameContext {
     private Player player;
     private World.Destination pendingRegionChange;
     private boolean saveAfterTravel;
+    private final SceneSync sceneSync = new SceneSync();
     private Consumer<RegionEvent> regionWatcher = _ -> { };
 
     public GameWorld(GameServices gameServices) {
@@ -157,6 +158,7 @@ public class GameWorld implements GameContext {
         applyPendingRegionChange();
         player.syncClient();
         tutorial.syncClient(player);
+        sceneSync.sync(player, getPlayersOn(player.getCurrentMap()), gameServices.groundItemManager().getGroundItems());
     }
 
     /**
@@ -219,7 +221,6 @@ public class GameWorld implements GameContext {
     private void leaveRegion() {
         player.stopSkilling();
         player.getCombat().reset();
-        player.setSelectedEntity(null);
         player.getInterfaces().closeAll();
         for (var npc : currentMap.getEntities()) {
             if (npc instanceof Monster monster) {
@@ -261,7 +262,6 @@ public class GameWorld implements GameContext {
             player.getCombat().reset();
         }
         player.clearHits();
-        player.setSelectedEntity(null);
         clearRegionState();
         gameServices.groundItemManager().getGroundItems().clear();
     }

@@ -9,6 +9,8 @@ import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.client.ClientStats;
 import dev.midnightcoder.rpg.client.ContainerKind;
 import dev.midnightcoder.rpg.client.SlotContents;
+import dev.midnightcoder.rpg.client.scene.ClientScene;
+import dev.midnightcoder.rpg.client.scene.NpcView;
 import dev.midnightcoder.rpg.content.combat.CombatOptions;
 import dev.midnightcoder.rpg.content.skills.gathering.GatheringAction;
 import dev.midnightcoder.rpg.content.tutorial.TutorialStep;
@@ -157,7 +159,7 @@ class GameWorldTest {
     void hitsAreAnnounced() {
         var npc = (NPC) region.getEntities().getFirst();
         npc.applyHit(0, player);
-        assertEquals(List.of(new RegionEvent.Hit(npc, 0)), regionEvents);
+        assertEquals(List.of(new RegionEvent.Hit(npc.ref(), 0)), regionEvents);
     }
 
     @Test
@@ -265,6 +267,48 @@ class GameWorldTest {
     private ClientEvent.TutorialShown lastTutorialShown() {
         return events.stream().filter(ClientEvent.TutorialShown.class::isInstance).map(ClientEvent.TutorialShown.class::cast)
             .reduce((_, later) -> later).orElseThrow();
+    }
+
+    @Test
+    @DisplayName("the screen's scene, built only from what was sent, has every NPC and object of the region where it is")
+    void sceneReachesTheScreen() {
+        var scene = new ClientScene(cache);
+        world.update(DELTA);
+        events.forEach(scene::apply);
+        assertTrue(scene.you().isPresent(), "the player is shown to themselves");
+        assertEquals(player.getTile(), scene.you().get().getTile());
+        for (var npc : region.getEntities()) {
+            var view = (NpcView) scene.find(npc.ref()).orElseThrow();
+            assertEquals(npc.getTile(), view.getTile());
+            assertEquals(npc.getId(), view.getDefinition().getId());
+        }
+        assertEquals(region.getGameObjects().size(), scene.objects().size());
+
+        for (var i = 0; i < GameTick.toUpdates(10); i++) {
+            events.clear();
+            world.update(DELTA);
+            events.forEach(scene::apply);
+            scene.update(DELTA);
+        }
+        for (var npc : region.getEntities()) {
+            assertEquals(npc.getTile(), ((NpcView) scene.find(npc.ref()).orElseThrow()).getTile(), "views follow the NPCs");
+        }
+    }
+
+    @Test
+    @DisplayName("a request for an option the thing doesn't have, or for something not there, is refused")
+    void refusesBadRequests() {
+        var requests = new PlayerRequests(world);
+        var pokey = region.getEntities().stream().filter(npc -> npc.getId() == NpcId.POKEY).findFirst().orElseThrow();
+        requests.chooseOption(player, pokey.ref(), "Attack");
+        assertNull(player.getCombat().getTarget(), "Pokey can't be attacked");
+        requests.chooseOption(player, new EntityRef.NpcRef(-1), "Talk-to");
+        requests.chooseOption(player, new EntityRef.ObjectRef(-5, -5), "Chop down");
+        assertTrue(events.stream().noneMatch(ClientEvent.DialogueShown.class::isInstance));
+
+        requests.chooseOption(player, pokey.ref(), "Talk-to");
+        runTicks(30);
+        assertTrue(player.getInterfaces().getDialogue().isPresent(), "a request for an option Pokey has goes through");
     }
 
     private List<ClientEvent.ContainerChanged> changes(ContainerKind kind) {

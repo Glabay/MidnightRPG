@@ -1,0 +1,159 @@
+package dev.midnightcoder.rpg.client.scene;
+
+import dev.midnightcoder.cache.CacheReader;
+import dev.midnightcoder.engine.renderer.Renderer;
+import dev.midnightcoder.rpg.client.ClientEvent;
+import dev.midnightcoder.rpg.item.Item;
+import dev.midnightcoder.rpg.world.EntityRef;
+import dev.midnightcoder.shared.world.TilePoint;
+
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+/**
+ * What the screen shows of the player's region, kept from what the game sends: the landscape, and a view of each
+ * NPC, player, object and ground item in it. The screen draws and clicks only these, never the game's own objects.
+ *
+ * @author Glabay | The Midnight Coder
+ * @project MidnightRPG
+ * @social Discord: Glabay
+ * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
+ * @since 2026-12-11
+ */
+public final class ClientScene {
+    private final CacheReader cache;
+    private final Map<Integer, ClientMap> maps = new HashMap<>();
+    private final Map<Integer, NpcView> npcs = new LinkedHashMap<>();
+    private final Map<Integer, PlayerView> players = new LinkedHashMap<>();
+    private final Map<EntityRef.ObjectRef, ObjectView> objects = new LinkedHashMap<>();
+    private final Map<Integer, GroundItemView> groundItems = new LinkedHashMap<>();
+    private ClientMap map;
+    private int you = -1;
+
+    public ClientScene(CacheReader cache) {
+        this.cache = cache;
+    }
+
+    /** Applies one of the scene's events; any other event is left alone. */
+    public void apply(ClientEvent event) {
+        switch (event) {
+            case ClientEvent.RegionEntered(var regionId, var self) -> enter(regionId, self);
+            case ClientEvent.NpcShown shown -> showNpc(shown);
+            case ClientEvent.NpcHidden(var index) -> npcs.remove(index);
+            case ClientEvent.PlayerShown shown -> showPlayer(shown);
+            case ClientEvent.PlayerHidden(var index) -> players.remove(index);
+            case ClientEvent.ObjectShown(var x, var y, var objectId) -> showObject(x, y, objectId);
+            case ClientEvent.ObjectHidden(var x, var y) -> objects.remove(new EntityRef.ObjectRef(x, y));
+            case ClientEvent.GroundItemShown(var uid, var itemId, var amount, var x, var y) ->
+                groundItems.put(uid, new GroundItemView(uid, Item.of(itemId, amount), x, y));
+            case ClientEvent.GroundItemHidden(var uid) -> groundItems.remove(uid);
+            default -> { }
+        }
+    }
+
+    private void enter(int regionId, int self) {
+        npcs.clear();
+        players.clear();
+        objects.clear();
+        groundItems.clear();
+        you = self;
+        map = maps.computeIfAbsent(regionId, id -> new ClientMap(cache.getRegion(id)
+            .orElseThrow(() -> new IllegalStateException("Region %d isn't in the cache".formatted(id)))));
+    }
+
+    private void showNpc(ClientEvent.NpcShown shown) {
+        var tile = new TilePoint(shown.x(), shown.y());
+        var view = npcs.get(shown.index());
+        if (view == null || view.getDefinition().getId() != shown.npcId()) {
+            var definition = cache.getNPCDefinition(shown.npcId())
+                .orElseThrow(() -> new IllegalStateException("NPC %d isn't in the cache".formatted(shown.npcId())));
+            view = new NpcView(shown.index(), definition, tile);
+            npcs.put(shown.index(), view);
+        }
+        view.moveTo(tile);
+        view.setHealth(shown.health(), shown.maxHealth());
+    }
+
+    private void showPlayer(ClientEvent.PlayerShown shown) {
+        var tile = new TilePoint(shown.x(), shown.y());
+        var view = players.computeIfAbsent(shown.index(), index -> new PlayerView(index, shown.username(), tile));
+        view.moveTo(tile);
+        view.setHealth(shown.health(), shown.maxHealth());
+        view.showSkilling(shown);
+    }
+
+    private void showObject(int x, int y, int objectId) {
+        var ref = new EntityRef.ObjectRef(x, y);
+        var view = objects.get(ref);
+        if (view == null || view.getDefinition().getId() != objectId) {
+            var definition = cache.getObjectDefinition(objectId)
+                .orElseThrow(() -> new IllegalStateException("Object %d isn't in the cache".formatted(objectId)));
+            objects.put(ref, new ObjectView(x, y, definition));
+        }
+    }
+
+    /** Moves every view on by one update and keeps the camera on the player. */
+    public void update(double delta) {
+        views().forEach(view -> view.update(delta));
+        you().ifPresent(self -> map.getCamera().follow(self.getX() + 16f, self.getY() + 16f));
+    }
+
+    /** Draws the landscape, then objects, ground items, players and NPCs over it. */
+    public void render(Renderer renderer) {
+        if (map == null) {
+            return;
+        }
+        var camera = map.getCamera();
+        map.renderTileMap(renderer);
+        objects.values().forEach(view -> view.render(renderer, camera));
+        groundItems.values().forEach(view -> view.render(renderer, camera));
+        players.values().forEach(view -> view.render(renderer, camera));
+        npcs.values().forEach(view -> view.render(renderer, camera));
+    }
+
+    /**
+     * @return what is under a world pixel, NPCs before items before objects before players
+     */
+    public Optional<SceneView> viewAt(int worldX, int worldY) {
+        return Stream.<Collection<? extends SceneView>>of(npcs.values(), groundItems.values(), objects.values(), players.values())
+            .<SceneView>flatMap(Collection::stream)
+            .filter(view -> view.contains(worldX, worldY))
+            .findFirst();
+    }
+
+    public Optional<SceneView> find(EntityRef ref) {
+        return Optional.ofNullable(switch (ref) {
+            case EntityRef.NpcRef(var index) -> npcs.get(index);
+            case EntityRef.PlayerRef(var index) -> players.get(index);
+            case EntityRef.ObjectRef object -> objects.get(object);
+            case EntityRef.GroundItemRef(var uid) -> groundItems.get(uid);
+        });
+    }
+
+    /** @return the view of the player this screen belongs to, once the game has shown them */
+    public Optional<PlayerView> you() {
+        return Optional.ofNullable(players.get(you));
+    }
+
+    public Stream<SceneView> views() {
+        return Stream.<Collection<? extends SceneView>>of(npcs.values(), players.values(), objects.values(), groundItems.values())
+            .<SceneView>flatMap(Collection::stream);
+    }
+
+    public Collection<NpcView> npcs() {
+        return npcs.values();
+    }
+
+    public Collection<ObjectView> objects() {
+        return objects.values();
+    }
+
+    /** @return the landscape being shown, or {@code null} before the game said which region the player is in */
+    public ClientMap getMap() {
+        return map;
+    }
+}

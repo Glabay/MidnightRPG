@@ -11,6 +11,7 @@ import dev.midnightcoder.rpg.GameContext;
 
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * @author Glabay | Glabay-Studios
@@ -21,7 +22,10 @@ import java.util.Optional;
 public class GroundItem extends Entity {
     private static final int DEFAULT_TTL_SECONDS = 120 * 60;
 
+    private static final AtomicInteger NEXT_UID = new AtomicInteger(1);
+
     private final Item item;
+    private final int uid = NEXT_UID.getAndIncrement();
 
     private Vec2i position;
     private Player owner;
@@ -78,6 +82,10 @@ public class GroundItem extends Entity {
             var screenY = (int) (worldY - map.getCamera().getY());
             renderer.renderImage(item.getIcon().image(), screenX, screenY);
         }
+    }
+
+    public int getUid() {
+        return uid;
     }
 
     public Item getItem() {

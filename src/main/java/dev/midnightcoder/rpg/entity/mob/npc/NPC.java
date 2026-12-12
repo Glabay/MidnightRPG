@@ -19,6 +19,7 @@ import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
 import dev.midnightcoder.rpg.GameContext;
 import dev.midnightcoder.rpg.util.GameTick;
+import dev.midnightcoder.rpg.world.EntityRef;
 import dev.midnightcoder.shared.world.TilePoint;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,6 +28,7 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static dev.midnightcoder.rpg.entity.combat.Combat.DEFAULT_DEATH_DELAY;
 
@@ -44,7 +46,11 @@ public class NPC extends Mob {
     private final NPCDefinition definition;
     private final List<Behavior> behaviors = new ArrayList<>();
     private final Map<Direction, BufferedImage[]> animatedFrames;
+    private static final AtomicInteger NEXT_INDEX = new AtomicInteger(1);
+
     private final int id;
+    /** Tells this NPC apart from every other in the world, including others of the same kind. */
+    private final int index = NEXT_INDEX.getAndIncrement();
     private final GameContext context;
     private final DropManager dropManager;
     private boolean despawned = false;
@@ -280,6 +286,15 @@ public class NPC extends Mob {
 
     public int getId() {
         return id;
+    }
+
+    public int getIndex() {
+        return index;
+    }
+
+    @Override
+    public EntityRef ref() {
+        return new EntityRef.NpcRef(index);
     }
 
     protected int getInteractionDistance() {

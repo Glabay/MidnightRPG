@@ -25,6 +25,7 @@ public abstract class SkillingAction {
 
     private int delay;
     private int cycleUpdates = 1;
+    private int cyclesStarted;
 
     /**
      * Lets the tutorial know about something the player did, when a tutorial is running.
@@ -69,6 +70,21 @@ public abstract class SkillingAction {
     private void restartCycle() {
         cycleUpdates = Math.max(1, GameTick.toUpdates(getCycleTicks()));
         delay = cycleUpdates;
+        cyclesStarted++;
+    }
+
+    /**
+     * @return how many updates one attempt takes
+     */
+    public int getCycleUpdates() {
+        return cycleUpdates;
+    }
+
+    /**
+     * @return how many attempts have begun; a screen restarts its progress bar when this changes
+     */
+    public int getCyclesStarted() {
+        return cyclesStarted;
     }
 
     /**

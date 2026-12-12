@@ -12,7 +12,6 @@ import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.rpg.GameServices;
 import dev.midnightcoder.rpg.content.skills.SkillingAction;
 import dev.midnightcoder.rpg.content.skills.SkillingIndicator;
-import dev.midnightcoder.rpg.entity.Entity;
 import dev.midnightcoder.rpg.entity.combat.CombatBonuses;
 import dev.midnightcoder.rpg.entity.combat.CombatStats;
 import dev.midnightcoder.rpg.entity.combat.PlayerCombat;
@@ -29,6 +28,7 @@ import dev.midnightcoder.rpg.item.Item;
 import dev.midnightcoder.rpg.item.WearRequirement;
 import dev.midnightcoder.rpg.save.SavedProfile;
 import dev.midnightcoder.rpg.ui.interfaces.Inventory;
+import dev.midnightcoder.rpg.world.EntityRef;
 import dev.midnightcoder.shared.world.StepRule;
 import dev.midnightcoder.shared.world.TilePoint;
 import dev.midnightcoder.shared.world.WalkGoal;
@@ -38,6 +38,7 @@ import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 /**
@@ -63,10 +64,13 @@ public class Player extends Mob {
     private final Vec2i spawnPosition;
     private final GameServices gameServices;
 
-    private Entity selectedEntity;
     private Inventory currentInventoryView;
     /** How far, in tiles, the player can stray from a banker or shopkeeper before their window closes. */
     private static final int WINDOW_STAY_DISTANCE = 3;
+    private static final AtomicInteger NEXT_INDEX = new AtomicInteger(1);
+
+    /** Tells this player apart from every other in the world. */
+    private final int index = NEXT_INDEX.getAndIncrement();
 
     private final PlayerInterfaces interfaces = new PlayerInterfaces();
     private final ContainerSync containerSync = new ContainerSync();
@@ -345,10 +349,6 @@ public class Player extends Mob {
 
     /// Setters here
 
-    public void setSelectedEntity(Entity entity) {
-        this.selectedEntity = entity;
-    }
-
     public void setCurrentInventoryView(Inventory inventory) {
         this.currentInventoryView = inventory;
     }
@@ -366,10 +366,6 @@ public class Player extends Mob {
     @Override
     public PlayerCombat getCombat() {
         return (PlayerCombat) combat;
-    }
-
-    public Entity getSelectedEntity() {
-        return selectedEntity;
     }
 
     public PlayerProfile getProfile() {
@@ -419,6 +415,15 @@ public class Player extends Mob {
     public void syncClient() {
         containerSync.sync(this);
         statsSync.sync(this);
+    }
+
+    public int getIndex() {
+        return index;
+    }
+
+    @Override
+    public EntityRef ref() {
+        return new EntityRef.PlayerRef(index);
     }
 
     public PlayerInterfaces getInterfaces() {
@@ -473,7 +478,6 @@ public class Player extends Mob {
         deathTicks = 0;
         stopSkilling();
         sendMessage("Oh dear, you are dead!");
-        setSelectedEntity(null);
         clearHits();
         if (combat != null) {
             combat.reset();

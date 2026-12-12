@@ -7,6 +7,7 @@ import dev.midnightcoder.rpg.entity.combat.Combat;
 import dev.midnightcoder.rpg.entity.combat.CombatBonuses;
 import dev.midnightcoder.rpg.entity.combat.CombatStats;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
+import dev.midnightcoder.rpg.world.EntityRef;
 import dev.midnightcoder.rpg.world.Region;
 import dev.midnightcoder.rpg.world.RegionEvent;
 import dev.midnightcoder.shared.world.PathFinder;
@@ -58,7 +59,7 @@ public abstract class Mob extends Entity {
     public void applyHit(int damage) {
         if (combatStats != null)
             combatStats.damage(damage);
-        announce(new RegionEvent.Hit(this, damage));
+        announce(new RegionEvent.Hit(ref(), damage));
         if (isDead() && !dying)
             onDeath();
     }
@@ -78,7 +79,7 @@ public abstract class Mob extends Entity {
 
     /** Ends any hits still showing on the mob, as when it dies or comes back. */
     public void clearHits() {
-        announce(new RegionEvent.HitsCleared(this));
+        announce(new RegionEvent.HitsCleared(ref()));
     }
 
     private void announce(RegionEvent event) {
@@ -86,6 +87,9 @@ public abstract class Mob extends Entity {
             region.announce(event);
         }
     }
+
+    /** @return how messages to players' screens name this mob */
+    public abstract EntityRef ref();
 
     public GameMap getCurrentMap() {
         return null;
