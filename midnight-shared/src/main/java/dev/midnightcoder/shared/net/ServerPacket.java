@@ -183,12 +183,8 @@ public sealed interface ServerPacket {
     record GroundStack(int uid, int itemId, int amount, TilePoint tile) {
     }
 
-    /**
-     * The player's experience in a skill, as the server has it; the level follows from it.
-     *
-     * @param ack the last of the player's experience claims the server has dealt with, and this includes
-     */
-    record SkillUpdate(int ack, SkillType skill, int experience) implements ServerPacket {
+    /** The player's experience in a skill, as the server has it; the level follows from it. */
+    record SkillUpdate(SkillType skill, int experience) implements ServerPacket {
     }
 
     /** Every NPC in the player's region, as the server has them, sent when any of it changed. */
@@ -402,11 +398,10 @@ public sealed interface ServerPacket {
             in -> new GameMessage(Bytes.readString(in, MAX_MESSAGE_BYTES))),
         new PacketCodec<>(14, SkillUpdate.class,
             (packet, out) -> {
-                out.writeInt(packet.ack());
                 Bytes.writeEnum(out, packet.skill());
                 out.writeInt(packet.experience());
             },
-            in -> new SkillUpdate(in.readInt(), Bytes.readEnum(in, SkillType.class), in.readInt())),
+            in -> new SkillUpdate(Bytes.readEnum(in, SkillType.class), in.readInt())),
         new PacketCodec<>(15, NpcUpdate.class,
             (packet, out) -> {
                 out.writeInt(packet.regionId());

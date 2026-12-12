@@ -6,7 +6,6 @@ import dev.midnightcoder.cache.model.NpcSpawnDefinition;
 import dev.midnightcoder.server.combat.CombatDefinitions;
 import dev.midnightcoder.server.item.ItemDefinitions;
 import dev.midnightcoder.server.item.NpcLoot;
-import dev.midnightcoder.server.skill.ExperienceLimits;
 import dev.midnightcoder.server.skill.SkillingDefinitions;
 import dev.midnightcoder.server.world.ServerWorld;
 
@@ -24,7 +23,7 @@ import java.util.List;
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-12
  */
-public record GameData(ServerWorld world, ItemDefinitions items, NpcLoot loot, ExperienceLimits experience,
+public record GameData(ServerWorld world, ItemDefinitions items, NpcLoot loot,
                        List<NPCDefinition> npcs, List<NpcSpawnDefinition> npcSpawns, CombatDefinitions combat,
                        SkillingDefinitions skilling) {
 
@@ -36,7 +35,7 @@ public record GameData(ServerWorld world, ItemDefinitions items, NpcLoot loot, E
     public static GameData load(Path cacheFile) throws IOException, SQLException {
         var cache = DatabaseManager.readOnly(cacheFile);
         var items = ItemDefinitions.load(cacheFile);
-        return new GameData(ServerWorld.load(cacheFile), items, NpcLoot.load(cacheFile), ExperienceLimits.load(cacheFile),
+        return new GameData(ServerWorld.load(cacheFile), items, NpcLoot.load(cacheFile),
             cache.loadNpcs(), cache.loadNpcSpawns(), CombatDefinitions.load(cacheFile, items),
             SkillingDefinitions.load(cacheFile));
     }

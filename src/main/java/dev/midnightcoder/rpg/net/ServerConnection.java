@@ -207,7 +207,7 @@ public final class ServerConnection implements AutoCloseable {
     public void requestItems(ClientPacket request) {
         switch (request) {
             case ClientPacket.DropItem _, ClientPacket.TakeGroundItem _, ClientPacket.Equip _, ClientPacket.Unequip _,
-                 ClientPacket.ItemsChanged _, ClientPacket.ExperienceGained _, ClientPacket.Attack _,
+                 ClientPacket.ItemsChanged _, ClientPacket.Attack _,
                  ClientPacket.ChooseCombatStyle _, ClientPacket.Autocast _, ClientPacket.Consume _,
                  ClientPacket.ObjectOption _, ClientPacket.Light _, ClientPacket.Make _ -> {
                 if (status instanceof ConnectionStatus.LoggedIn) {

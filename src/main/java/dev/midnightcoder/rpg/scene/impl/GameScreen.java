@@ -132,7 +132,7 @@ public class GameScreen extends Scene {
         this.connection = connection;
         this.movement = new MovementSync(connection::move);
         this.items = new ItemSync(connection::requestItems);
-        this.skills = new SkillSync(connection::requestItems);
+        this.skills = new SkillSync();
     }
 
     @Override
@@ -197,7 +197,7 @@ public class GameScreen extends Scene {
                 new Vec2i(correction.tile().x(), correction.tile().y()))));
     }
 
-    /** Takes in what the server said of the player's items and skills, and claims what the game's own rules changed. */
+    /** Takes in what the server said of the player's items and skills, and claims the items the game's own rules changed. */
     private void syncItems() {
         for (var update : connection.takeItemUpdates()) {
             switch (update) {

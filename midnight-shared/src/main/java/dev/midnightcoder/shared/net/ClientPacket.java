@@ -148,15 +148,6 @@ public sealed interface ClientPacket {
     }
 
     /**
-     * Experience one of the game's own skilling rules gave, such as for logs cut. Those rules still run on the
-     * client for now: the server checks only that one action could give that much.
-     *
-     * @param seq counts the player's experience claims, so the game knows which the server's skills include
-     */
-    record ExperienceGained(int seq, SkillType skill, int amount) implements ClientPacket {
-    }
-
-    /**
      * Chooses an option of the object with its top-left on the tile, such as chopping a tree or adding logs to a
      * fire.
      */
@@ -265,13 +256,6 @@ public sealed interface ClientPacket {
             in -> new ItemsChanged(in.readInt(), Bytes.readEnum(in, ContainerKind.class),
                 Bytes.readList(in, MAX_CHANGED_ITEMS, ClientPacket::readAmount),
                 Bytes.readList(in, MAX_CHANGED_ITEMS, ClientPacket::readAmount))),
-        new PacketCodec<>(17, ExperienceGained.class,
-            (packet, out) -> {
-                out.writeInt(packet.seq());
-                Bytes.writeEnum(out, packet.skill());
-                out.writeInt(packet.amount());
-            },
-            in -> new ExperienceGained(in.readInt(), Bytes.readEnum(in, SkillType.class), in.readInt())),
         new PacketCodec<>(18, Attack.class, (packet, out) -> out.writeInt(packet.npcIndex()), in -> new Attack(in.readInt())),
         new PacketCodec<>(19, ChooseCombatStyle.class, (packet, out) -> Bytes.writeEnum(out, packet.style()),
             in -> new ChooseCombatStyle(Bytes.readEnum(in, CombatStyle.class))),

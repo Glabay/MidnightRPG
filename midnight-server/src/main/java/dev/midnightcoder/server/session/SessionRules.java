@@ -62,7 +62,7 @@ public final class SessionRules {
         this.logins = new LoginRules(accounts);
         this.world = new WorldRules<>(data.world());
         this.items = new ItemRules<>(data.items(), data.loot(), new Random());
-        this.skills = new SkillRules<>(data.experience());
+        this.skills = new SkillRules<>();
         this.npcs = new NpcRules<>(data.world(), data.npcSpawns(), data.npcs(), new Random());
         this.combat = new CombatRules<>(npcs, data.combat(), new SessionFighters(world, items, skills), new Random());
         this.objects = new ObjectRules<>(data.world());
@@ -104,7 +104,6 @@ public final class SessionRules {
             case ClientPacket.TakeGroundItem take when session.state() == SessionState.IN_GAME -> items.take(session, take);
             case ClientPacket.Equip equip when session.state() == SessionState.IN_GAME ->
                 items.equip(session, equip, levels(session));
-            case ClientPacket.ExperienceGained claim when session.state() == SessionState.IN_GAME -> skills.claim(session, claim);
             case ClientPacket.Unequip unequip when session.state() == SessionState.IN_GAME -> items.unequip(session, unequip);
             case ClientPacket.ItemsChanged claim when session.state() == SessionState.IN_GAME -> items.claim(session, claim);
             case ClientPacket.Attack attack when session.state() == SessionState.IN_GAME -> {
@@ -124,7 +123,7 @@ public final class SessionRules {
             case ClientPacket.Handshake _, ClientPacket.CacheCheck _, ClientPacket.CacheVerified _, ClientPacket.Register _,
                  ClientPacket.Login _, ClientPacket.SaveGame _, ClientPacket.Logout _, ClientPacket.WalkRoute _,
                  ClientPacket.Place _, ClientPacket.DropItem _, ClientPacket.TakeGroundItem _, ClientPacket.Equip _,
-                 ClientPacket.Unequip _, ClientPacket.ItemsChanged _, ClientPacket.ExperienceGained _,
+                 ClientPacket.Unequip _, ClientPacket.ItemsChanged _,
                  ClientPacket.Attack _, ClientPacket.ChooseCombatStyle _, ClientPacket.Autocast _,
                  ClientPacket.Consume _, ClientPacket.ObjectOption _, ClientPacket.Light _,
                  ClientPacket.Make _ -> refuse(session, packet);

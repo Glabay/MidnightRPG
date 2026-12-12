@@ -4,7 +4,7 @@ import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.shared.skill.SkillType;
 
 /**
- * The player's skills, as {@link SkillSync} reads and sets them. Experience the server raised is added, so the game
+ * The player's skills, as {@link SkillSync} sets them. Experience the server raised is added, so the game
  * still announces any level gained.
  *
  * @param player whose skills these are
@@ -15,11 +15,6 @@ import dev.midnightcoder.shared.skill.SkillType;
  * @since 2026-12-12
  */
 public record PlayerExperience(Player player) implements SkillSync.Skills {
-
-    @Override
-    public int experience(SkillType skill) {
-        return player.getSkillSet().getSkill(skill).getExperienceInt();
-    }
 
     @Override
     public void setExperience(SkillType skill, int experience) {

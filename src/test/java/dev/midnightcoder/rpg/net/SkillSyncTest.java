@@ -1,6 +1,5 @@
 package dev.midnightcoder.rpg.net;
 
-import dev.midnightcoder.shared.net.ClientPacket;
 import dev.midnightcoder.shared.net.ServerPacket;
 import dev.midnightcoder.shared.skill.SkillType;
 import org.junit.jupiter.api.DisplayName;
@@ -12,10 +11,9 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Unit tests for {@link SkillSync}: claiming the experience the game gave, and taking in the server's.
+ * Unit tests for {@link SkillSync}: taking in the server's experience.
  *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
@@ -24,73 +22,32 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @since 2026-12-12
  */
 class SkillSyncTest {
-    private final List<ClientPacket> sent = new ArrayList<>();
-    private final SkillSync sync = new SkillSync(sent::add);
+    private final SkillSync sync = new SkillSync();
     private final FakeSkills game = new FakeSkills();
 
     @Test
-    @DisplayName("the server's experience replaces the game's, and nothing is claimed for it")
+    @DisplayName("the server's experience replaces the game's, the latest for each skill, once")
     void takesServerExperience() {
-        game.setExperience(SkillType.ATTACK, 40);
-        sync.receive(new ServerPacket.SkillUpdate(0, SkillType.ATTACK, 900));
+        game.experience.put(SkillType.ATTACK, 40);
+        sync.receive(new ServerPacket.SkillUpdate(SkillType.ATTACK, 900));
+        sync.receive(new ServerPacket.SkillUpdate(SkillType.WOODCUTTING, 25));
+        sync.receive(new ServerPacket.SkillUpdate(SkillType.WOODCUTTING, 50));
         sync.update(game);
         sync.update(game);
-        assertEquals(900, game.experience(SkillType.ATTACK));
-        assertTrue(sent.isEmpty());
+        assertEquals(900, game.experience.get(SkillType.ATTACK));
+        assertEquals(50, game.experience.get(SkillType.WOODCUTTING));
+        assertEquals(List.of(SkillType.ATTACK, SkillType.WOODCUTTING), game.set, "nothing set again without an update");
     }
 
-    @Test
-    @DisplayName("nothing is claimed for a skill the server hasn't sent yet")
-    void waitsForServer() {
-        sync.update(game);
-        game.setExperience(SkillType.FISHING, 10);
-        sync.update(game);
-        assertTrue(sent.isEmpty());
-    }
-
-    @Test
-    @DisplayName("experience the game gives is claimed once, and an older update waits for the claim")
-    void claims() {
-        sync.receive(new ServerPacket.SkillUpdate(0, SkillType.WOODCUTTING, 0));
-        sync.update(game);
-        game.setExperience(SkillType.WOODCUTTING, 25);
-        sync.update(game);
-        sync.receive(new ServerPacket.SkillUpdate(0, SkillType.WOODCUTTING, 0));
-        sync.update(game);
-        assertEquals(25, game.experience(SkillType.WOODCUTTING), "the update the server sent before the claim waits");
-        assertEquals(List.of(new ClientPacket.ExperienceGained(1, SkillType.WOODCUTTING, 25)), sent);
-        sync.receive(new ServerPacket.SkillUpdate(1, SkillType.WOODCUTTING, 25));
-        sync.update(game);
-        assertEquals(25, game.experience(SkillType.WOODCUTTING));
-        assertEquals(1, sent.size());
-    }
-
-    @Test
-    @DisplayName("a claim the server turned down is undone, without being claimed again")
-    void turnedDown() {
-        sync.receive(new ServerPacket.SkillUpdate(0, SkillType.WOODCUTTING, 0));
-        sync.update(game);
-        game.setExperience(SkillType.WOODCUTTING, 5000);
-        sync.update(game);
-        sync.receive(new ServerPacket.SkillUpdate(1, SkillType.WOODCUTTING, 0));
-        sync.update(game);
-        sync.update(game);
-        assertEquals(0, game.experience(SkillType.WOODCUTTING));
-        assertEquals(1, sent.size());
-    }
-
-    /** Experience in a plain map. */
+    /** Experience in a plain map, noting each skill set. */
     private static final class FakeSkills implements SkillSync.Skills {
         private final Map<SkillType, Integer> experience = new EnumMap<>(SkillType.class);
-
-        @Override
-        public int experience(SkillType skill) {
-            return experience.getOrDefault(skill, 0);
-        }
+        private final List<SkillType> set = new ArrayList<>();
 
         @Override
         public void setExperience(SkillType skill, int experience) {
             this.experience.put(skill, experience);
+            set.add(skill);
         }
     }
 }
