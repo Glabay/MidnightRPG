@@ -66,7 +66,8 @@ public final class WorldRules<K> {
 
     /**
      * Sets the player off along the route. A route starting where the server doesn't have them yet, because a step
-     * crossed it on the way, picks up from their tile; the steps are checked as they are taken.
+     * crossed it on the way, picks up from their tile; the steps are checked as they are taken. A route with no
+     * steps stops the player on its start, which the game may already be stepping onto.
      */
     public void walk(K key, ClientPacket.WalkRoute walk) {
         var presence = players.get(key);
@@ -75,10 +76,6 @@ public final class WorldRules<K> {
         }
         presence.acknowledge(walk.seq());
         var steps = walk.steps();
-        if (steps.isEmpty()) {
-            presence.stop();
-            return;
-        }
         var route = new ArrayList<TilePoint>();
         if (!walk.start().equals(presence.tile())) {
             var at = steps.indexOf(presence.tile());

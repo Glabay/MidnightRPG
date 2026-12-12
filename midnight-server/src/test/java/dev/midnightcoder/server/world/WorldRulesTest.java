@@ -122,6 +122,19 @@ class WorldRulesTest {
         rules.walk("alice", new ClientPacket.WalkRoute(3, tile(6, 5), List.of()));
         rules.tick();
         assertEquals(tile(6, 5), sync("alice").tile());
+        assertFalse(sync("alice").walking());
+    }
+
+    @Test
+    @DisplayName("an empty route the server is a step behind stops the player on its start")
+    void stopAhead() {
+        placed("alice", WEST_REGION, 5, 5);
+        rules.walk("alice", new ClientPacket.WalkRoute(2, tile(5, 5), List.of(tile(6, 5), tile(7, 5))));
+        rules.walk("alice", new ClientPacket.WalkRoute(3, tile(6, 5), List.of()));
+        rules.tick();
+        rules.tick();
+        assertEquals(tile(6, 5), sync("alice").tile());
+        assertFalse(sync("alice").walking());
     }
 
     @Test
