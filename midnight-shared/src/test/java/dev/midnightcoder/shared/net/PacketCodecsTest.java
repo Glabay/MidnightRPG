@@ -125,6 +125,8 @@ class PacketCodecsTest {
             new ServerPacket.DialogueShown(4, "", "Welcome.", List.of()),
             new ServerPacket.DialogueClosed(),
             new ServerPacket.InfoShown("Survival Guide", "Your task: Light a fire."),
+            new ServerPacket.LoggedOut(),
+            new ServerPacket.LogoutRefused(4),
             new ServerPacket.ShopStock(List.of(new ServerPacket.StockLine(0, 10, 10), new ServerPacket.StockLine(29, 3, 0))));
     }
 

@@ -39,6 +39,10 @@ import java.util.function.BiConsumer;
  * @since 2026-12-12
  */
 public final class CombatRules<K> {
+    private static final int TICK_MILLIS = 600;
+    /** A player may log out once 5 seconds, to the nearest tick, have passed since they last hit or were hit. */
+    static final int COMBAT_TICKS = 8;
+
     static final String NO_AMMUNITION = "You have no ammunition left in your quiver.";
     private static final int DEFAULT_ATTACK_TICKS = 4;
     private static final int DEFAULT_REACH = 1;
@@ -110,6 +114,15 @@ public final class CombatRules<K> {
         players.presence(key).ifPresent(presence -> presence.showHealth(fighter.health, max));
     }
 
+    /**
+     * @return whole seconds, rounded up, until the player is out of combat and may log out; 0 for a player out of
+     * it, or not in the game
+     */
+    public int secondsInCombat(K key) {
+        var fighter = fighters.get(key);
+        return fighter == null ? 0 : (fighter.combatTicks * TICK_MILLIS + 999) / 1000;
+    }
+
     /** @return the player's health now, if they are in the game */
     public OptionalInt health(K key) {
         var fighter = fighters.get(key);
@@ -178,6 +191,9 @@ public final class CombatRules<K> {
     private void tickPlayer(K key, Fighter fighter) {
         if (fighter.delay > 0) {
             fighter.delay--;
+        }
+        if (fighter.combatTicks > 0) {
+            fighter.combatTicks--;
         }
         var target = fighter.target;
         var presence = players.presence(key).filter(Presence::isPlaced).orElse(null);
@@ -270,6 +286,7 @@ public final class CombatRules<K> {
     /** Lands the hit; the NPC fights back if it isn't fighting already, or remembers who killed it. */
     private void hitNpc(K key, Presence presence, ServerNpc target, int damage) {
         target.hit(damage);
+        fighters.get(key).combatTicks = COMBAT_TICKS;
         shown.add(new Shown(target.region(), new ServerPacket.HitShown(npc(target), damage)));
         if (!target.isAlive()) {
             killers.put(target, key);
@@ -322,11 +339,13 @@ public final class CombatRules<K> {
         var maxHit = maxHit(Math.max(1, definition.getStrength()), 0, 0);
         var damage = CombatFormulas.rollDamage(random, CombatFormulas.hitChance(attack, defence), maxHit);
         fighter.health = Math.max(0, fighter.health - damage);
+        fighter.combatTicks = COMBAT_TICKS;
         shown.add(new Shown(presence.region(), new ServerPacket.HitShown(player(presence), damage)));
         if (fighter.health == 0) {
             fighter.health = maxHealth(key);
             fighter.target = null;
             fighter.delay = 0;
+            fighter.combatTicks = 0;
             players.died(key);
             return true;
         }

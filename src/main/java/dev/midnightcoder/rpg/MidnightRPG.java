@@ -141,17 +141,19 @@ public class MidnightRPG implements Game {
             retryIfOffline();
         }
         if (gameScreen != null && !(connection.status() instanceof ConnectionStatus.LoggedIn)) {
-            // The game is played online: without the server there's no one to keep the player's progress.
-            sentBackBecause = connection.status().message();
+            // The game is played online: without the server there's no one to keep the player's progress. A logout
+            // the server agreed to leaves the connection open, and needs no explaining.
+            if (!(connection.status() instanceof ConnectionStatus.Connected)) {
+                sentBackBecause = connection.status().message();
+            }
             logoutRequested = true;
         }
         sceneManager.update(delta);
         if (logoutRequested) {
             logoutRequested = false;
             gameScreen = null;
-            // Unloading the game screen saves the game, which sends the save to the server before logging out.
+            // Unloading the game screen saves the game here; the server has had its save already, or has gone.
             showLoginScreen();
-            connection.logout();
             if (sentBackBecause != null) {
                 loginScreen.tell(sentBackBecause);
                 sentBackBecause = null;
@@ -201,14 +203,6 @@ public class MidnightRPG implements Game {
         } catch (IOException e) {
             log.error("Couldn't read the save to send it", e);
         }
-    }
-
-    /**
-     * Saves and returns to the login screen once the current update has finished. Swapping scenes in the middle of
-     * an update would clear the UI panels while they are still being updated.
-     */
-    public void logout() {
-        logoutRequested = true;
     }
 
     /**

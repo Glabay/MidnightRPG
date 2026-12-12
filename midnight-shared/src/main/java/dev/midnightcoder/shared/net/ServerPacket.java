@@ -235,7 +235,7 @@ public sealed interface ServerPacket {
     record Killed(int npcId) implements ServerPacket {
     }
 
-    /** The player died; the server has them at full health again, and the game takes them home. */
+    /** The player died; the server has them at full health again, and has sent them home. */
     record Died() implements ServerPacket {
     }
 
@@ -309,6 +309,14 @@ public sealed interface ServerPacket {
 
     /** The conversation has ended. */
     record DialogueClosed() implements ServerPacket {
+    }
+
+    /** The server let the player log out: the connection is back at the login screen. */
+    record LoggedOut() implements ServerPacket {
+    }
+
+    /** The player can't log out yet: they fought too lately. */
+    record LogoutRefused(int secondsLeft) implements ServerPacket {
     }
 
     /** A box of information for the player to read, such as what a guide reminds them to do. */
@@ -549,7 +557,11 @@ public sealed interface ServerPacket {
                 Bytes.writeString(out, packet.title(), InfoShown.MAX_TITLE_BYTES);
                 Bytes.writeString(out, packet.text(), MAX_MESSAGE_BYTES);
             },
-            in -> new InfoShown(Bytes.readString(in, InfoShown.MAX_TITLE_BYTES), Bytes.readString(in, MAX_MESSAGE_BYTES)))
+            in -> new InfoShown(Bytes.readString(in, InfoShown.MAX_TITLE_BYTES), Bytes.readString(in, MAX_MESSAGE_BYTES))),
+        PacketCodec.empty(30, LoggedOut.class, new LoggedOut()),
+        new PacketCodec<>(31, LogoutRefused.class,
+            (packet, out) -> out.writeInt(packet.secondsLeft()),
+            in -> new LogoutRefused(in.readInt()))
     );
 
     private static void writeSlot(ByteBuf out, SlotContents slot) {

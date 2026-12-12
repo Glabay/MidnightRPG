@@ -101,7 +101,7 @@ class LoginTest {
     }
 
     @Test
-    @DisplayName("an account can be logged in once at a time; logging out frees it on the same connection")
+    @DisplayName("an account can be logged in once at a time; logging out is answered, and frees it on the same connection")
     void oneSession() throws Exception {
         var first = atLogin();
         first.send(new ClientPacket.Register("Zezima", PASSWORD));
@@ -111,6 +111,7 @@ class LoginTest {
         assertEquals(new ServerPacket.LoginRefused(LoginGuard.ALREADY_ONLINE), second.next());
 
         first.send(new ClientPacket.Logout());
+        assertEquals(new ServerPacket.LoggedOut(), first.next(ServerPacket.LoggedOut.class));
         second.send(new ClientPacket.Login("Zezima", PASSWORD));
         assertInstanceOf(ServerPacket.LoginAccepted.class, second.next());
         first.send(new ClientPacket.Login("Zezima", PASSWORD));

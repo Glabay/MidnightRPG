@@ -182,8 +182,9 @@ class ServerConnectionTest {
 
         var save = deflate("SQLite format 3\0player data");
         connection.save(save);
-        connection.logout();
-        assertEquals(new ConnectionStatus.Connected(false), connection.status());
+        connection.askToLogout();
+        assertEquals(new ConnectionStatus.LoggedIn("Zezima"), connection.status(), "logged in until the server agrees");
+        assertEquals(new ConnectionStatus.Connected(false), await(ConnectionStatus.Connected.class::isInstance));
 
         connection.login("zezima", "wrong horse");
         await(ConnectionStatus.Connected.class::isInstance);

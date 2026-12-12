@@ -78,7 +78,8 @@ public final class GameLoop implements AutoCloseable {
 
     /**
      * Stops the updates, then runs one last update here to act on what the closed connections sent, such as their
-     * last saves. Waiting for the game thread to end first means nothing else touches the sessions meanwhile.
+     * last saves, and lets every player leave, even one still in a fight. Waiting for the game thread to end first
+     * means nothing else touches the sessions meanwhile.
      */
     @Override
     public void close() {
@@ -95,5 +96,6 @@ public final class GameLoop implements AutoCloseable {
             return;
         }
         update();
+        rules.close();
     }
 }

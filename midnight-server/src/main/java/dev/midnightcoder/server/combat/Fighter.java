@@ -21,6 +21,8 @@ final class Fighter {
     SpellDefinition spell;
     /** Ticks until the next attack may land. */
     int delay;
+    /** Ticks until the player is out of combat and may log out. */
+    int combatTicks;
     int health;
     int sentHealth = -1;
     int sentMaxHealth = -1;

@@ -1,6 +1,7 @@
 package dev.midnightcoder.rpg.scene.impl;
 
 import dev.midnightcoder.cache.model.RegionDefinition;
+import dev.midnightcoder.rpg.entity.combat.CombatTimer;
 import dev.midnightcoder.rpg.ui.TravelFade;
 import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.dialogue.DialogueManager;
@@ -239,6 +240,8 @@ public class GameScreen extends Scene {
                     .ifPresent(target -> scene.launch(new RegionEvent.ProjectileLaunched(source, target, shot.textureId()))));
                 case ServerPacket.HealthUpdate health -> player.showHealth(health.health());
                 case ServerPacket.Died _ -> player.respawn();
+                case ServerPacket.LogoutRefused(var seconds) -> player.sendMessage(
+                    "You can't log out until %d seconds after combat. (%ds left)".formatted(CombatTimer.COOLDOWN_SECONDS, seconds));
                 case ServerPacket.SkillDone done -> skillDone(done);
                 case ServerPacket.GroundItemUpdate ground -> gameServices.groundItemManager().show(ground);
                 case ServerPacket.GameMessage message -> player.sendMessage(message.text());
@@ -532,11 +535,13 @@ public class GameScreen extends Scene {
         requests.save(player);
     }
 
-    /** Goes back to the login screen, if the game lets the player leave. */
+    /**
+     * Saves, while the server still takes the save, and asks it to let the player log out. Once it agrees, the game
+     * goes back to the login screen; a refusal is shown as it comes.
+     */
     public void logout() {
-        if (requests.logout(player)) {
-            MidnightRPG.getInstance().logout();
-        }
+        gameWorld.save();
+        connection.askToLogout();
     }
 
     public SettingsHUD getSettingsHUD() {

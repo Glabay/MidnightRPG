@@ -61,6 +61,8 @@ public final class SessionRules {
     private final TutorialRules<Session> tutorial;
     private final DialogueRules<Session> dialogues;
     private final SaveTimer saveTimer = new SaveTimer(SaveTimer.SAVE_TICKS);
+    /** Closed sessions whose players stay in the world until their fight is over. */
+    private final Lingering<Session> lingering = new Lingering<>(this::secondsInCombat, this::leave);
 
     public SessionRules(ServerConfig.Timeouts timeouts, ServerCache cache, Accounts accounts, GameData data) {
         this.timeouts = timeouts;
@@ -141,11 +143,7 @@ public final class SessionRules {
             case ClientPacket.DialogueContinue click when session.state() == SessionState.IN_GAME ->
                 dialogues.proceed(session, click);
             case ClientPacket.DialogueChoose pick when session.state() == SessionState.IN_GAME -> dialogues.choose(session, pick);
-            case ClientPacket.Logout _ when session.state() == SessionState.IN_GAME -> {
-                keepProgress(session);
-                leaveWorld(session);
-                logins.logout(session, nowNanos);
-            }
+            case ClientPacket.Logout _ when session.state() == SessionState.IN_GAME -> logout(session, nowNanos);
             case ClientPacket.Handshake _, ClientPacket.CacheCheck _, ClientPacket.CacheVerified _, ClientPacket.Register _,
                  ClientPacket.Login _, ClientPacket.SaveGame _, ClientPacket.Logout _, ClientPacket.WalkRoute _,
                  ClientPacket.DropItem _, ClientPacket.TakeGroundItem _, ClientPacket.Equip _,
@@ -175,12 +173,42 @@ public final class SessionRules {
         }
     }
 
-    /** Lets go of what a closed session held, such as its account and its place in the world. */
+    /** Logs the player out to the login screen, unless they fought too lately. */
+    private void logout(Session session, long nowNanos) {
+        var seconds = combat.secondsInCombat(session);
+        if (seconds > 0) {
+            session.send(new ServerPacket.LogoutRefused(seconds));
+            return;
+        }
+        keepProgress(session);
+        leaveWorld(session);
+        logins.logout(session, nowNanos);
+        session.send(new ServerPacket.LoggedOut());
+    }
+
+    /**
+     * Lets go of what a closed session held, such as its account and its place in the world. A player whose
+     * connection went in the middle of a fight stays in the world until it is over, so leaving can't end one.
+     */
     public void forget(Session session) {
+        lingering.gone(session);
+    }
+
+    /** Lets every player still lingering after a fight leave at once, as the server shuts down. */
+    public void close() {
+        lingering.releaseAll();
+    }
+
+    private int secondsInCombat(Session session) {
+        return combat.secondsInCombat(session);
+    }
+
+    private void leave(Session session) {
         keepProgress(session);
         leaveWorld(session);
         logins.forget(session);
     }
+
 
     private void leaveWorld(Session session) {
         skilling.stop(session);
@@ -231,6 +259,7 @@ public final class SessionRules {
         }
         world.tick();
         combat.tick();
+        lingering.release();
         npcs.tick(world.occupiedRegions(), combat::gone);
         skilling.tick();
         objects.tick();

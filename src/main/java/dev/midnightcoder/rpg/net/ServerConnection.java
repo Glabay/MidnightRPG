@@ -183,14 +183,28 @@ public final class ServerConnection implements AutoCloseable {
         }
     }
 
-    /** Leaves the game for the login screen; the connection stays open for the next login. */
+    /** Leaves the game for the login screen at once; the connection stays open for the next login. */
     public void logout() {
         if (status instanceof ConnectionStatus.LoggedIn) {
             send(new ClientPacket.Logout());
-            status = new ConnectionStatus.Connected(false);
-            playerSync = null;
-            itemUpdates.clear();
+            backToLogin();
         }
+    }
+
+    /**
+     * Asks the server to let the player log out. Once it agrees the connection is back at the login screen; if they
+     * fought too lately, its refusal comes with the game's updates.
+     */
+    public void askToLogout() {
+        if (status instanceof ConnectionStatus.LoggedIn) {
+            send(new ClientPacket.Logout());
+        }
+    }
+
+    private void backToLogin() {
+        status = new ConnectionStatus.Connected(false);
+        playerSync = null;
+        itemUpdates.clear();
     }
 
     /** Sends where the player walks, if they're logged in. */
@@ -298,6 +312,12 @@ public final class ServerConnection implements AutoCloseable {
             case ConnectionEvent.Received(ServerPacket.DialogueShown shown) -> keepItemUpdate(shown);
             case ConnectionEvent.Received(ServerPacket.DialogueClosed closed) -> keepItemUpdate(closed);
             case ConnectionEvent.Received(ServerPacket.InfoShown info) -> keepItemUpdate(info);
+            case ConnectionEvent.Received(ServerPacket.LogoutRefused refused) -> keepItemUpdate(refused);
+            case ConnectionEvent.Received(ServerPacket.LoggedOut _) -> {
+                if (status instanceof ConnectionStatus.LoggedIn) {
+                    backToLogin();
+                }
+            }
             case ConnectionEvent.Received(ServerPacket.Heartbeat _) -> { }
             case ConnectionEvent.Received(ServerPacket.Disconnect disconnect) ->
                 end(new ConnectionStatus.Offline(disconnect.reason(), true));

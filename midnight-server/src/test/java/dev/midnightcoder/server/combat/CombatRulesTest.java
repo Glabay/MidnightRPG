@@ -163,6 +163,25 @@ class CombatRulesTest {
         assertEquals(List.of("alice"), players.died);
         assertEquals(10, health("alice"));
         assertFalse(goblin.isFighting());
+        assertEquals(0, combat.secondsInCombat("alice"), "dying ends the fight, so the player may log out");
+    }
+
+    @Test
+    @DisplayName("a player is in combat for 5 seconds, to the tick, after their last hit")
+    void combatTimer() {
+        var goblin = start(new TilePoint(6, 5), 1);
+        assertEquals(0, combat.secondsInCombat("alice"));
+        combat.attack("alice", new ClientPacket.Attack(goblin.index()));
+        tick();
+        assertFalse(goblin.isAlive());
+        assertEquals(5, combat.secondsInCombat("alice"));
+        for (var tick = 1; tick < CombatRules.COMBAT_TICKS; tick++) {
+            tick();
+        }
+        assertEquals(1, combat.secondsInCombat("alice"));
+        tick();
+        assertEquals(0, combat.secondsInCombat("alice"));
+        assertEquals(0, combat.secondsInCombat("nobody"));
     }
 
     @Test
