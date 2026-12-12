@@ -55,12 +55,14 @@ public final class RegionWindow extends Stage {
     private final RegionCanvas canvas;
     private final TilePalette palette;
     private final Label status = new Label();
+    private final Runnable onSaved;
     private final Map<KeyCode, ToggleButton> toolKeys = new EnumMap<>(KeyCode.class);
     private boolean unsaved;
 
-    private RegionWindow(Window owner, CacheManager cache, RegionDraft draft) {
+    private RegionWindow(Window owner, CacheManager cache, RegionDraft draft, Runnable onSaved) {
         this.cache = cache;
         this.draft = draft;
+        this.onSaved = onSaved;
         initOwner(owner);
         var images = new TileImages(cache);
         var tiles = cache.getTiles();
@@ -94,8 +96,18 @@ public final class RegionWindow extends Stage {
 
     /** Opens the region for painting, or says why it can't be. */
     public static void open(Window owner, RegionDefinition region, CacheManager cache) {
+        open(owner, region, cache, () -> {
+        });
+    }
+
+    /**
+     * Opens the region for painting, or says why it can't be.
+     *
+     * @param onSaved told each time the region is saved
+     */
+    public static void open(Window owner, RegionDefinition region, CacheManager cache, Runnable onSaved) {
         try {
-            new RegionWindow(owner, cache, RegionDraft.load(region, cache.getMaps())).show();
+            new RegionWindow(owner, cache, RegionDraft.load(region, cache.getMaps()), onSaved).show();
         }
         catch (IOException | IllegalArgumentException e) {
             log.warn("Can't open region {} for painting: {}", region.getId(), e.getMessage());
@@ -227,6 +239,7 @@ public final class RegionWindow extends Stage {
             unsaved = false;
             updateTitle();
             log.info("Saved region {}'s maps", draft.region().getId());
+            onSaved.run();
             return true;
         }
         catch (IOException e) {

@@ -4,10 +4,12 @@ import dev.midnightcoder.cache.CacheManager;
 import dev.midnightcoder.cache.editors.*;
 import dev.midnightcoder.cache.regions.NewRegionDialog;
 import dev.midnightcoder.cache.regions.RegionWindow;
+import dev.midnightcoder.cache.world.WorldMapWindow;
 import javafx.application.Application;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -103,7 +105,7 @@ public class Main extends Application {
             fileMenu.getItems().add(saveItem);
 
         var menuBar = new MenuBar();
-            menuBar.getMenus().addAll(fileMenu, addMenu, createGameplayMenu());
+            menuBar.getMenus().addAll(fileMenu, addMenu, createGameplayMenu(), createWorldMenu(primaryStage));
 
         var root = new BorderPane();
             root.setCenter(splitPane);
@@ -136,6 +138,13 @@ public class Main extends Application {
             menu.getItems().add(item);
         }
         return menu;
+    }
+
+    private Menu createWorldMenu(Stage owner) {
+        var worldMap = new MenuItem("World map");
+        worldMap.setAccelerator(KeyCombination.keyCombination("Shortcut+M"));
+        worldMap.setOnAction(_ -> new WorldMapWindow(owner, cacheManager, this::refreshTree).show());
+        return new Menu("World", null, worldMap);
     }
 
     private void refreshTree() {
