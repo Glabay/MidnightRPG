@@ -3,8 +3,11 @@ package dev.midnightcoder.cache;
 import dev.midnightcoder.cache.model.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.sqlite.SQLiteConfig;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -22,6 +25,7 @@ public class DatabaseManager {
     public static final Path CACHE_FILE = Path.of("midnight_cache", "cache.db");
     private static final String DB_URL = "jdbc:sqlite:" + CACHE_FILE;
     private final String dbUrl;
+    private final boolean readOnly;
 
     public DatabaseManager() {
         this(DB_URL);
@@ -29,6 +33,7 @@ public class DatabaseManager {
 
     public DatabaseManager(String dbUrl) {
         this.dbUrl = dbUrl;
+        this.readOnly = false;
         try {
             Class.forName("org.sqlite.JDBC");
             if (dbUrl.startsWith("jdbc:sqlite:") && !dbUrl.equals("jdbc:sqlite::memory:")) {
@@ -46,7 +51,28 @@ public class DatabaseManager {
         }
     }
 
+    private DatabaseManager(Path file) {
+        this.dbUrl = "jdbc:sqlite:" + file.toAbsolutePath();
+        this.readOnly = true;
+    }
+
+    /**
+     * Opens a cache that already exists only to read it, as the server does: no table is created, and saving
+     * fails.
+     */
+    public static DatabaseManager readOnly(Path file) throws NoSuchFileException {
+        if (!Files.isRegularFile(file)) {
+            throw new NoSuchFileException(file.toString(), null, "The cache isn't there");
+        }
+        return new DatabaseManager(file);
+    }
+
     private Connection getConnection() throws SQLException {
+        if (readOnly) {
+            var config = new SQLiteConfig();
+            config.setReadOnly(true);
+            return config.createConnection(dbUrl);
+        }
         return DriverManager.getConnection(dbUrl);
     }
 
