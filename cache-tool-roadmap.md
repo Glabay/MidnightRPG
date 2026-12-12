@@ -148,6 +148,21 @@ The cache tool should let you view the whole world, and draw regions tile by til
 
 **Done when:** a tile added in the tool works in the game and on the server with no code change.
 
+**Progress:** done in code; not yet tried in a running game.
+- **Server:** `MapColors` is read from the `tiles` table when the world loads. The test server's cache has a `tiles`
+  table for its four colours.
+- **Game:** `TileLoader` registers each tile under its colour. Ground tiles get their texture and walkable or
+  blocked; object tiles get their object. `TileColorRegistry` is keyed by the colour as a number.
+- **Removed:** `TileColor`, the seven tile kinds nothing tested for (`GroundTile`, `WaterTile`, `WallTile`, `Tree`,
+  `TreeStump`, `Bushes`, `MineableRock`), and the seven tile pictures the cache now holds.
+- **Unchanged behaviour,** proved by fingerprints taken before and after the switch (temporary tests, not kept):
+  - the server's walkable tiles and objects for every region;
+  - the game's blocked flag, object and picture pixels for every colour.
+
+  `ServerCollisionParityTest` still checks that the game and server agree.
+- **The C1 test** that compared the table with the old list now checks that the server reads each tile as its kind,
+  and that every ground pixel, and every object pixel that isn't empty, has a tile on its layer.
+
 ## Extras
 
 - Copy and paste a selection, and keep stamps (a house, a pond) to place again.
