@@ -260,7 +260,10 @@ public class GameScreen extends Scene {
                     dialogueInterface.hide();
                 }
                 case ServerPacket.InfoShown info -> player.getInterfaces().showInfo(info.title(), info.text());
-                case ServerPacket.PublicChatMessage said -> player.sendMessage(said.speaker() + ": " + said.text());
+                case ServerPacket.PublicChatMessage said -> {
+                    chatHUD.addPublic(said.speaker(), said.text());
+                    scene.showChat(said.speaker(), said.text());
+                }
                 default -> { }
             }
         }
@@ -473,11 +476,11 @@ public class GameScreen extends Scene {
         shopHUD = new ShopHUD(player, this, mouse, shopTrading);
         amountPrompt = new AmountPrompt(input,
             amount -> player.getInterfaces().submitAmount(amount), () -> player.getInterfaces().cancelAmount());
-        chatHUD = new ChatHUD();
+        chatHUD = new ChatHUD(input, mouse, player.getProfile().getUsername(), amountPrompt::isVisible, connection::say);
 
         // - User Interactions | Inventory, combat, spellbook, settings, music, quest skill, equipment
         // - BottomBar | Chat/Dialogue window             | [I][C][S][S][M][Q][S][E]] |
-        bottomHUD = new BottomHUD(player, mouse);
+        bottomHUD = new BottomHUD(player, mouse, chatHUD);
         inventoryHUD = new InventoryHUD(player, this, mouse, itemOptionHandler);
         skillsHUD = new SkillsHUD(player, stats);
         combatHUD = new CombatHUD(player, mouse, stats, gameServices.cacheReader(), style -> CombatOptions.chooseStyle(player, style));

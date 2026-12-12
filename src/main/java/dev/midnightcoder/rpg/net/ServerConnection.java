@@ -217,6 +217,13 @@ public final class ServerConnection implements AutoCloseable {
         }
     }
 
+    /** Says the text aloud for the player's region, if they're logged in. */
+    public void say(String text) {
+        if (status instanceof ConnectionStatus.LoggedIn) {
+            send(new ClientPacket.PublicChat(text));
+        }
+    }
+
     /** Sends what the player asks of their items, or what the game's own rules did to them, if they're logged in. */
     public void requestItems(ClientPacket request) {
         switch (request) {

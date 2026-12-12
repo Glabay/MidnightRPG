@@ -143,6 +143,13 @@ public final class ClientScene {
         }
     }
 
+    /** Shows what a player said over their head, whether it's you or another player in view. */
+    public void showChat(String username, String text) {
+        Stream.concat(players.values().stream(), others.values().stream())
+            .filter(view -> view.name().equals(username))
+            .forEach(view -> view.say(text));
+    }
+
     /** Moves every view on by one update and keeps the camera on the player. */
     public void update(double delta) {
         views().forEach(view -> view.update(delta));

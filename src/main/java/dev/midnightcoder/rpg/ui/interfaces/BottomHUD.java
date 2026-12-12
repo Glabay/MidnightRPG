@@ -1,6 +1,7 @@
 package dev.midnightcoder.rpg.ui.interfaces;
 
 import dev.midnightcoder.engine.input.mouse.AWTMouseInputHandler;
+import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.engine.renderer.ui.components.UIAction;
 import dev.midnightcoder.engine.renderer.ui.components.UIButton;
 import dev.midnightcoder.engine.renderer.ui.components.UILabel;
@@ -10,6 +11,7 @@ import dev.midnightcoder.engine.window.WindowConfig;
 import dev.midnightcoder.rpg.MidnightRPG;
 import dev.midnightcoder.rpg.assets.CacheImages;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
+import dev.midnightcoder.rpg.ui.chat.ChatIcons;
 
 import javax.imageio.ImageIO;
 import java.awt.*;
@@ -64,14 +66,20 @@ public class BottomHUD extends UIPanel {
         }
     }
 
+    private static final int CHAT_ICON_SIZE = 26;
+    private static final Color UNREAD = new Color(0xE04040);
+
     private final Player player;
     private final AWTMouseInputHandler mouseInputHandler;
+    private final ChatHUD chat;
 
-    public BottomHUD(Player player, AWTMouseInputHandler mouseInputHandler) {
+    /** @param chat the chat box, which the button left of the name opens and closes */
+    public BottomHUD(Player player, AWTMouseInputHandler mouseInputHandler, ChatHUD chat) {
         super(new Vec2i(0, WindowConfig.getWindowHeight() - 32),
             new Vec2i(WindowConfig.getWindowWidth(), 32));
         this.player = player;
         this.mouseInputHandler = mouseInputHandler;
+        this.chat = chat;
 
         addBottomPanel();
         display();
@@ -86,6 +94,7 @@ public class BottomHUD extends UIPanel {
             nameLabel.dropShadow = true;
 
         addComponent(nameLabel);
+        addComponent(new UIButton(mouseInputHandler, new Vec2i(8, 3), ChatIcons.speechBubble(CHAT_ICON_SIZE), chat::display));
         addComponent(getTabButton(Tabs.SKILL, mouseInputHandler));
         addComponent(getTabButton(Tabs.EQUIPMENT, mouseInputHandler));
         addComponent(getTabButton(Tabs.QUEST, mouseInputHandler));
@@ -94,6 +103,16 @@ public class BottomHUD extends UIPanel {
         addComponent(getTabButton(Tabs.SPELLBOOK, mouseInputHandler));
         addComponent(getTabButton(Tabs.COMBAT, mouseInputHandler));
         addComponent(getTabButton(Tabs.INVENTORY, mouseInputHandler));
+    }
+
+    @Override
+    public void render(Renderer renderer) {
+        super.render(renderer);
+        if (visible && chat.hasUnread()) {
+            var g2d = renderer.getGraphics2D();
+            g2d.setColor(UNREAD);
+            g2d.fillOval(position.getX() + 8 + CHAT_ICON_SIZE - 8, position.getY() + 2, 9, 9);
+        }
     }
 
     private UIButton getTabButton(Tabs tab, AWTMouseInputHandler mouse) {

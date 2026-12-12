@@ -12,6 +12,7 @@ import dev.midnightcoder.shared.world.TilePoint;
 
 import java.awt.Color;
 import java.awt.Font;
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.util.List;
 
@@ -33,10 +34,13 @@ public final class PlayerView extends MobView {
     private static final Font NAME_FONT = new Font("Arial", Font.BOLD, 11);
     private static final Color NAME_COLOR = new Color(255, 255, 0);
     private static final Color NAME_SHADOW = Color.BLACK;
+    private static final Font SAID_FONT = new Font("Arial", Font.BOLD, 12);
+    private static final Color SAID_COLOR = new Color(0x7FFFFF);
 
     private final int index;
     private final String username;
     private final boolean nameShown;
+    private final OverheadText said = new OverheadText();
     private BufferedImage skillIcon;
     private int cycleUpdates;
     private int cyclesStarted;
@@ -79,6 +83,7 @@ public final class PlayerView extends MobView {
         if (cycleUpdates > 0 && updatesIntoCycle < cycleUpdates) {
             updatesIntoCycle++;
         }
+        said.update();
     }
 
     @Override
@@ -93,15 +98,30 @@ public final class PlayerView extends MobView {
             SkillingIndicator.render(graphics, screen.getX() + 16, screen.getY(), skillIcon,
                 updatesIntoCycle / (double) cycleUpdates);
         }
+        var y = screen.getY() - 4;
         if (nameShown) {
             graphics.setFont(NAME_FONT);
-            var x = screen.getX() + 16 - graphics.getFontMetrics().stringWidth(username) / 2;
-            var y = screen.getY() - 4;
-            graphics.setColor(NAME_SHADOW);
-            graphics.drawString(username, x + 1, y + 1);
-            graphics.setColor(NAME_COLOR);
-            graphics.drawString(username, x, y);
+            drawCentred(graphics, username, screen.getX() + 16, y, NAME_COLOR);
+            y -= 14;
         }
+        var text = said.text();
+        if (text.isPresent()) {
+            graphics.setFont(SAID_FONT);
+            drawCentred(graphics, text.get(), screen.getX() + 16, y, SAID_COLOR);
+        }
+    }
+
+    /** Shows what the player said over their head for a few seconds. */
+    public void say(String text) {
+        said.say(text);
+    }
+
+    private static void drawCentred(Graphics2D graphics, String text, int centreX, int y, Color color) {
+        var x = centreX - graphics.getFontMetrics().stringWidth(text) / 2;
+        graphics.setColor(NAME_SHADOW);
+        graphics.drawString(text, x + 1, y + 1);
+        graphics.setColor(color);
+        graphics.drawString(text, x, y);
     }
 
     @Override
