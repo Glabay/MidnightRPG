@@ -38,6 +38,16 @@ class ViewportTest {
     }
 
     @Test
+    @DisplayName("a viewport can be given its own zoom limits")
+    void ownLimits() {
+        var view = new Viewport(0.01, 2);
+        view.zoomAt(0, 0, 0.00001);
+        assertEquals(0.01, view.zoom());
+        view.zoomAt(0, 0, 1000);
+        assertEquals(2, view.zoom());
+    }
+
+    @Test
     @DisplayName("fitting shows the whole map, centred")
     void fit() {
         var view = new Viewport();

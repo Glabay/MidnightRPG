@@ -19,9 +19,22 @@ public final class Viewport {
     public record Visible(int fromX, int fromY, int toX, int toY) {
     }
 
+    private final double minZoom;
+    private final double maxZoom;
     private double zoom = 1;
     private double offsetX;
     private double offsetY;
+
+    /** A viewport for one region. */
+    public Viewport() {
+        this(MIN_ZOOM, MAX_ZOOM);
+    }
+
+    /** A viewport zooming between these limits, such as further out for the whole world. */
+    public Viewport(double minZoom, double maxZoom) {
+        this.minZoom = minZoom;
+        this.maxZoom = maxZoom;
+    }
 
     public double zoom() {
         return zoom;
@@ -52,7 +65,7 @@ public final class Viewport {
 
     /** Zooms by the factor, within limits, keeping what is under the point where it is. */
     public void zoomAt(double screenX, double screenY, double factor) {
-        var next = Math.clamp(zoom * factor, MIN_ZOOM, MAX_ZOOM);
+        var next = Math.clamp(zoom * factor, minZoom, maxZoom);
         var worldX = (screenX - offsetX) / zoom;
         var worldY = (screenY - offsetY) / zoom;
         zoom = next;
@@ -66,7 +79,7 @@ public final class Viewport {
             return;
         }
         var wanted = Math.min(screenWidth / (mapWidth * TILE_PIXELS), screenHeight / (mapHeight * TILE_PIXELS));
-        zoom = Math.clamp(wanted, MIN_ZOOM, MAX_ZOOM);
+        zoom = Math.clamp(wanted, minZoom, maxZoom);
         offsetX = (screenWidth - mapWidth * tileSize()) / 2;
         offsetY = (screenHeight - mapHeight * tileSize()) / 2;
     }
