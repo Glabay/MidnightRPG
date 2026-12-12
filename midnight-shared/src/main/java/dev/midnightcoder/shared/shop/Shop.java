@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.content.shop;
+package dev.midnightcoder.shared.shop;
 
 import dev.midnightcoder.cache.model.ItemDefinition;
 import dev.midnightcoder.cache.model.ShopDefinition;

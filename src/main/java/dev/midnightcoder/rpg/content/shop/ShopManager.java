@@ -1,6 +1,7 @@
 package dev.midnightcoder.rpg.content.shop;
 
 import dev.midnightcoder.cache.model.ItemDefinition;
+import dev.midnightcoder.shared.shop.Shop;
 import dev.midnightcoder.cache.model.ShopDefinition;
 import dev.midnightcoder.rpg.util.GameTick;
 

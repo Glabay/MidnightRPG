@@ -2,7 +2,7 @@ package dev.midnightcoder.rpg.entity.mob.player;
 
 import dev.midnightcoder.cache.model.SkillRecipeDefinition;
 import dev.midnightcoder.rpg.client.ClientEvent;
-import dev.midnightcoder.rpg.content.shop.Shop;
+import dev.midnightcoder.shared.shop.Shop;
 import dev.midnightcoder.rpg.dialogue.DialogueSession;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 

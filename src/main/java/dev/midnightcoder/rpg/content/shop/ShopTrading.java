@@ -1,6 +1,7 @@
 package dev.midnightcoder.rpg.content.shop;
 
 import dev.midnightcoder.rpg.entity.mob.player.Player;
+import dev.midnightcoder.shared.shop.Shop;
 import dev.midnightcoder.rpg.util.AmountOption;
 
 import java.util.List;

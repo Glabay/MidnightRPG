@@ -13,7 +13,7 @@ import dev.midnightcoder.rpg.client.scene.ClientScene;
 import dev.midnightcoder.rpg.client.scene.NpcView;
 import dev.midnightcoder.rpg.content.bank.Banking;
 import dev.midnightcoder.rpg.content.combat.CombatOptions;
-import dev.midnightcoder.rpg.content.shop.Shop;
+import dev.midnightcoder.shared.shop.Shop;
 import dev.midnightcoder.rpg.content.shop.ShopTrading;
 import dev.midnightcoder.rpg.content.skills.gathering.GatheringAction;
 import dev.midnightcoder.rpg.content.tutorial.TutorialStep;

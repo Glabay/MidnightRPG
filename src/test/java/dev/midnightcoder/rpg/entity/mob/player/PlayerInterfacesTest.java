@@ -4,7 +4,7 @@ import dev.midnightcoder.cache.model.ItemDefinition;
 import dev.midnightcoder.cache.model.ShopDefinition;
 import dev.midnightcoder.cache.model.SkillRecipeDefinition;
 import dev.midnightcoder.rpg.client.ClientEvent;
-import dev.midnightcoder.rpg.content.shop.Shop;
+import dev.midnightcoder.shared.shop.Shop;
 import dev.midnightcoder.shared.item.ItemId;
 
 import org.junit.jupiter.api.BeforeEach;
