@@ -3,42 +3,40 @@ package dev.midnightcoder.rpg.net;
 import dev.midnightcoder.shared.net.ClientPacket;
 import dev.midnightcoder.shared.net.PacketCodecs;
 import dev.midnightcoder.shared.net.ServerPacket;
+import dev.midnightcoder.shared.net.TableChecksum;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.MultiThreadIoEventLoopGroup;
-import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioSocketChannel;
+import io.netty.channel.ChannelInitializer;
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
-import io.netty.handler.ssl.SslHandshakeCompletionEvent;
-import io.netty.handler.timeout.IdleState;
-import io.netty.handler.timeout.IdleStateEvent;
 import io.netty.handler.timeout.IdleStateHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.security.cert.CertPathValidatorException;
-import java.security.cert.CertificateException;
+import java.io.ByteArrayOutputStream;
 import javax.net.ssl.SSLException;
-import javax.net.ssl.SSLHandshakeException;
 import java.io.IOException;
-import java.net.ConnectException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
 import java.util.Queue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
 
 /**
- * The game's connection to the server, over TLS. Netty's thread only queues what happens; {@link #update()} applies
- * it on the game's own thread, so nothing in the game is touched from anywhere else.
+ * The game's connection to the server, over TLS: the handshake, then the cache check and any update. Netty's
+ * thread only queues what happens, and the cache does its file work on its own thread; {@link #update()} brings both
+ * together on the game's thread, so nothing in the game is touched from anywhere else.
  *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
@@ -48,50 +46,44 @@ import java.util.concurrent.TimeUnit;
  */
 public final class ServerConnection implements AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(ServerConnection.class);
-    private static final Duration IDLE_TIMEOUT = Duration.ofSeconds(30);
-    private static final Duration HEARTBEAT_INTERVAL = Duration.ofSeconds(10);
+    static final Duration IDLE_TIMEOUT = Duration.ofSeconds(30);
+    static final Duration HEARTBEAT_INTERVAL = Duration.ofSeconds(10);
     private static final int CONNECT_TIMEOUT_MILLIS = 5000;
+    private static final String UPDATE_FAILED = "Couldn't update the game's data.";
 
-    /** What Netty's thread saw, waiting for the game thread. */
-    private sealed interface Event {
-        record Received(ServerPacket packet) implements Event {
-        }
-
-        record Failed(String message) implements Event {
-        }
-
-        record Closed() implements Event {
-        }
-    }
-
-    private final Queue<Event> events;
+    private final Queue<ConnectionEvent> events;
     private final EventLoopGroup group;
     private final Channel channel;
+    private final ClientCache cache;
     private ConnectionStatus status;
+    private CompletableFuture<List<TableChecksum>> checking;
+    private CacheDownload download;
 
-    private ServerConnection(Queue<Event> events, EventLoopGroup group, Channel channel, ConnectionStatus status) {
+    private ServerConnection(Queue<ConnectionEvent> events, EventLoopGroup group, Channel channel, ClientCache cache,
+                             ConnectionStatus status) {
         this.events = events;
         this.group = group;
         this.channel = channel;
+        this.cache = cache;
         this.status = status;
     }
 
     /** A connection that never started, for the reason given. */
-    private static ServerConnection offline(String message) {
-        return new ServerConnection(new ConcurrentLinkedQueue<>(), null, null, new ConnectionStatus.Offline(message, false));
+    private static ServerConnection offline(ClientCache cache, String message) {
+        return new ServerConnection(new ConcurrentLinkedQueue<>(), null, null, cache, new ConnectionStatus.Offline(message, false));
     }
 
     /** Reads the settings in the file and starts connecting; the answer comes through {@link #update()}. */
-    public static ServerConnection open(Path configFile, ClientPacket.Handshake hello) {
+    public static ServerConnection open(Path configFile, ClientPacket.Handshake hello, ClientCache cache) {
         try {
-            return open(ClientConfig.load(configFile), hello);
+            return open(ClientConfig.load(configFile), hello, cache);
         } catch (IOException | IllegalArgumentException e) {
             log.warn("Can't read the server settings in {}", configFile, e);
-            return offline("Can't read the server settings.");
+            return offline(cache, "Can't read the server settings.");
         }
     }
 
-    public static ServerConnection open(ClientConfig config, ClientPacket.Handshake hello) {
+    public static ServerConnection open(ClientConfig config, ClientPacket.Handshake hello, ClientCache cache) {
         SslContext tls;
         try {
             tls = SslContextBuilder.forClient()
@@ -101,10 +93,10 @@ public final class ServerConnection implements AutoCloseable {
                 .build();
         } catch (SSLException | IllegalArgumentException e) {
             log.warn("Can't load the server's certificate from {}", config.trustedCertificate(), e);
-            return offline("Can't load the server's certificate.");
+            return offline(cache, "Can't load the server's certificate.");
         }
         var group = new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory());
-        var events = new ConcurrentLinkedQueue<Event>();
+        var events = new ConcurrentLinkedQueue<ConnectionEvent>();
         var future = new Bootstrap()
             .group(group)
             .channel(NioSocketChannel.class)
@@ -117,22 +109,30 @@ public final class ServerConnection implements AutoCloseable {
                     pipeline.addLast("idle", new IdleStateHandler(
                         IDLE_TIMEOUT.toMillis(), HEARTBEAT_INTERVAL.toMillis(), 0, TimeUnit.MILLISECONDS));
                     PacketCodecs.install(pipeline, ServerPacket.REGISTRY, ClientPacket.REGISTRY, ClientPacket.class);
-                    pipeline.addLast("connection", new Handler(events, hello));
+                    pipeline.addLast("connection", new ConnectionHandler(events, hello));
                 }
             })
             .connect(config.host(), config.port());
         future.addListener((ChannelFuture connect) -> {
             if (!connect.isSuccess()) {
-                events.add(new Event.Failed(describe(connect.cause())));
+                events.add(new ConnectionEvent.Failed(ConnectionHandler.describe(connect.cause())));
             }
         });
-        return new ServerConnection(events, group, future.channel(), new ConnectionStatus.Connecting());
+        return new ServerConnection(events, group, future.channel(), cache, new ConnectionStatus.Connecting());
     }
 
     /** Applies everything that has happened since the last update. Call it on the game thread. */
     public void update() {
-        for (Event event; (event = events.poll()) != null; ) {
-            status = next(status, event);
+        for (ConnectionEvent event; (event = events.poll()) != null; ) {
+            handle(event);
+        }
+        if (checking != null && checking.isDone()) {
+            var done = checking;
+            checking = null;
+            result(done).ifPresent(tables -> send(new ClientPacket.CacheCheck(tables)));
+        }
+        if (download != null) {
+            download.collect();
         }
     }
 
@@ -140,38 +140,88 @@ public final class ServerConnection implements AutoCloseable {
         return status;
     }
 
-    private static ConnectionStatus next(ConnectionStatus current, Event event) {
-        var ended = current instanceof ConnectionStatus.Rejected || current instanceof ConnectionStatus.Offline;
-        return switch (event) {
-            case Event.Received(ServerPacket.HandshakeAccepted _) -> new ConnectionStatus.Connected();
-            case Event.Received(ServerPacket.HandshakeRejected rejected) -> new ConnectionStatus.Rejected(rejected.reason());
-            case Event.Received(ServerPacket.Disconnect disconnect) ->
-                ended ? current : new ConnectionStatus.Offline(disconnect.reason(), true);
-            case Event.Received(ServerPacket.Heartbeat _) -> current;
-            case Event.Received(ServerPacket.CacheUpdatePlan _), Event.Received(ServerPacket.CacheChunk _),
-                 Event.Received(ServerPacket.CacheReady _) -> current;
-            case Event.Failed(var message) -> ended ? current : new ConnectionStatus.Offline(message, true);
-            case Event.Closed _ -> ended ? current : new ConnectionStatus.Offline("The server closed the connection.", true);
-        };
+    private void handle(ConnectionEvent event) {
+        switch (event) {
+            case ConnectionEvent.Received(ServerPacket.HandshakeAccepted _) -> {
+                status = new ConnectionStatus.CheckingCache();
+                checking = cache.checksums();
+            }
+            case ConnectionEvent.Received(ServerPacket.HandshakeRejected rejected) ->
+                end(new ConnectionStatus.Rejected(rejected.reason()));
+            case ConnectionEvent.Received(ServerPacket.CacheUpdatePlan plan) -> {
+                download = new CacheDownload(plan);
+                status = download.progress();
+            }
+            case ConnectionEvent.Received(ServerPacket.CacheChunk chunk) -> {
+                if (download == null) {
+                    fail("The server sent the game's data out of turn.");
+                } else {
+                    download.receive(chunk);
+                }
+            }
+            case ConnectionEvent.Received(ServerPacket.CacheReady _) -> {
+                if (download == null) {
+                    status = new ConnectionStatus.Connected(false);
+                } else {
+                    download.install();
+                }
+            }
+            case ConnectionEvent.Received(ServerPacket.Heartbeat _) -> { }
+            case ConnectionEvent.Received(ServerPacket.Disconnect disconnect) ->
+                end(new ConnectionStatus.Offline(disconnect.reason(), true));
+            case ConnectionEvent.Failed(var message) -> end(new ConnectionStatus.Offline(message, true));
+            case ConnectionEvent.Closed _ -> end(new ConnectionStatus.Offline("The server closed the connection.", true));
+        }
     }
 
-    private static String describe(Throwable cause) {
-        for (var link = cause; link != null; link = link.getCause()) {
-            switch (link) {
-                case ConnectException _ -> {
-                    return "Can't reach the server.";
-                }
-                case SSLHandshakeException _, CertificateException _, CertPathValidatorException _ -> {
-                    return "The server isn't the one this game trusts.";
-                }
-                default -> { }
-            }
+    /** Settles the connection's outcome once; whatever follows, such as the socket closing, doesn't change it. */
+    private void end(ConnectionStatus outcome) {
+        if (status instanceof ConnectionStatus.Rejected || status instanceof ConnectionStatus.Offline) {
+            return;
         }
-        return "Lost the connection to the server.";
+        status = outcome;
+        checking = null;
+        if (download != null) {
+            download = null;
+            cache.abandon();
+        }
+    }
+
+    private void fail(String message) {
+        end(new ConnectionStatus.Offline(message, true));
+        if (channel != null) {
+            channel.close();
+        }
+    }
+
+    private void send(ClientPacket packet) {
+        if (channel != null && channel.isActive()) {
+            channel.writeAndFlush(packet);
+        }
+    }
+
+    /** @return the finished work's result, or nothing after failing the connection because the work failed */
+    private <T> Optional<T> result(CompletableFuture<T> future) {
+        return succeeded(future) ? Optional.of(future.join()) : Optional.empty();
+    }
+
+    private boolean succeeded(CompletableFuture<?> future) {
+        try {
+            future.join();
+            return true;
+        } catch (CompletionException e) {
+            log.warn("The game's data couldn't be checked or updated", e.getCause());
+            fail(UPDATE_FAILED);
+            return false;
+        }
     }
 
     @Override
     public void close() {
+        if (download != null) {
+            download = null;
+            cache.abandon();
+        }
         if (channel != null) {
             channel.close();
         }
@@ -180,45 +230,70 @@ public final class ServerConnection implements AutoCloseable {
         }
     }
 
-    private static final class Handler extends SimpleChannelInboundHandler<ServerPacket> {
-        private final Queue<Event> events;
-        private final ClientPacket.Handshake hello;
+    /** One cache update: the server's plan, the table being received, and the cache's work on the copy. */
+    private final class CacheDownload {
+        private final ServerPacket.CacheUpdatePlan plan;
+        private final ByteArrayOutputStream table = new ByteArrayOutputStream();
+        private CompletableFuture<Void> writing;
+        private CompletableFuture<List<TableChecksum>> verifying;
+        private boolean confirmed;
+        private CompletableFuture<Void> installing;
+        private int tablesReceived;
+        private long bytesReceived;
 
-        private Handler(Queue<Event> events, ClientPacket.Handshake hello) {
-            this.events = events;
-            this.hello = hello;
-        }
-
-        @Override
-        protected void channelRead0(ChannelHandlerContext context, ServerPacket packet) {
-            events.add(new Event.Received(packet));
-        }
-
-        @Override
-        public void userEventTriggered(ChannelHandlerContext context, Object event) throws Exception {
-            switch (event) {
-                case SslHandshakeCompletionEvent done when done.isSuccess() -> context.writeAndFlush(hello);
-                case IdleStateEvent idle when idle.state() == IdleState.READER_IDLE -> {
-                    events.add(new Event.Failed("The server stopped answering."));
-                    context.close();
-                }
-                case IdleStateEvent idle when idle.state() == IdleState.WRITER_IDLE ->
-                    context.writeAndFlush(new ClientPacket.Heartbeat());
-                default -> super.userEventTriggered(context, event);
+        private CacheDownload(ServerPacket.CacheUpdatePlan plan) {
+            this.plan = plan;
+            this.writing = cache.startUpdate();
+            if (plan.replace().isEmpty()) {
+                verifying = writing.thenCompose(_ -> cache.finishUpdate(plan.drop()));
             }
         }
 
-        @Override
-        public void channelInactive(ChannelHandlerContext context) throws Exception {
-            events.add(new Event.Closed());
-            super.channelInactive(context);
+        ConnectionStatus.UpdatingCache progress() {
+            return new ConnectionStatus.UpdatingCache(tablesReceived, plan.replace().size(), bytesReceived, plan.totalBytes());
         }
 
-        @Override
-        public void exceptionCaught(ChannelHandlerContext context, Throwable cause) {
-            log.info("The connection to the server failed: {}", cause.toString());
-            events.add(new Event.Failed(describe(cause)));
-            context.close();
+        void receive(ServerPacket.CacheChunk chunk) {
+            if (tablesReceived >= plan.replace().size() || !chunk.table().equals(plan.replace().get(tablesReceived))) {
+                fail("The server sent the game's data out of order.");
+                return;
+            }
+            table.writeBytes(chunk.data());
+            bytesReceived += chunk.data().length;
+            if (chunk.last()) {
+                var name = chunk.table();
+                var bytes = table.toByteArray();
+                table.reset();
+                writing = writing.thenCompose(_ -> cache.write(name, bytes));
+                tablesReceived++;
+                if (tablesReceived == plan.replace().size()) {
+                    verifying = writing.thenCompose(_ -> cache.finishUpdate(plan.drop()));
+                }
+            }
+            status = progress();
+        }
+
+        void install() {
+            if (!confirmed) {
+                fail("The server confirmed the game's data before it was sent.");
+                return;
+            }
+            installing = cache.install();
+        }
+
+        /** Acts on whatever the cache's thread has finished since the last update. */
+        void collect() {
+            if (writing.isCompletedExceptionally()) {
+                succeeded(writing);
+            } else if (!confirmed && verifying != null && verifying.isDone()) {
+                confirmed = true;
+                result(verifying).ifPresent(tables -> send(new ClientPacket.CacheVerified(tables)));
+            } else if (installing != null && installing.isDone()) {
+                download = null;
+                if (succeeded(installing)) {
+                    status = new ConnectionStatus.Connected(true);
+                }
+            }
         }
     }
 }

@@ -20,8 +20,33 @@ public sealed interface ConnectionStatus {
         }
     }
 
-    /** The server accepted the handshake. */
-    record Connected() implements ConnectionStatus {
+    /** The server accepted the handshake and is comparing the game's data with its own. */
+    record CheckingCache() implements ConnectionStatus {
+        @Override
+        public String message() {
+            return "Checking the game's data...";
+        }
+    }
+
+    /** The server is sending the tables of the game's data that differ from its own. */
+    record UpdatingCache(int tablesDone, int tables, long bytesDone, long bytes) implements ConnectionStatus {
+        @Override
+        public String message() {
+            return "Updating the game's data: %d%% (%.1f of %.1f MB)"
+                .formatted(percent(), bytesDone / 1_048_576.0, bytes / 1_048_576.0);
+        }
+
+        public int percent() {
+            return bytes == 0 ? 100 : (int) (bytesDone * 100 / bytes);
+        }
+    }
+
+    /**
+     * The game's data matches the server's, and the connection is ready for logging in.
+     *
+     * @param cacheUpdated whether the data was just updated, so the game must load it again
+     */
+    record Connected(boolean cacheUpdated) implements ConnectionStatus {
         @Override
         public String message() {
             return "Connected to the server.";

@@ -117,7 +117,8 @@ public class LoginScreen extends Scene {
         renderer.setColor(switch (status) {
             case ConnectionStatus.Connected _ -> new Color(120, 220, 120);
             case ConnectionStatus.Rejected _ -> new Color(240, 110, 100);
-            case ConnectionStatus.Connecting _, ConnectionStatus.Offline _ -> Color.LIGHT_GRAY;
+            case ConnectionStatus.Connecting _, ConnectionStatus.CheckingCache _, ConnectionStatus.UpdatingCache _,
+                 ConnectionStatus.Offline _ -> Color.LIGHT_GRAY;
         });
         var message = status.message();
         renderer.renderText(message, getTextCentered(renderer, message), WindowConfig.getWindowHeight() - 24);
