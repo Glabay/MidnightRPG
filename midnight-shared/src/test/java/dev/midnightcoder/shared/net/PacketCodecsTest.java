@@ -90,7 +90,9 @@ class PacketCodecsTest {
             new ServerPacket.GroundItemUpdate(4, List.of(new ServerPacket.GroundStack(7, 74, 100, new TilePoint(3, 4))),
                 List.of(1, 2)),
             new ServerPacket.GameMessage("You don't have enough inventory space."),
-            new ServerPacket.SkillUpdate(3, SkillType.HITPOINTS, 1154));
+            new ServerPacket.SkillUpdate(3, SkillType.HITPOINTS, 1154),
+            new ServerPacket.NpcUpdate(2, List.of(new ServerPacket.NpcState(7, 4, new TilePoint(5, 6), 8, 8, ""),
+                new ServerPacket.NpcState(8, 17, new TilePoint(9, 9), 10, 10, "citizen_market"))));
     }
 
     @ParameterizedTest

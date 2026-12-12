@@ -71,8 +71,13 @@ public final class TestServers {
         try (var connection = DriverManager.getConnection("jdbc:sqlite:" + file);
              var statement = connection.createStatement()) {
             writeItems(connection);
-            statement.execute("CREATE TABLE npcs (id INTEGER PRIMARY KEY, name TEXT)");
-            statement.execute("INSERT INTO npcs VALUES (%d, 'Cow')".formatted(COW));
+            statement.execute("""
+                CREATE TABLE npcs (id INTEGER PRIMARY KEY, name TEXT, description TEXT, sprite_sheet_id INTEGER,
+                size INTEGER, combat_level INTEGER, actions TEXT, atk_speed INTEGER, health INTEGER, attack INTEGER,
+                strength INTEGER, defence INTEGER, ranged INTEGER, magic INTEGER, death_delay INTEGER,
+                respawn_ticks INTEGER)""");
+            statement.execute("INSERT INTO npcs VALUES (%d, 'Cow', 'Moo.', 1, 1, 2, 'Attack||||Examine', 4, 8, 1, 1, 1, 1, 1, 4, 30)"
+                .formatted(COW));
             statement.execute("""
                 CREATE TABLE npc_drops (id INTEGER PRIMARY KEY, npc_id INTEGER, item_id INTEGER, rarity TEXT,
                 min_amount INTEGER, max_amount INTEGER, weight INTEGER)""");
@@ -80,7 +85,7 @@ public final class TestServers {
             statement.execute("""
                 CREATE TABLE npc_spawns (id INTEGER PRIMARY KEY, region_id INTEGER, npc_id INTEGER, tile_x INTEGER,
                 tile_y INTEGER, wander INTEGER, dialogue_id TEXT)""");
-            statement.execute("INSERT INTO npc_spawns VALUES (1, %d, %d, 5, 5, 1, '')".formatted(WEST_REGION, COW));
+            statement.execute("INSERT INTO npc_spawns VALUES (1, %d, %d, 5, 5, 0, '')".formatted(WEST_REGION, COW));
             writeSkilling(statement);
             statement.execute("CREATE TABLE maps (id TEXT PRIMARY KEY, png_data BLOB)");
             try (var insert = connection.prepareStatement("INSERT INTO maps VALUES ('island', ?)")) {
@@ -91,7 +96,6 @@ public final class TestServers {
         }
     }
 
-    /** Every item in the starter pack, those given more than one of stacking, as the real ones do. */
     /** Cutting a tree gives 25 Woodcutting experience, and burning its logs 40 Firemaking; nothing is made yet. */
     private static void writeSkilling(java.sql.Statement statement) throws Exception {
         statement.execute("""
@@ -110,6 +114,7 @@ public final class TestServers {
         statement.execute("INSERT INTO fire_logs VALUES (1, 10, 1, 40, 50, -1)");
     }
 
+    /** Every item in the starter pack, those given more than one of stacking, as the real ones do. */
     private static void writeItems(Connection connection) throws Exception {
         try (var statement = connection.createStatement()) {
             statement.execute("""

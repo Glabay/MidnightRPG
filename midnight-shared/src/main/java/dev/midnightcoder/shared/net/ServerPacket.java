@@ -167,6 +167,23 @@ public sealed interface ServerPacket {
     record SkillUpdate(int ack, SkillType skill, int experience) implements ServerPacket {
     }
 
+    /** Every NPC in the player's region, as the server has them, sent when any of it changed. */
+    record NpcUpdate(int regionId, List<NpcState> npcs) implements ServerPacket {
+        public static final int MAX_NPCS = 255;
+
+        public NpcUpdate {
+            npcs = List.copyOf(npcs);
+        }
+    }
+
+    /**
+     * @param index    the NPC's number on the server, the same until the server restarts
+     * @param dialogue the conversation talking to it starts, empty for its usual one; the game still runs talking
+     */
+    record NpcState(int index, int npcId, TilePoint tile, int health, int maxHealth, String dialogue) {
+        public static final int MAX_DIALOGUE_BYTES = 64;
+    }
+
     /** A line for the chat box, such as why something can't be done. */
     record GameMessage(String text) implements ServerPacket {
     }
@@ -189,6 +206,20 @@ public sealed interface ServerPacket {
             Bytes.writeString(out, other.username(), ClientPacket.MAX_USERNAME_BYTES);
             Bytes.writeTile(out, other.tile());
         }
+    }
+
+    private static void writeNpc(ByteBuf out, NpcState npc) {
+        out.writeInt(npc.index());
+        out.writeInt(npc.npcId());
+        Bytes.writeTile(out, npc.tile());
+        out.writeInt(npc.health());
+        out.writeInt(npc.maxHealth());
+        Bytes.writeString(out, npc.dialogue(), NpcState.MAX_DIALOGUE_BYTES);
+    }
+
+    private static NpcState readNpc(ByteBuf in) {
+        return new NpcState(in.readInt(), in.readInt(), Bytes.readTile(in), in.readInt(), in.readInt(),
+            Bytes.readString(in, NpcState.MAX_DIALOGUE_BYTES));
     }
 
     private static PlayerSync readSync(ByteBuf in) {
@@ -273,7 +304,13 @@ public sealed interface ServerPacket {
                 Bytes.writeEnum(out, packet.skill());
                 out.writeInt(packet.experience());
             },
-            in -> new SkillUpdate(in.readInt(), Bytes.readEnum(in, SkillType.class), in.readInt()))
+            in -> new SkillUpdate(in.readInt(), Bytes.readEnum(in, SkillType.class), in.readInt())),
+        new PacketCodec<>(15, NpcUpdate.class,
+            (packet, out) -> {
+                out.writeInt(packet.regionId());
+                Bytes.writeList(out, packet.npcs(), NpcUpdate.MAX_NPCS, ServerPacket::writeNpc);
+            },
+            in -> new NpcUpdate(in.readInt(), Bytes.readList(in, NpcUpdate.MAX_NPCS, ServerPacket::readNpc)))
     );
 
     private static void writeSlot(ByteBuf out, SlotContents slot) {

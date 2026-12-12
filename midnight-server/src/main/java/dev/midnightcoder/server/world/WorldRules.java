@@ -9,11 +9,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.BiConsumer;
 
 /**
@@ -149,6 +151,22 @@ public final class WorldRules<K> {
             .limit(ServerPacket.PlayerSync.MAX_OTHERS)
             .map(Presence::asOther)
             .toList();
+    }
+
+    /** @return the regions with at least one player placed in them */
+    public Set<ServerRegion> occupiedRegions() {
+        var occupied = new HashSet<ServerRegion>();
+        players.values().stream().filter(Presence::isPlaced).forEach(presence -> occupied.add(presence.region()));
+        return occupied;
+    }
+
+    /** Hands over each player placed in the world, with where they are. */
+    public void forEachPlaced(BiConsumer<K, Presence> action) {
+        players.forEach((key, presence) -> {
+            if (presence.isPlaced()) {
+                action.accept(key, presence);
+            }
+        });
     }
 
     public int count() {

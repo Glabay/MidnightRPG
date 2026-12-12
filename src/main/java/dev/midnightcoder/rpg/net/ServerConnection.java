@@ -64,7 +64,10 @@ public final class ServerConnection implements AutoCloseable {
     private ServerPacket loginResult;
     /** Where the server last said the player and those around them stand, until the game takes it. */
     private ServerPacket.PlayerSync playerSync;
-    /** What the server said of the player's items and skills since the game last looked, in the order it said it. */
+    /**
+     * What the server said of the player's items and skills, and of the NPCs around them, since the game last
+     * looked, in the order it said it.
+     */
     private final List<ServerPacket> itemUpdates = new ArrayList<>();
 
     private ServerConnection(Queue<ConnectionEvent> events, EventLoopGroup group, Channel channel, ClientCache cache,
@@ -213,7 +216,7 @@ public final class ServerConnection implements AutoCloseable {
         }
     }
 
-    /** @return what the server said of the player's containers, skills, ground items and messages since the last call */
+    /** @return what the server said of the player's containers, skills, ground items, NPCs and messages since the last call */
     public List<ServerPacket> takeItemUpdates() {
         var updates = List.copyOf(itemUpdates);
         itemUpdates.clear();
@@ -276,6 +279,7 @@ public final class ServerConnection implements AutoCloseable {
             case ConnectionEvent.Received(ServerPacket.GroundItemUpdate update) -> keepItemUpdate(update);
             case ConnectionEvent.Received(ServerPacket.GameMessage message) -> keepItemUpdate(message);
             case ConnectionEvent.Received(ServerPacket.SkillUpdate update) -> keepItemUpdate(update);
+            case ConnectionEvent.Received(ServerPacket.NpcUpdate update) -> keepItemUpdate(update);
             case ConnectionEvent.Received(ServerPacket.Heartbeat _) -> { }
             case ConnectionEvent.Received(ServerPacket.Disconnect disconnect) ->
                 end(new ConnectionStatus.Offline(disconnect.reason(), true));

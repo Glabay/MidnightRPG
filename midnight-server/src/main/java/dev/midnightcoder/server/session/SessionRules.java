@@ -6,6 +6,7 @@ import dev.midnightcoder.server.cache.CacheTransfer;
 import dev.midnightcoder.server.cache.ServerCache;
 import dev.midnightcoder.server.GameData;
 import dev.midnightcoder.server.item.ItemRules;
+import dev.midnightcoder.server.npc.NpcRules;
 import dev.midnightcoder.server.skill.SkillRules;
 import dev.midnightcoder.server.world.WorldRules;
 import dev.midnightcoder.shared.net.ClientPacket;
@@ -46,6 +47,7 @@ public final class SessionRules {
     private final WorldRules<Session> world;
     private final ItemRules<Session> items;
     private final SkillRules<Session> skills;
+    private final NpcRules<Session> npcs;
 
     public SessionRules(ServerConfig.Timeouts timeouts, ServerCache cache, Accounts accounts, GameData data) {
         this.timeouts = timeouts;
@@ -55,6 +57,7 @@ public final class SessionRules {
         this.world = new WorldRules<>(data.world());
         this.items = new ItemRules<>(data.items(), data.loot(), new Random());
         this.skills = new SkillRules<>(data.experience());
+        this.npcs = new NpcRules<>(data.world(), data.npcSpawns(), data.npcs(), new Random());
     }
 
     public void handle(Session session, ClientPacket packet, long nowNanos) {
@@ -88,6 +91,7 @@ public final class SessionRules {
                 world.presence(session).ifPresent(presence -> items.killed(session, presence, kill));
             case ClientPacket.Logout _ when session.state() == SessionState.IN_GAME -> {
                 world.leave(session);
+                npcs.leave(session);
                 keepProgress(session);
                 logins.logout(session, nowNanos);
             }
@@ -115,6 +119,7 @@ public final class SessionRules {
     /** Lets go of what a closed session held, such as its account and its place in the world. */
     public void forget(Session session) {
         world.leave(session);
+        npcs.leave(session);
         keepProgress(session);
         logins.forget(session);
     }
@@ -136,12 +141,17 @@ public final class SessionRules {
         skills.leave(session).ifPresent(owned -> accounts.saveSkills(owned.accountId(), owned.skills().stored()));
     }
 
-    /** Steps every walking player on by a tile, then moves their items on and tells them what changed. */
+    /**
+     * Steps every walking player and NPC on by a tile, then moves the players' items on and tells them what
+     * changed.
+     */
     public void tick() {
         world.tick();
+        npcs.tick(world.occupiedRegions());
         items.tick(world::presence);
         items.sync(world::presence, Session::send);
         skills.sync(Session::send);
+        world.forEachPlaced((session, presence) -> npcs.sync(session, presence, Session::send));
     }
 
     /** Tells each player in the world where they and those around them stand, if that changed. */
