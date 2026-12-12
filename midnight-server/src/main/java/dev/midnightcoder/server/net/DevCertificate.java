@@ -1,0 +1,83 @@
+package dev.midnightcoder.server.net;
+
+import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.asn1.x509.Extension;
+import org.bouncycastle.asn1.x509.GeneralName;
+import org.bouncycastle.asn1.x509.GeneralNames;
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
+import org.bouncycastle.openssl.jcajce.JcaPEMWriter;
+import org.bouncycastle.openssl.jcajce.JcaPKCS8Generator;
+import org.bouncycastle.operator.OperatorCreationException;
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.math.BigInteger;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.GeneralSecurityException;
+import java.security.KeyPairGenerator;
+import java.security.spec.ECGenParameterSpec;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Date;
+
+/**
+ * Makes a self-signed certificate for localhost and its key, so the server and a client on the same machine can talk
+ * over TLS during development. The client trusts this one certificate and nothing else.
+ *
+ * @author Glabay | The Midnight Coder
+ * @project MidnightRPG
+ * @social Discord: Glabay
+ * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
+ * @since 2026-12-11
+ */
+public final class DevCertificate {
+    private static final Logger log = LoggerFactory.getLogger(DevCertificate.class);
+    public static final String CERTIFICATE_FILE = "dev-cert.pem";
+    public static final String KEY_FILE = "dev-key.pem";
+    private static final int VALID_DAYS = 365;
+
+    private DevCertificate() {
+    }
+
+    /** Writes the pair into the folder given as the only argument, unless one is already there. */
+    public static void main(String[] args) throws GeneralSecurityException, IOException, OperatorCreationException {
+        if (args.length != 1) {
+            throw new IllegalArgumentException("Usage: DevCertificate <folder>");
+        }
+        var folder = Path.of(args[0]);
+        // Replacing an existing pair would lock out every client that already trusts it.
+        if (Files.exists(folder.resolve(CERTIFICATE_FILE)) || Files.exists(folder.resolve(KEY_FILE))) {
+            log.info("A development certificate is already in {}; delete it to make a new one", folder);
+            return;
+        }
+        write(folder);
+        log.info("Wrote a development certificate and key to {}", folder);
+    }
+
+    public static void write(Path folder) throws GeneralSecurityException, IOException, OperatorCreationException {
+        var generator = KeyPairGenerator.getInstance("EC");
+        generator.initialize(new ECGenParameterSpec("secp256r1"));
+        var keys = generator.generateKeyPair();
+        var name = new X500Name("CN=localhost");
+        var now = Instant.now();
+        var builder = new JcaX509v3CertificateBuilder(name, BigInteger.valueOf(now.toEpochMilli()),
+            Date.from(now.minus(1, ChronoUnit.DAYS)), Date.from(now.plus(VALID_DAYS, ChronoUnit.DAYS)), name, keys.getPublic());
+        builder.addExtension(Extension.subjectAlternativeName, false, new GeneralNames(new GeneralName[]{
+            new GeneralName(GeneralName.dNSName, "localhost"),
+            new GeneralName(GeneralName.iPAddress, "127.0.0.1")}));
+        var signer = new JcaContentSignerBuilder("SHA256withECDSA").build(keys.getPrivate());
+        var certificate = new JcaX509CertificateConverter().getCertificate(builder.build(signer));
+
+        Files.createDirectories(folder);
+        try (var writer = new JcaPEMWriter(Files.newBufferedWriter(folder.resolve(CERTIFICATE_FILE)))) {
+            writer.writeObject(certificate);
+        }
+        try (var writer = new JcaPEMWriter(Files.newBufferedWriter(folder.resolve(KEY_FILE)))) {
+            writer.writeObject(new JcaPKCS8Generator(keys.getPrivate(), null));
+        }
+    }
+}

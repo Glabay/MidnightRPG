@@ -1,0 +1,81 @@
+package dev.midnightcoder.server;
+
+import dev.midnightcoder.server.net.ServerChannels;
+import dev.midnightcoder.server.session.GameLoop;
+import dev.midnightcoder.server.session.SessionRules;
+import io.netty.bootstrap.ServerBootstrap;
+import io.netty.channel.Channel;
+import io.netty.channel.EventLoopGroup;
+import io.netty.channel.MultiThreadIoEventLoopGroup;
+import io.netty.channel.nio.NioIoHandler;
+import io.netty.channel.socket.nio.NioServerSocketChannel;
+
+import java.util.concurrent.TimeUnit;
+import javax.net.ssl.SSLException;
+import java.net.InetSocketAddress;
+
+/**
+ * The running server: Netty accepting connections on one thread and reading them on a few more, and the game loop.
+ *
+ * @author Glabay | The Midnight Coder
+ * @project MidnightRPG
+ * @social Discord: Glabay
+ * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
+ * @since 2026-12-11
+ */
+public final class GameServer implements AutoCloseable {
+    private static final long SHUTDOWN_QUIET_MILLIS = 100;
+    private static final long SHUTDOWN_TIMEOUT_MILLIS = 5000;
+
+    private final EventLoopGroup acceptor;
+    private final EventLoopGroup workers;
+    private final GameLoop loop;
+    private final Channel channel;
+
+    private GameServer(EventLoopGroup acceptor, EventLoopGroup workers, GameLoop loop, Channel channel) {
+        this.acceptor = acceptor;
+        this.workers = workers;
+        this.loop = loop;
+        this.channel = channel;
+    }
+
+    /** Starts the game loop and listens for clients, returning once the port is bound. */
+    public static GameServer start(ServerConfig config) throws SSLException, InterruptedException {
+        var loop = new GameLoop(new SessionRules(config));
+        var channels = new ServerChannels(config, loop);
+        var acceptor = new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory());
+        var workers = new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory());
+        try {
+            var channel = new ServerBootstrap()
+                .group(acceptor, workers)
+                .channel(NioServerSocketChannel.class)
+                .childHandler(channels)
+                .bind(config.host(), config.port())
+                .sync()
+                .channel();
+            loop.start();
+            return new GameServer(acceptor, workers, loop, channel);
+        } catch (InterruptedException | RuntimeException e) {
+            acceptor.shutdownGracefully();
+            workers.shutdownGracefully();
+            loop.close();
+            throw e;
+        }
+    }
+
+    public int port() {
+        return ((InetSocketAddress) channel.localAddress()).getPort();
+    }
+
+    public int sessionCount() {
+        return loop.sessionCount();
+    }
+
+    @Override
+    public void close() {
+        channel.close().syncUninterruptibly();
+        workers.shutdownGracefully(SHUTDOWN_QUIET_MILLIS, SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).syncUninterruptibly();
+        acceptor.shutdownGracefully(SHUTDOWN_QUIET_MILLIS, SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).syncUninterruptibly();
+        loop.close();
+    }
+}
