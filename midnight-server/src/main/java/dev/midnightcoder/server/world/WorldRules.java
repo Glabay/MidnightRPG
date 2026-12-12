@@ -32,12 +32,24 @@ import java.util.function.BiConsumer;
 public final class WorldRules<K> {
     private static final Logger log = LoggerFactory.getLogger(WorldRules.class);
 
+    /** A rule a player's step must keep besides the collision map, such as the tutorial's locked areas. */
+    @FunctionalInterface
+    public interface StepRule<K> {
+        boolean allows(K key, ServerRegion region, TilePoint from, TilePoint to);
+    }
+
     private final ServerWorld world;
+    private final StepRule<K> stepRule;
     private final Map<K, Presence> players = new LinkedHashMap<>();
     private int nextIndex = 1;
 
     public WorldRules(ServerWorld world) {
+        this(world, (_, _, _, _) -> true);
+    }
+
+    public WorldRules(ServerWorld world, StepRule<K> stepRule) {
         this.world = world;
+        this.stepRule = stepRule;
     }
 
     /** Adds a player who has just logged in; nobody sees them until the game places them. */
@@ -101,13 +113,14 @@ public final class WorldRules<K> {
 
     /** Steps every walking player one tile, then carries those who stopped on a region's edge across it. */
     public void tick() {
-        for (var presence : players.values()) {
+        for (var entry : players.entrySet()) {
+            var presence = entry.getValue();
             if (!presence.isPlaced()) {
                 continue;
             }
             var next = presence.nextStep();
             if (next != null) {
-                step(presence, next);
+                step(entry.getKey(), presence, next);
             }
             if (!presence.isWalking()) {
                 world.crossingFrom(presence.region(), presence.tile())
@@ -116,9 +129,10 @@ public final class WorldRules<K> {
         }
     }
 
-    private static void step(Presence presence, TilePoint next) {
+    private void step(K key, Presence presence, TilePoint next) {
         var tile = presence.tile();
-        if (presence.region().collision().canStep(tile.x(), tile.y(), next.x(), next.y())) {
+        if (presence.region().collision().canStep(tile.x(), tile.y(), next.x(), next.y())
+            && stepRule.allows(key, presence.region(), tile, next)) {
             presence.stepTo(next);
         } else {
             log.debug("Stopped {} at {}: can't step to {}", presence.username(), tile, next);

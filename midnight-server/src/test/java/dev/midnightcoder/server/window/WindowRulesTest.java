@@ -76,6 +76,7 @@ class WindowRulesTest {
         rules.npcOption("alice", new ClientPacket.NpcOption(index(BANKER), "Bank"));
         tick();
         assertEquals(ServerPacket.WindowKind.BANK, opened("alice").kind());
+        assertEquals(List.of("alice"), players.banksOpened);
 
         var backpack = players.items.get("alice").backpack();
         var coins = backpack.count(ItemId.COINS);
@@ -200,6 +201,7 @@ class WindowRulesTest {
     private static final class FakePlayers implements WindowRules.Players<String> {
         private WorldRules<String> places;
         private final Map<String, PlayerItems> items = new HashMap<>();
+        private final List<String> banksOpened = new ArrayList<>();
 
         @Override
         public Optional<Presence> presence(String key) {
@@ -209,6 +211,11 @@ class WindowRulesTest {
         @Override
         public Optional<PlayerItems> items(String key) {
             return Optional.ofNullable(items.get(key));
+        }
+
+        @Override
+        public void bankOpened(String key) {
+            banksOpened.add(key);
         }
     }
 }

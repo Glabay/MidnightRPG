@@ -2,6 +2,7 @@ package dev.midnightcoder.server.account;
 
 import dev.midnightcoder.server.item.StoredItem;
 import dev.midnightcoder.server.skill.StoredSkill;
+import dev.midnightcoder.server.tutorial.StoredTutorial;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -11,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -66,7 +68,7 @@ public final class Accounts implements AutoCloseable {
                     .<LoginOutcome>map(account -> {
                         log.info("Registered {}", account);
                         return new LoginOutcome.LoggedIn(account.id(), account.username(), true, new byte[0], List.of(), List.of(),
-                            OptionalInt.empty());
+                            OptionalInt.empty(), Optional.empty());
                     })
                     .orElseGet(() -> new LoginOutcome.Refused("That username is taken."));
             } catch (SQLException e) {
@@ -92,8 +94,10 @@ public final class Accounts implements AutoCloseable {
                     return new LoginOutcome.Refused("This account has been banned.");
                 }
                 store.recordLogin(account.id());
-                return new LoginOutcome.LoggedIn(account.id(), account.username(), false, store.loadSave(account.id()),
-                    store.loadItems(account.id()), store.loadSkills(account.id()), store.loadHealth(account.id()));
+                var save = store.loadSave(account.id());
+                return new LoginOutcome.LoggedIn(account.id(), account.username(), false, save,
+                    store.loadItems(account.id()), store.loadSkills(account.id()), store.loadHealth(account.id()),
+                    tutorial(account.id(), save));
             } catch (SQLException e) {
                 log.error("Couldn't check a login", e);
                 return new LoginOutcome.Refused(FAILED);
@@ -140,6 +144,31 @@ public final class Accounts implements AutoCloseable {
         }, thread);
     }
 
+    /** @return the tutorial progress the server keeps, or else the one in the account's save, kept from now on */
+    private Optional<StoredTutorial> tutorial(long accountId, byte[] save) throws SQLException {
+        var kept = store.loadTutorial(accountId);
+        if (kept.isPresent() || save.length == 0) {
+            return kept;
+        }
+        var fromSave = SaveTutorial.read(accountId, save);
+        if (fromSave.isPresent()) {
+            store.storeTutorial(accountId, fromSave.get());
+            log.info("Took the tutorial progress of account {} from its save", accountId);
+        }
+        return fromSave;
+    }
+
+    /** Keeps the account's tutorial progress. */
+    public CompletableFuture<Void> saveTutorial(long accountId, StoredTutorial tutorial) {
+        return CompletableFuture.runAsync(() -> {
+            try {
+                store.storeTutorial(accountId, tutorial);
+            } catch (SQLException e) {
+                log.error("Couldn't store the tutorial of account {}", accountId, e);
+            }
+        }, thread);
+    }
+
     /** Keeps the account's health, as it was when the player left the game. */
     public CompletableFuture<Void> saveHealth(long accountId, int health) {
         return CompletableFuture.runAsync(() -> {
@@ -152,6 +181,12 @@ public final class Accounts implements AutoCloseable {
     }
 
     static boolean looksLikeSave(byte[] data) {
+        return inflate(data).filter(bytes -> bytes.length >= SQLITE_HEADER.length
+            && Arrays.equals(bytes, 0, SQLITE_HEADER.length, SQLITE_HEADER, 0, SQLITE_HEADER.length)).isPresent();
+    }
+
+    /** @return the save unpacked; nothing when it isn't compressed whole or unpacks too large */
+    static Optional<byte[]> inflate(byte[] data) {
         var inflater = new Inflater();
         try {
             inflater.setInput(data);
@@ -160,18 +195,16 @@ public final class Accounts implements AutoCloseable {
             while (!inflater.finished()) {
                 var read = inflater.inflate(buffer);
                 if (read == 0 && (inflater.needsInput() || inflater.needsDictionary())) {
-                    return false;
+                    return Optional.empty();
                 }
                 out.write(buffer, 0, read);
                 if (out.size() > MAX_SAVE_INFLATED_BYTES) {
-                    return false;
+                    return Optional.empty();
                 }
             }
-            var bytes = out.toByteArray();
-            return bytes.length >= SQLITE_HEADER.length
-                && Arrays.equals(bytes, 0, SQLITE_HEADER.length, SQLITE_HEADER, 0, SQLITE_HEADER.length);
+            return Optional.of(out.toByteArray());
         } catch (DataFormatException e) {
-            return false;
+            return Optional.empty();
         } finally {
             inflater.end();
         }

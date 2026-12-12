@@ -3,6 +3,7 @@ package dev.midnightcoder.shared.net;
 import dev.midnightcoder.shared.inventory.ContainerKind;
 import dev.midnightcoder.shared.inventory.SlotContents;
 import dev.midnightcoder.shared.shop.Shop;
+import dev.midnightcoder.shared.tutorial.TutorialStep;
 import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.shared.world.TilePoint;
 import io.netty.buffer.ByteBuf;
@@ -290,6 +291,10 @@ public sealed interface ServerPacket {
     record StockLine(int itemId, int amount, int baseAmount) {
     }
 
+    /** Where the player is in the tutorial, sent when they enter the game and whenever it moves on. */
+    record TutorialUpdate(TutorialStep step, boolean briefed, boolean complete) implements ServerPacket {
+    }
+
     /** A line for the chat box, such as why something can't be done. */
     record GameMessage(String text) implements ServerPacket {
     }
@@ -495,7 +500,14 @@ public sealed interface ServerPacket {
                 buf.writeInt(line.baseAmount());
             }),
             in -> new ShopStock(Bytes.readList(in, Shop.CAPACITY,
-                buf -> new StockLine(buf.readInt(), buf.readInt(), buf.readInt()))))
+                buf -> new StockLine(buf.readInt(), buf.readInt(), buf.readInt())))),
+        new PacketCodec<>(26, TutorialUpdate.class,
+            (packet, out) -> {
+                Bytes.writeEnum(out, packet.step());
+                out.writeBoolean(packet.briefed());
+                out.writeBoolean(packet.complete());
+            },
+            in -> new TutorialUpdate(Bytes.readEnum(in, TutorialStep.class), in.readBoolean(), in.readBoolean()))
     );
 
     private static void writeSlot(ByteBuf out, SlotContents slot) {

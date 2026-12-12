@@ -46,6 +46,9 @@ public final class WindowRules<K> {
         Optional<Presence> presence(K key);
 
         Optional<PlayerItems> items(K key);
+
+        /** The player's bank just opened. */
+        void bankOpened(K key);
     }
 
     /** An open window: the bank when {@code shop} is empty. */
@@ -182,7 +185,7 @@ public final class WindowRules<K> {
             if (viewer.pending != null && presence.isPresent() && !presence.get().isWalking()) {
                 var option = viewer.pending;
                 viewer.pending = null;
-                open(viewer, presence.get(), option);
+                open(key, viewer, presence.get(), option);
             }
             if (viewer.open != null && !nearby(viewer.open.npc(), presence)) {
                 viewer.shut();
@@ -191,7 +194,7 @@ public final class WindowRules<K> {
         });
     }
 
-    private void open(Viewer viewer, Presence presence, ClientPacket.NpcOption option) {
+    private void open(K key, Viewer viewer, Presence presence, ClientPacket.NpcOption option) {
         var npc = npcs.alive(presence.region(), option.npcIndex()).filter(found -> hasAction(found, option.option()));
         if (npc.isEmpty()) {
             viewer.say(NOTHING_HAPPENS);
@@ -203,8 +206,11 @@ public final class WindowRules<K> {
         }
         var index = npc.get().index();
         switch (option.option().strip().toLowerCase(Locale.ROOT)) {
-            case "bank" -> viewer.show(new Open(npc.get(), Optional.empty()),
-                new ServerPacket.WindowOpened(ServerPacket.WindowKind.BANK, index, "", false));
+            case "bank" -> {
+                viewer.show(new Open(npc.get(), Optional.empty()),
+                    new ServerPacket.WindowOpened(ServerPacket.WindowKind.BANK, index, "", false));
+                players.bankOpened(key);
+            }
             case "trade" -> shops.forNpc(npc.get().npcId()).ifPresentOrElse(
                 shop -> viewer.show(new Open(npc.get(), Optional.of(shop)), new ServerPacket.WindowOpened(
                     ServerPacket.WindowKind.SHOP, index, shop.getDefinition().getName(), shop.getDefinition().isGeneralStore())),

@@ -7,6 +7,7 @@ import dev.midnightcoder.shared.combat.CombatStyle;
 import dev.midnightcoder.shared.item.ItemAmount;
 import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.shared.world.TilePoint;
+import dev.midnightcoder.shared.tutorial.TutorialStep;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -118,6 +119,7 @@ class PacketCodecsTest {
             new ServerPacket.WindowOpened(ServerPacket.WindowKind.SHOP, 9, "Highmoor Général Store", true),
             new ServerPacket.WindowOpened(ServerPacket.WindowKind.BANK, 4, "", false),
             new ServerPacket.WindowClosed(),
+            new ServerPacket.TutorialUpdate(TutorialStep.CATCH_FISH, true, false),
             new ServerPacket.ShopStock(List.of(new ServerPacket.StockLine(0, 10, 10), new ServerPacket.StockLine(29, 3, 0))));
     }
 

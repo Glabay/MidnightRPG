@@ -2,6 +2,8 @@ package dev.midnightcoder.server.account;
 
 import dev.midnightcoder.server.item.StoredItem;
 import dev.midnightcoder.server.skill.StoredSkill;
+import dev.midnightcoder.server.tutorial.StoredTutorial;
+import dev.midnightcoder.shared.tutorial.TutorialStep;
 import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.shared.inventory.ContainerKind;
 
@@ -13,8 +15,11 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.DriverManager;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.zip.Deflater;
 
@@ -123,6 +128,33 @@ class AccountsTest {
         accounts.save(registered.accountId(), new byte[]{1, 2, 3}).join();
         var loggedIn = (LoginOutcome.LoggedIn) accounts.login("Zezima", "correct horse").join();
         assertArrayEquals(save, loggedIn.save(), "something that isn't a save doesn't replace one");
+    }
+
+    @Test
+    @DisplayName("tutorial progress is first taken from the save, then kept by the server, which wins from then on")
+    void tutorial() throws Exception {
+        var registered = (LoginOutcome.LoggedIn) accounts.register("Zezima", "correct horse").join();
+        assertEquals(Optional.empty(), registered.tutorial());
+        accounts.save(registered.accountId(), tutorialSave(TutorialStep.CATCH_FISH)).join();
+
+        var fromSave = new StoredTutorial(TutorialStep.CATCH_FISH, true, false);
+        assertEquals(Optional.of(fromSave), ((LoginOutcome.LoggedIn) accounts.login("Zezima", "correct horse").join()).tutorial());
+        assertEquals(Optional.of(fromSave), store.loadTutorial(registered.accountId()));
+
+        var kept = new StoredTutorial(TutorialStep.COOK_FISH, false, false);
+        accounts.saveTutorial(registered.accountId(), kept).join();
+        assertEquals(Optional.of(kept), ((LoginOutcome.LoggedIn) accounts.login("Zezima", "correct horse").join()).tutorial());
+    }
+
+    /** A compressed save, as the game makes them, whose tutorial is on the step, briefed. */
+    private byte[] tutorialSave(TutorialStep step) throws Exception {
+        var file = folder.resolve("player.db");
+        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + file);
+             var statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE tutorial (id INT PRIMARY KEY, step TEXT, briefed INT, complete INT)");
+            statement.execute("INSERT INTO tutorial VALUES (1, '%s', 1, 0)".formatted(step.name()));
+        }
+        return deflate(Files.readAllBytes(file));
     }
 
     @Test

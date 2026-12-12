@@ -2,8 +2,10 @@ package dev.midnightcoder.server.account;
 
 import dev.midnightcoder.server.item.StoredItem;
 import dev.midnightcoder.server.skill.StoredSkill;
+import dev.midnightcoder.server.tutorial.StoredTutorial;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
 
 /**
@@ -23,9 +25,10 @@ public sealed interface LoginOutcome {
      * @param items  what the account carries, wears and banks; none for a new account
      * @param skills the account's experience in each skill; none for a new account
      * @param health the account's health when it last left the game; empty if it never did
+     * @param tutorial the account's tutorial progress; empty for one that hasn't started it
      */
     record LoggedIn(long accountId, String username, boolean newAccount, byte[] save, List<StoredItem> items,
-                    List<StoredSkill> skills, OptionalInt health) implements LoginOutcome {
+                    List<StoredSkill> skills, OptionalInt health, Optional<StoredTutorial> tutorial) implements LoginOutcome {
         public LoggedIn {
             items = List.copyOf(items);
             skills = List.copyOf(skills);

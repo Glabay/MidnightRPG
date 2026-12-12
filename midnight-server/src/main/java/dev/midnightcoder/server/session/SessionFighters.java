@@ -5,6 +5,7 @@ import dev.midnightcoder.server.combat.CombatRules;
 import dev.midnightcoder.server.item.ItemRules;
 import dev.midnightcoder.server.npc.ServerNpc;
 import dev.midnightcoder.server.skill.SkillRules;
+import dev.midnightcoder.server.tutorial.TutorialRules;
 import dev.midnightcoder.server.world.Presence;
 import dev.midnightcoder.server.world.WorldRules;
 import dev.midnightcoder.shared.combat.CombatBonuses;
@@ -12,6 +13,7 @@ import dev.midnightcoder.shared.inventory.container.Equipment;
 import dev.midnightcoder.shared.item.EquipmentSlot;
 import dev.midnightcoder.shared.net.ServerPacket;
 import dev.midnightcoder.shared.skill.SkillType;
+import dev.midnightcoder.shared.tutorial.TutorialEvent;
 
 import java.util.List;
 import java.util.Optional;
@@ -25,7 +27,8 @@ import java.util.Optional;
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-12
  */
-record SessionFighters(WorldRules<Session> world, ItemRules<Session> items, SkillRules<Session> skills)
+record SessionFighters(WorldRules<Session> world, ItemRules<Session> items, SkillRules<Session> skills,
+                       TutorialRules<Session> tutorial)
     implements CombatRules.Players<Session> {
 
     @Override
@@ -77,6 +80,7 @@ record SessionFighters(WorldRules<Session> world, ItemRules<Session> items, Skil
     public void killed(Session key, ServerNpc npc) {
         items.loot(key, npc.region(), npc.npcId(), npc.tile());
         key.send(new ServerPacket.Killed(npc.npcId()));
+        tutorial.onEvent(key, new TutorialEvent.Killed(npc.npcId()));
     }
 
     @Override

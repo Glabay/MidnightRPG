@@ -2,8 +2,10 @@ package dev.midnightcoder.server.account;
 
 import dev.midnightcoder.server.item.StoredItem;
 import dev.midnightcoder.server.skill.StoredSkill;
+import dev.midnightcoder.server.tutorial.StoredTutorial;
 import dev.midnightcoder.shared.inventory.ContainerKind;
 import dev.midnightcoder.shared.skill.SkillType;
+import dev.midnightcoder.shared.tutorial.TutorialStep;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -16,6 +18,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -85,6 +88,13 @@ public final class AccountStore implements AutoCloseable {
                 CREATE TABLE IF NOT EXISTS health (
                     account_id INTEGER PRIMARY KEY REFERENCES accounts(id),
                     current INTEGER NOT NULL
+                )""");
+            statement.execute("""
+                CREATE TABLE IF NOT EXISTS tutorial (
+                    account_id INTEGER PRIMARY KEY REFERENCES accounts(id),
+                    step TEXT NOT NULL,
+                    briefed INTEGER NOT NULL,
+                    complete INTEGER NOT NULL
                 )""");
         } catch (SQLException e) {
             connection.close();
@@ -262,6 +272,38 @@ public final class AccountStore implements AutoCloseable {
             "INSERT INTO health (account_id, current) VALUES (?, ?) ON CONFLICT(account_id) DO UPDATE SET current = excluded.current")) {
             upsert.setLong(1, accountId);
             upsert.setInt(2, health);
+            upsert.executeUpdate();
+        }
+    }
+
+    /** @return the account's tutorial progress; empty if the server never kept it */
+    public Optional<StoredTutorial> loadTutorial(long accountId) throws SQLException {
+        try (var select = connection.prepareStatement("SELECT step, briefed, complete FROM tutorial WHERE account_id = ?")) {
+            select.setLong(1, accountId);
+            try (var row = select.executeQuery()) {
+                if (!row.next()) {
+                    return Optional.empty();
+                }
+                var step = row.getString("step");
+                if (Arrays.stream(TutorialStep.values()).noneMatch(known -> known.name().equals(step))) {
+                    log.warn("Account {} has tutorial step '{}', which no longer exists; starting it over", accountId, step);
+                    return Optional.empty();
+                }
+                return Optional.of(new StoredTutorial(TutorialStep.valueOf(step), row.getInt("briefed") == 1,
+                    row.getInt("complete") == 1));
+            }
+        }
+    }
+
+    public void storeTutorial(long accountId, StoredTutorial tutorial) throws SQLException {
+        try (var upsert = connection.prepareStatement("""
+            INSERT INTO tutorial (account_id, step, briefed, complete) VALUES (?, ?, ?, ?)
+            ON CONFLICT(account_id) DO UPDATE SET step = excluded.step, briefed = excluded.briefed,
+            complete = excluded.complete""")) {
+            upsert.setLong(1, accountId);
+            upsert.setString(2, tutorial.step().name());
+            upsert.setInt(3, tutorial.briefed() ? 1 : 0);
+            upsert.setInt(4, tutorial.complete() ? 1 : 0);
             upsert.executeUpdate();
         }
     }

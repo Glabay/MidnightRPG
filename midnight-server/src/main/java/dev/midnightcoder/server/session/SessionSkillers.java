@@ -4,10 +4,12 @@ import dev.midnightcoder.server.item.ItemRules;
 import dev.midnightcoder.server.item.PlayerItems;
 import dev.midnightcoder.server.skill.SkillRules;
 import dev.midnightcoder.server.skill.SkillingRules;
+import dev.midnightcoder.server.tutorial.TutorialRules;
 import dev.midnightcoder.server.world.Presence;
 import dev.midnightcoder.server.world.WorldRules;
 import dev.midnightcoder.shared.net.ServerPacket;
 import dev.midnightcoder.shared.skill.SkillType;
+import dev.midnightcoder.shared.tutorial.TutorialEvent;
 
 import java.util.Optional;
 
@@ -20,7 +22,8 @@ import java.util.Optional;
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-12
  */
-record SessionSkillers(WorldRules<Session> world, ItemRules<Session> items, SkillRules<Session> skills)
+record SessionSkillers(WorldRules<Session> world, ItemRules<Session> items, SkillRules<Session> skills,
+                       TutorialRules<Session> tutorial)
     implements SkillingRules.Players<Session> {
 
     @Override
@@ -51,5 +54,10 @@ record SessionSkillers(WorldRules<Session> world, ItemRules<Session> items, Skil
     @Override
     public void done(Session key, ServerPacket.SkillDone done) {
         key.send(done);
+        tutorial.onEvent(key, switch (done.kind()) {
+            case GATHERED -> new TutorialEvent.Gathered(done.itemId());
+            case MADE -> new TutorialEvent.Made(done.itemId());
+            case FIRE_LIT -> new TutorialEvent.FireLit();
+        });
     }
 }

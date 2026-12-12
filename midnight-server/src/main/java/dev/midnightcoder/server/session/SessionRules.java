@@ -11,6 +11,7 @@ import dev.midnightcoder.server.npc.NpcRules;
 import dev.midnightcoder.server.object.ObjectRules;
 import dev.midnightcoder.server.skill.SkillRules;
 import dev.midnightcoder.server.skill.SkillingRules;
+import dev.midnightcoder.server.tutorial.TutorialRules;
 import dev.midnightcoder.server.window.WindowRules;
 import dev.midnightcoder.server.world.WorldRules;
 import dev.midnightcoder.shared.net.ClientPacket;
@@ -56,21 +57,24 @@ public final class SessionRules {
     private final ObjectRules<Session> objects;
     private final SkillingRules<Session> skilling;
     private final WindowRules<Session> windows;
+    private final TutorialRules<Session> tutorial;
 
     public SessionRules(ServerConfig.Timeouts timeouts, ServerCache cache, Accounts accounts, GameData data) {
         this.timeouts = timeouts;
         this.cache = cache;
         this.accounts = accounts;
         this.logins = new LoginRules(accounts);
-        this.world = new WorldRules<>(data.world());
+        this.tutorial = new TutorialRules<>(accounts::saveTutorial);
+        this.world = new WorldRules<>(data.world(),
+            (session, region, from, to) -> tutorial.allowsStep(session, region.id(), from, to));
         this.items = new ItemRules<>(data.items(), data.loot(), new Random());
         this.skills = new SkillRules<>();
         this.npcs = new NpcRules<>(data.world(), data.npcSpawns(), data.npcs(), new Random());
-        this.combat = new CombatRules<>(npcs, data.combat(), new SessionFighters(world, items, skills), new Random());
+        this.combat = new CombatRules<>(npcs, data.combat(), new SessionFighters(world, items, skills, tutorial), new Random());
         this.objects = new ObjectRules<>(data.world());
         this.skilling = new SkillingRules<>(data.skilling(), data.items(), objects,
-            new SessionSkillers(world, items, skills), new Random());
-        this.windows = new WindowRules<>(npcs, data.shops(), new SessionTraders(world, items));
+            new SessionSkillers(world, items, skills, tutorial), new Random());
+        this.windows = new WindowRules<>(npcs, data.shops(), new SessionTraders(world, items, tutorial));
     }
 
     public void handle(Session session, ClientPacket packet, long nowNanos) {
@@ -157,6 +161,7 @@ public final class SessionRules {
                 items.enter(session, account.accountId(), account.newAccount(), account.items());
                 skills.enter(session, account.accountId(), account.newAccount(), account.skills());
                 combat.enter(session, account.health());
+                tutorial.enter(session, account.accountId(), account.tutorial());
             });
         }
     }
@@ -171,6 +176,7 @@ public final class SessionRules {
     private void leaveWorld(Session session) {
         skilling.stop(session);
         windows.leave(session);
+        tutorial.leave(session);
         world.leave(session);
         npcs.leave(session);
         objects.leave(session);
@@ -210,6 +216,7 @@ public final class SessionRules {
         items.sync(world::presence, Session::send);
         skills.sync(Session::send);
         windows.sync(Session::send);
+        tutorial.sync(Session::send);
         world.forEachPlaced((session, presence) -> {
             npcs.sync(session, presence, Session::send);
             objects.sync(session, presence, Session::send);
