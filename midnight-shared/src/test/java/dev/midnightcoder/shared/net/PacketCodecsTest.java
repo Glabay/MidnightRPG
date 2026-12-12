@@ -43,7 +43,9 @@ class PacketCodecsTest {
     }
 
     static List<ClientPacket> clientPackets() {
-        return List.of(new ClientPacket.Handshake(Protocol.VERSION, "dev-ü"), new ClientPacket.Heartbeat());
+        var tables = List.of(new TableChecksum("items", 0xFFFF_FFFFL, 75), new TableChecksum("maps", 7, 0));
+        return List.of(new ClientPacket.Handshake(Protocol.VERSION, "dev-ü"), new ClientPacket.Heartbeat(),
+            new ClientPacket.CacheCheck(tables), new ClientPacket.CacheCheck(List.of()), new ClientPacket.CacheVerified(tables));
     }
 
     static List<ServerPacket> serverPackets() {
@@ -51,7 +53,11 @@ class PacketCodecsTest {
             new ServerPacket.HandshakeAccepted(),
             new ServerPacket.HandshakeRejected(3, "Your game is out of date."),
             new ServerPacket.Heartbeat(),
-            new ServerPacket.Disconnect("Timed out"));
+            new ServerPacket.Disconnect("Timed out"),
+            new ServerPacket.CacheUpdatePlan(List.of("items", "maps"), List.of("old"), 123_456_789L),
+            new ServerPacket.CacheChunk("audio", false, new byte[ServerPacket.MAX_CHUNK_BYTES]),
+            new ServerPacket.CacheChunk("items", true, new byte[]{1, 2, 3}),
+            new ServerPacket.CacheReady());
     }
 
     @ParameterizedTest
@@ -130,6 +136,14 @@ class PacketCodecsTest {
         PacketCodecs.install(channel.pipeline(), registry, registry, String.class);
         assertThrows(EncoderException.class, () -> channel.writeOutbound("huge"));
         channel.finishAndReleaseAll();
+    }
+
+    @Test
+    @DisplayName("a chunk claiming more bytes than the limit is refused")
+    void oversizedChunk() {
+        var payload = Unpooled.buffer().writeByte(6).writeShort(1).writeByte('a').writeBoolean(true)
+            .writeInt(ServerPacket.MAX_CHUNK_BYTES + 1).writeZero(ServerPacket.MAX_CHUNK_BYTES + 1);
+        assertThrows(DecoderException.class, () -> client.writeInbound(lengthPrefixed(payload)));
     }
 
     @Test

@@ -1,5 +1,9 @@
 package dev.midnightcoder.shared.net;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+
 /**
  * What the server may send the client.
  *
@@ -11,6 +15,8 @@ package dev.midnightcoder.shared.net;
  */
 public sealed interface ServerPacket {
     int MAX_REASON_BYTES = 512;
+    /** The most of a table one chunk carries; the frame limit leaves room for the rest of the packet. */
+    int MAX_CHUNK_BYTES = 64 * 1024;
 
     /** The client speaks this server's protocol; the connection moves on to checking the cache. */
     record HandshakeAccepted() implements ServerPacket {
@@ -22,6 +28,42 @@ public sealed interface ServerPacket {
 
     /** Sent when the server has had nothing else to say for a while, so the client knows it's still there. */
     record Heartbeat() implements ServerPacket {
+    }
+
+    /**
+     * The cache tables the client is about to be sent, which replace its own, and the ones it should drop.
+     *
+     * @param totalBytes the size of all the chunks to come, for showing progress
+     */
+    record CacheUpdatePlan(List<String> replace, List<String> drop, long totalBytes) implements ServerPacket {
+        public CacheUpdatePlan {
+            replace = List.copyOf(replace);
+            drop = List.copyOf(drop);
+        }
+    }
+
+    /** The next part of one table's encoded bytes; the last part says so. Tables arrive one after another. */
+    record CacheChunk(String table, boolean last, byte[] data) implements ServerPacket {
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof CacheChunk(var otherTable, var otherLast, var otherData)
+                && table.equals(otherTable) && last == otherLast && Arrays.equals(data, otherData);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(table, last, Arrays.hashCode(data));
+        }
+
+        @Override
+        public String toString() {
+            return "CacheChunk[table=%s, last=%s, %d bytes]".formatted(table, last, data.length);
+        }
+    }
+
+    /** The client's cache matches the server's, so it can load it and move on to logging in. */
+    record CacheReady() implements ServerPacket {
     }
 
     /** The server is closing the connection, for a reason to show the player. */
@@ -39,6 +81,25 @@ public sealed interface ServerPacket {
         PacketCodec.empty(3, Heartbeat.class, new Heartbeat()),
         new PacketCodec<>(4, Disconnect.class,
             (packet, out) -> Bytes.writeString(out, packet.reason(), MAX_REASON_BYTES),
-            in -> new Disconnect(Bytes.readString(in, MAX_REASON_BYTES)))
+            in -> new Disconnect(Bytes.readString(in, MAX_REASON_BYTES))),
+        new PacketCodec<>(5, CacheUpdatePlan.class,
+            (packet, out) -> {
+                Bytes.writeStrings(out, packet.replace(), TableChecksum.MAX_TABLES, TableChecksum.MAX_NAME_BYTES);
+                Bytes.writeStrings(out, packet.drop(), TableChecksum.MAX_TABLES, TableChecksum.MAX_NAME_BYTES);
+                out.writeLong(packet.totalBytes());
+            },
+            in -> new CacheUpdatePlan(
+                Bytes.readStrings(in, TableChecksum.MAX_TABLES, TableChecksum.MAX_NAME_BYTES),
+                Bytes.readStrings(in, TableChecksum.MAX_TABLES, TableChecksum.MAX_NAME_BYTES),
+                in.readLong())),
+        new PacketCodec<>(6, CacheChunk.class,
+            (packet, out) -> {
+                Bytes.writeString(out, packet.table(), TableChecksum.MAX_NAME_BYTES);
+                out.writeBoolean(packet.last());
+                Bytes.writeBytes(out, packet.data(), MAX_CHUNK_BYTES);
+            },
+            in -> new CacheChunk(Bytes.readString(in, TableChecksum.MAX_NAME_BYTES), in.readBoolean(),
+                Bytes.readBytes(in, MAX_CHUNK_BYTES))),
+        PacketCodec.empty(7, CacheReady.class, new CacheReady())
     );
 }
