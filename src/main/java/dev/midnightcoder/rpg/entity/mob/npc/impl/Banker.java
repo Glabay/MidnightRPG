@@ -6,7 +6,7 @@ import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.npc.NpcManager;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.GameContext;
-import dev.midnightcoder.rpg.util.NpcId;
+import dev.midnightcoder.shared.npc.NpcId;
 
 import java.util.Locale;
 

@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.content.tutorial;
+package dev.midnightcoder.shared.tutorial;
 
 /**
  * Something the player did that may complete a tutorial step.

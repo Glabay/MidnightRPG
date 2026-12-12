@@ -8,7 +8,7 @@ import dev.midnightcoder.engine.world.tile.CollisionFlag;
 import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.engine.world.tile.TileType;
 import dev.midnightcoder.rpg.assets.CacheImages;
-import dev.midnightcoder.rpg.util.ObjectId;
+import dev.midnightcoder.shared.world.ObjectId;
 import dev.midnightcoder.rpg.world.tiles.GameObjectTile;
 import dev.midnightcoder.rpg.world.tiles.WorldTile;
 import dev.midnightcoder.rpg.world.tiles.impl.*;

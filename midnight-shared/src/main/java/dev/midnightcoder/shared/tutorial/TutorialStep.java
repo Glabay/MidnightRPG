@@ -1,9 +1,9 @@
-package dev.midnightcoder.rpg.content.tutorial;
+package dev.midnightcoder.shared.tutorial;
 
-import dev.midnightcoder.rpg.content.tutorial.TutorialEvent.*;
+import dev.midnightcoder.shared.tutorial.TutorialEvent.*;
 import dev.midnightcoder.shared.item.ItemId;
-import dev.midnightcoder.rpg.util.NpcId;
-import dev.midnightcoder.rpg.util.ObjectId;
+import dev.midnightcoder.shared.npc.NpcId;
+import dev.midnightcoder.shared.world.ObjectId;
 
 import java.util.Set;
 import java.util.function.Predicate;

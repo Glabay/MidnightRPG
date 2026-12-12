@@ -11,7 +11,7 @@ import dev.midnightcoder.rpg.entity.mob.npc.impl.TownNpc;
 import dev.midnightcoder.rpg.entity.mob.npc.impl.TutorialGuide;
 import dev.midnightcoder.rpg.entity.mob.npc.monster.Monster;
 import dev.midnightcoder.rpg.GameContext;
-import dev.midnightcoder.rpg.util.NpcId;
+import dev.midnightcoder.shared.npc.NpcId;
 
 /**
  * Creates the NPC for a spawn. NPCs with their own behaviour have a class; anyone with a combat level is a

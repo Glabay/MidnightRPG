@@ -16,7 +16,7 @@ import dev.midnightcoder.rpg.content.combat.CombatOptions;
 import dev.midnightcoder.rpg.content.shop.ShopTrading;
 import dev.midnightcoder.rpg.MidnightRPG;
 import dev.midnightcoder.rpg.content.tutorial.Tutorial;
-import dev.midnightcoder.rpg.content.tutorial.TutorialEvent;
+import dev.midnightcoder.shared.tutorial.TutorialEvent;
 import dev.midnightcoder.rpg.entity.combat.PlayerCombat;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.engine.input.keyboard.KeyboardInputManager;

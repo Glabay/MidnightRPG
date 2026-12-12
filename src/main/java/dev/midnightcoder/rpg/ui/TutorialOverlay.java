@@ -5,8 +5,8 @@ import dev.midnightcoder.engine.window.WindowConfig;
 import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.client.scene.ClientScene;
 import dev.midnightcoder.rpg.client.scene.PlayerView;
-import dev.midnightcoder.rpg.content.tutorial.TutorialTarget;
-import dev.midnightcoder.rpg.content.tutorial.TutorialZone;
+import dev.midnightcoder.shared.tutorial.TutorialTarget;
+import dev.midnightcoder.shared.tutorial.TutorialZone;
 
 import java.awt.*;
 import java.awt.geom.AffineTransform;

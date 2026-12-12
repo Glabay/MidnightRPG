@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.content.tutorial;
+package dev.midnightcoder.shared.tutorial;
 
 import java.util.Set;
 

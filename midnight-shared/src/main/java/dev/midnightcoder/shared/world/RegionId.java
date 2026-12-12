@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.util;
+package dev.midnightcoder.shared.world;
 
 /**
  * Ids of regions the game refers to directly. The rest of the world is only in the cache.

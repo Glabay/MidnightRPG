@@ -1,6 +1,6 @@
 package dev.midnightcoder.rpg.content.skills;
 
-import dev.midnightcoder.rpg.content.tutorial.TutorialEvent;
+import dev.midnightcoder.shared.tutorial.TutorialEvent;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.object.GameObject;
 import dev.midnightcoder.shared.skill.SkillType;

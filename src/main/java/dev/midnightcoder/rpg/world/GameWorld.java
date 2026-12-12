@@ -10,14 +10,14 @@ import dev.midnightcoder.shared.shop.Shop;
 import dev.midnightcoder.rpg.content.skills.ResourceRespawns;
 import dev.midnightcoder.rpg.content.skills.firemaking.FireManager;
 import dev.midnightcoder.rpg.content.tutorial.Tutorial;
-import dev.midnightcoder.rpg.content.tutorial.TutorialEvent;
+import dev.midnightcoder.shared.tutorial.TutorialEvent;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.npc.monster.Monster;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.object.GameObject;
 import dev.midnightcoder.shared.item.Item;
 import dev.midnightcoder.shared.item.StarterPack;
-import dev.midnightcoder.rpg.util.RegionId;
+import dev.midnightcoder.shared.world.RegionId;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

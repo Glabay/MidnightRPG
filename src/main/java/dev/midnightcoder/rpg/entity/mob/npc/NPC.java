@@ -1,6 +1,6 @@
 package dev.midnightcoder.rpg.entity.mob.npc;
 
-import dev.midnightcoder.rpg.content.tutorial.TutorialEvent;
+import dev.midnightcoder.shared.tutorial.TutorialEvent;
 import dev.midnightcoder.cache.model.NPCDefinition;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.world.GameMap;

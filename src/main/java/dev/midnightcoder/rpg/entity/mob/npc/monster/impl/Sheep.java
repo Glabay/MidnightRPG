@@ -6,7 +6,7 @@ import dev.midnightcoder.rpg.drop.DropManager;
 import dev.midnightcoder.rpg.entity.mob.npc.NpcManager;
 import dev.midnightcoder.rpg.entity.mob.npc.monster.Monster;
 import dev.midnightcoder.rpg.GameContext;
-import dev.midnightcoder.rpg.util.NpcId;
+import dev.midnightcoder.shared.npc.NpcId;
 
 /**
  * Drops wool, spun into cloth for robes.

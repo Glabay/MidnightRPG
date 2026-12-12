@@ -3,7 +3,7 @@ package dev.midnightcoder.rpg.world;
 import dev.midnightcoder.cache.CacheReader;
 import dev.midnightcoder.rpg.GameServices;
 import dev.midnightcoder.rpg.assets.AssetManager;
-import dev.midnightcoder.rpg.content.tutorial.TutorialStep;
+import dev.midnightcoder.shared.tutorial.TutorialStep;
 import dev.midnightcoder.rpg.dialogue.DialogueManager;
 import dev.midnightcoder.rpg.drop.DropManager;
 import dev.midnightcoder.rpg.entity.combat.projectile.ProjectileManager;

@@ -2,7 +2,7 @@ package dev.midnightcoder.rpg.entity.mob.player;
 
 import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.entity.combat.CombatTimer;
-import dev.midnightcoder.rpg.content.tutorial.TutorialProgress;
+import dev.midnightcoder.shared.tutorial.TutorialProgress;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.rpg.GameServices;

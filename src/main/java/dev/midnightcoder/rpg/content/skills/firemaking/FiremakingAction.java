@@ -1,6 +1,6 @@
 package dev.midnightcoder.rpg.content.skills.firemaking;
 
-import dev.midnightcoder.rpg.content.tutorial.TutorialEvent;
+import dev.midnightcoder.shared.tutorial.TutorialEvent;
 import dev.midnightcoder.cache.model.FireLogDefinition;
 import dev.midnightcoder.cache.model.SkillToolDefinition;
 import dev.midnightcoder.engine.util.Vec2i;

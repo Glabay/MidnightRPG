@@ -1,6 +1,6 @@
 package dev.midnightcoder.rpg.content.skills.gathering;
 
-import dev.midnightcoder.rpg.content.tutorial.TutorialEvent;
+import dev.midnightcoder.shared.tutorial.TutorialEvent;
 import dev.midnightcoder.cache.model.SkillResourceDefinition;
 import dev.midnightcoder.cache.model.SkillToolDefinition;
 import dev.midnightcoder.shared.skill.SkillChecks;

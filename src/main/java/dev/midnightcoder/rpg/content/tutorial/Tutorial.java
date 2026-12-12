@@ -1,13 +1,16 @@
 package dev.midnightcoder.rpg.content.tutorial;
 
+import dev.midnightcoder.shared.tutorial.TutorialStep;
+import dev.midnightcoder.shared.tutorial.TutorialTarget;
+import dev.midnightcoder.shared.tutorial.TutorialEvent;
 import dev.midnightcoder.cache.CacheReader;
 import dev.midnightcoder.rpg.client.ClientEvent;
 import dev.midnightcoder.rpg.dialogue.DialogueManager;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.util.GameTick;
-import dev.midnightcoder.rpg.util.NpcId;
-import dev.midnightcoder.rpg.util.RegionId;
+import dev.midnightcoder.shared.npc.NpcId;
+import dev.midnightcoder.shared.world.RegionId;
 import dev.midnightcoder.rpg.world.Region;
 
 import java.util.Map;

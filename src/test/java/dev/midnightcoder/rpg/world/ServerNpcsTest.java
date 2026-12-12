@@ -14,7 +14,7 @@ import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.net.ConnectionFights;
 import dev.midnightcoder.rpg.net.NpcSync;
 import dev.midnightcoder.rpg.save.SaveManager;
-import dev.midnightcoder.rpg.util.NpcId;
+import dev.midnightcoder.shared.npc.NpcId;
 import dev.midnightcoder.shared.net.ClientPacket;
 import dev.midnightcoder.shared.net.ServerPacket;
 import dev.midnightcoder.shared.world.TilePoint;
