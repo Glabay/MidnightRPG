@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.awt.*;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -78,7 +79,7 @@ public class ContextMenu extends UIPanel {
     }
 
     public void init() {
-        width = Math.max((String.valueOf(title).length() * 12), 75);
+        width = fittingWidth();
         height = Math.max(80, menuOpts.length * 32);
 
         if (!menuOptions.isEmpty()) menuOptions.clear();
@@ -90,6 +91,23 @@ public class ContextMenu extends UIPanel {
 
                 menuOptions.add(new ContextOption(selectedEntity, i, width, new Vec2i(position.getX(), position.getY() + 50 + (26 * (i - 1))), menuOpts[i]));
             }
+        }
+    }
+
+    /** @return wide enough for the title and every option as they are drawn, and never narrower than 75 */
+    private int fittingWidth() {
+        var graphics = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
+        try {
+            var widest = graphics.getFontMetrics(menuFont).stringWidth(title != null ? title : "Choose") + 16;
+            var options = graphics.getFontMetrics(ContextOption.OPTION_FONT);
+            for (var option : menuOpts) {
+                if (option != null && !option.isBlank()) {
+                    widest = Math.max(widest, options.stringWidth(option) + 12);
+                }
+            }
+            return Math.max(widest, 75);
+        } finally {
+            graphics.dispose();
         }
     }
 

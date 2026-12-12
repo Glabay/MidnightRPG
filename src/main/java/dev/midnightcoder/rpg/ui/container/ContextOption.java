@@ -20,6 +20,8 @@ import java.awt.event.MouseEvent;
 public class ContextOption extends Rectangle {
     private static final Logger logger = org.slf4j.LoggerFactory.getLogger(ContextOption.class);
     private final Vec2i position;
+    /** The font every option is drawn in, which the menu measures to fit them all. */
+    public static final Font OPTION_FONT = new Font("Arial", Font.BOLD, 14);
     private final Font optionFont;
     private final String text;
     private final int width;
@@ -36,7 +38,7 @@ public class ContextOption extends Rectangle {
         this.index = index;
         this.selectedEntity = selectedEntity;
         setBounds(position.getX(), position.getY(), width, 18);
-        optionFont = new Font("Arial", Font.BOLD, 14);
+        optionFont = OPTION_FONT;
     }
 
     public void update(UIPanel panel) {
