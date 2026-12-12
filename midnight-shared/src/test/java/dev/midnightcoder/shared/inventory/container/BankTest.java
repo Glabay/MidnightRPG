@@ -34,6 +34,21 @@ class BankTest {
     }
 
     @Test
+    @DisplayName("removes no more than it holds, and closes up a stack that runs out")
+    void removes() {
+        var bank = new Bank();
+        bank.add(LOGS, 5);
+        bank.add(FEATHER, 3);
+        assertFalse(bank.remove(10, 6));
+        assertFalse(bank.remove(99, 1));
+        assertTrue(bank.remove(10, 2));
+        assertEquals(3, bank.count(10));
+        assertTrue(bank.remove(10, 3));
+        assertEquals(1, bank.size());
+        assertEquals(41, bank.getItem(0).getId());
+    }
+
+    @Test
     @DisplayName("items that take a backpack slot each share one stack in the bank")
     void stacksEverything() {
         var bank = new Bank();

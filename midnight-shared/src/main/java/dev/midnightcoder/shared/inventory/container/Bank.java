@@ -110,6 +110,22 @@ public class Bank {
         return true;
     }
 
+    /**
+     * Takes some of a stack out of the bank, closing up its slot if none is left.
+     *
+     * @return false, leaving the bank unchanged, when it holds fewer than that
+     */
+    public boolean remove(int itemId, int amount) {
+        var slot = findSlot(itemId);
+        if (amount <= 0 || slot < 0 || items.get(slot).getQuantity() < amount) {
+            return false;
+        }
+        if (items.get(slot).decrease(amount) <= 0) {
+            items.remove(slot);
+        }
+        return true;
+    }
+
     public void clear() {
         items.clear();
     }
