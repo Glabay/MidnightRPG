@@ -32,7 +32,9 @@ import dev.midnightcoder.rpg.net.ConnectionItems;
 import dev.midnightcoder.rpg.net.ItemSync;
 import dev.midnightcoder.rpg.net.MovementSync;
 import dev.midnightcoder.rpg.net.PlayerContainers;
+import dev.midnightcoder.rpg.net.PlayerExperience;
 import dev.midnightcoder.rpg.net.ServerConnection;
+import dev.midnightcoder.rpg.net.SkillSync;
 import dev.midnightcoder.shared.net.ServerPacket;
 import dev.midnightcoder.rpg.scene.GameStartMode;
 import dev.midnightcoder.rpg.ui.MobOverlays;
@@ -68,6 +70,7 @@ public class GameScreen extends Scene {
     private final ServerConnection connection;
     private final MovementSync movement;
     private final ItemSync items;
+    private final SkillSync skills;
     private PlayerContainers playerContainers;
 
     private GameWorld gameWorld;
@@ -115,6 +118,7 @@ public class GameScreen extends Scene {
         this.connection = connection;
         this.movement = new MovementSync(connection::move);
         this.items = new ItemSync(connection::requestItems);
+        this.skills = new SkillSync(connection::requestItems);
     }
 
     @Override
@@ -170,17 +174,19 @@ public class GameScreen extends Scene {
                 new Vec2i(correction.tile().x(), correction.tile().y()))));
     }
 
-    /** Takes in what the server said of the player's items, and claims what the game's own rules changed. */
+    /** Takes in what the server said of the player's items and skills, and claims what the game's own rules changed. */
     private void syncItems() {
         for (var update : connection.takeItemUpdates()) {
             switch (update) {
                 case ServerPacket.ContainerUpdate container -> items.receive(container);
+                case ServerPacket.SkillUpdate skill -> skills.receive(skill);
                 case ServerPacket.GroundItemUpdate ground -> gameServices.groundItemManager().show(ground);
                 case ServerPacket.GameMessage message -> player.sendMessage(message.text());
                 default -> { }
             }
         }
         items.update(playerContainers);
+        skills.update(new PlayerExperience(player));
     }
 
     private void handleEntityClicks() {
