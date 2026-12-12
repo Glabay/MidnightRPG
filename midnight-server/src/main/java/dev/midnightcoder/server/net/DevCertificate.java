@@ -10,6 +10,7 @@ import org.bouncycastle.openssl.jcajce.JcaPEMWriter;
 import org.bouncycastle.openssl.jcajce.JcaPKCS8Generator;
 import org.bouncycastle.operator.OperatorCreationException;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
+import org.bouncycastle.util.IPAddress;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -23,7 +24,9 @@ import java.security.cert.X509Certificate;
 import java.security.spec.ECGenParameterSpec;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 
 /**
  * Makes a self-signed certificate for localhost and its key, so the server and a client on the same machine can talk
@@ -44,10 +47,13 @@ public final class DevCertificate {
     private DevCertificate() {
     }
 
-    /** Writes the pair into the folder given as the only argument, unless one is already there. */
+    /**
+     * Writes the pair into the folder given as the first argument, unless one is already there. Any further arguments
+     * are more names the certificate covers, such as the address friends connect to.
+     */
     public static void main(String[] args) throws GeneralSecurityException, IOException {
-        if (args.length != 1) {
-            throw new IllegalArgumentException("Usage: DevCertificate <folder>");
+        if (args.length < 1) {
+            throw new IllegalArgumentException("Usage: DevCertificate <folder> [host...]");
         }
         var folder = Path.of(args[0]);
         // Replacing an existing pair would lock out every client that already trusts it.
@@ -55,11 +61,18 @@ public final class DevCertificate {
             log.info("A development certificate is already in {}; delete it to make a new one", folder);
             return;
         }
-        write(folder);
-        log.info("Wrote a development certificate and key to {}", folder);
+        var hosts = List.of(args).subList(1, args.length);
+        write(folder, hosts);
+        log.info("Wrote a development certificate and key to {}, for localhost{}", folder,
+            hosts.isEmpty() ? "" : " and " + String.join(", ", hosts));
     }
 
     public static void write(Path folder) throws GeneralSecurityException, IOException {
+        write(folder, List.of());
+    }
+
+    /** Writes a pair for localhost and the hosts given, each an IP address or a DNS name. */
+    public static void write(Path folder, List<String> hosts) throws GeneralSecurityException, IOException {
         var generator = KeyPairGenerator.getInstance("EC");
         generator.initialize(new ECGenParameterSpec("secp256r1"));
         var keys = generator.generateKeyPair();
@@ -67,9 +80,7 @@ public final class DevCertificate {
         var now = Instant.now();
         var builder = new JcaX509v3CertificateBuilder(name, BigInteger.valueOf(now.toEpochMilli()),
             Date.from(now.minus(1, ChronoUnit.DAYS)), Date.from(now.plus(VALID_DAYS, ChronoUnit.DAYS)), name, keys.getPublic());
-        builder.addExtension(Extension.subjectAlternativeName, false, new GeneralNames(new GeneralName[]{
-            new GeneralName(GeneralName.dNSName, "localhost"),
-            new GeneralName(GeneralName.iPAddress, "127.0.0.1")}));
+        builder.addExtension(Extension.subjectAlternativeName, false, new GeneralNames(names(hosts)));
         X509Certificate certificate;
         try {
             var signer = new JcaContentSignerBuilder("SHA256withECDSA").build(keys.getPrivate());
@@ -85,5 +96,16 @@ public final class DevCertificate {
         try (var writer = new JcaPEMWriter(Files.newBufferedWriter(folder.resolve(KEY_FILE)))) {
             writer.writeObject(new JcaPKCS8Generator(keys.getPrivate(), null));
         }
+    }
+
+    private static GeneralName[] names(List<String> hosts) {
+        var names = new ArrayList<GeneralName>();
+        names.add(new GeneralName(GeneralName.dNSName, "localhost"));
+        names.add(new GeneralName(GeneralName.iPAddress, "127.0.0.1"));
+        for (var host : hosts) {
+            var isAddress = IPAddress.isValid(host);
+            names.add(new GeneralName(isAddress ? GeneralName.iPAddress : GeneralName.dNSName, host));
+        }
+        return names.toArray(GeneralName[]::new);
     }
 }

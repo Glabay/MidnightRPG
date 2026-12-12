@@ -21,8 +21,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayOutputStream;
-import javax.net.ssl.SSLException;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -100,13 +100,14 @@ public final class ServerConnection implements AutoCloseable {
 
     public static ServerConnection open(ClientConfig config, ClientPacket.Handshake hello, ClientCache cache) {
         SslContext tls;
-        try {
+        // Read as a stream, so a certificate built into the game's jar works as well as one on disk.
+        try (var certificate = Files.newInputStream(config.trustedCertificate())) {
             tls = SslContextBuilder.forClient()
-                .trustManager(config.trustedCertificate().toFile())
+                .trustManager(certificate)
                 .protocols("TLSv1.3")
                 .endpointIdentificationAlgorithm("HTTPS")
                 .build();
-        } catch (SSLException | IllegalArgumentException e) {
+        } catch (IOException | IllegalArgumentException e) {
             log.warn("Can't load the server's certificate from {}", config.trustedCertificate(), e);
             return offline(cache, "Can't load the server's certificate.");
         }

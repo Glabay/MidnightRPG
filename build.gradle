@@ -41,3 +41,53 @@ test {
     // The world tests load real maps and sprites; no window is opened.
     systemProperty 'java.awt.headless', 'true'
 }
+
+// The game for friends to try: one jar holding the game, its libraries, and the settings for -PserverHost, with the
+// server's certificate. Your address is passed when building and never kept in the repository. Make the certificate
+// cover it first with: gradlew :midnight-server:devCertificate -PserverHost=<address>
+def betaSettings = tasks.register('betaSettings') {
+    description = 'Writes the settings a beta jar connects with, for -PserverHost and -PserverPort.'
+    def serverHost = providers.gradleProperty('serverHost')
+    def serverPort = providers.gradleProperty('serverPort').orElse('43594')
+    def certificate = rootProject.file('config/tls/dev-cert.pem')
+    def folder = layout.buildDirectory.dir('beta-settings/beta')
+    inputs.property('serverHost', serverHost.orElse(''))
+    inputs.property('serverPort', serverPort)
+    outputs.dir(folder)
+    doLast {
+        if (!serverHost.isPresent() || serverHost.get().isBlank()) {
+            throw new GradleException('Give the address friends connect to: gradlew clientJar -PserverHost=<your IP>')
+        }
+        if (!certificate.exists()) {
+            throw new GradleException('Make the certificate first: gradlew :midnight-server:devCertificate -PserverHost=' + serverHost.get())
+        }
+        def out = folder.get().asFile
+        out.mkdirs()
+        new File(out, 'client.properties').text = """\
+# Where the game finds the server. Built into the beta jar; a config/client.properties beside the jar overrides it.
+server.host=${serverHost.get()}
+server.port=${serverPort.get()}
+server.trustedCertificate=server-cert.pem
+"""
+        new File(out, 'server-cert.pem').bytes = certificate.bytes
+    }
+}
+
+tasks.register('clientJar', Jar) {
+    description = 'Builds "Midnight RPG (Beta).jar" in build/beta, set to connect to -PserverHost.'
+    group = 'distribution'
+    archiveFileName = 'Midnight RPG (Beta).jar'
+    destinationDirectory = layout.buildDirectory.dir('beta')
+    manifest {
+        attributes 'Main-Class': 'Main', 'Enable-Native-Access': 'ALL-UNNAMED'
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from sourceSets.main.output
+    from(betaSettings.map { layout.buildDirectory.dir('beta-settings').get() })
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+    // The libraries' signatures and module descriptors don't hold once they share one jar.
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/*.EC', 'module-info.class',
+        'META-INF/versions/*/module-info.class'
+}

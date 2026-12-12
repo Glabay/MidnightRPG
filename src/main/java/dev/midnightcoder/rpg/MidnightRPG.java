@@ -17,6 +17,7 @@ import dev.midnightcoder.rpg.entity.mob.npc.NpcManager;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.item.ItemManager;
 import dev.midnightcoder.rpg.net.ClientCache;
+import dev.midnightcoder.rpg.net.ClientSettingsFile;
 import dev.midnightcoder.rpg.net.ConnectionStatus;
 import dev.midnightcoder.rpg.net.Reconnect;
 import dev.midnightcoder.rpg.net.ServerConnection;
@@ -37,7 +38,6 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.*;
 import java.util.Optional;
@@ -281,11 +281,10 @@ public class MidnightRPG implements Game {
     }
 
     /**
-     * Starts connecting with the settings in {@code config/client.properties}, or the file named by the
-     * {@code midnight.client.config} system property.
+     * Starts connecting with the settings {@link ClientSettingsFile#find()} picks.
      */
     private void connectToServer() {
-        var configFile = Path.of(System.getProperty("midnight.client.config", "config/client.properties"));
+        var configFile = ClientSettingsFile.find();
         var build = Optional.ofNullable(MidnightRPG.class.getPackage().getImplementationVersion()).orElse("dev");
         connection = ServerConnection.open(configFile, new ClientPacket.Handshake(Protocol.VERSION, build), clientCache);
         connectionStartedNanos = System.nanoTime();

@@ -46,11 +46,16 @@ tasks.named('run') {
 }
 
 tasks.register('devCertificate', JavaExec) {
-    description = 'Makes a self-signed certificate and key in config/tls, for running the server and client on this machine.'
+    description = 'Makes a self-signed certificate and key in config/tls for localhost, and for -PserverHost if given.'
     group = 'application'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'dev.midnightcoder.server.net.DevCertificate'
     args rootProject.file('config/tls').absolutePath
+    // The address friends connect to; passed when building, never kept in the repository.
+    def serverHost = providers.gradleProperty('serverHost')
+    if (serverHost.isPresent()) {
+        args serverHost.get()
+    }
 }
 
 test {

@@ -170,6 +170,23 @@ class ServerConnectionTest {
     }
 
     @Test
+    @DisplayName("settings built into a jar are read from inside it, with the certificate beside them")
+    void settingsInsideAJar() throws Exception {
+        var jar = folder.resolve("beta.jar");
+        try (var out = new java.util.zip.ZipOutputStream(Files.newOutputStream(jar))) {
+            out.putNextEntry(new java.util.zip.ZipEntry("beta/client.properties"));
+            out.write("server.host=127.0.0.1\nserver.port=%d\nserver.trustedCertificate=server-cert.pem\n"
+                .formatted(server.port()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            out.putNextEntry(new java.util.zip.ZipEntry("beta/server-cert.pem"));
+            out.write(Files.readAllBytes(certificate));
+        }
+        var settings = ClientSettingsFile.inside(java.net.URI.create("jar:" + jar.toUri() + "!" + ClientSettingsFile.BUILT_IN));
+        connection = ServerConnection.open(settings, CURRENT, cache);
+        assertInstanceOf(ConnectionStatus.Connected.class, await(ConnectionStatus.Connected.class::isInstance));
+        settings.getFileSystem().close();
+    }
+
+    @Test
     @DisplayName("a player registers, saves, logs out and logs back in to the same save on one connection")
     void accounts() {
         connection = ServerConnection.open(config(server.port(), certificate), CURRENT, cache);
