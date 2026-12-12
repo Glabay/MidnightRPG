@@ -93,9 +93,9 @@ public final class TestServers {
                 respawn_ticks INTEGER)""");
             statement.execute("INSERT INTO npcs VALUES (%d, 'Cow', 'Moo.', 1, 1, 2, 'Attack||||Examine', 4, 8, 1, 1, 1, 1, 1, 4, 30)"
                 .formatted(COW));
-            statement.execute("INSERT INTO npcs VALUES (%d, 'Banker', '', 1, 1, 2, 'Talk-to|Bank|||Examine', 4, 8, 1, 1, 1, 1, 1, 4, 30)"
+            statement.execute("INSERT INTO npcs VALUES (%d, 'Banker', '', 1, 1, 0, 'Talk-to|Bank|||Examine', 4, 8, 1, 1, 1, 1, 1, 4, 30)"
                 .formatted(BANKER));
-            statement.execute("INSERT INTO npcs VALUES (%d, 'Shopkeeper', '', 1, 1, 2, 'Talk-to|Trade|||Examine', 4, 8, 1, 1, 1, 1, 1, 4, 30)"
+            statement.execute("INSERT INTO npcs VALUES (%d, 'Shopkeeper', '', 1, 1, 0, 'Talk-to|Trade|||Examine', 4, 8, 1, 1, 1, 1, 1, 4, 30)"
                 .formatted(SHOPKEEPER));
             statement.execute("""
                 CREATE TABLE npc_drops (id INTEGER PRIMARY KEY, npc_id INTEGER, item_id INTEGER, rarity TEXT,
