@@ -56,6 +56,8 @@ public class ChatHUD extends UIPanel {
     private final ChatInput input = new ChatInput();
     private final Map<ChatLog.Channel, UIButton> tabs = new EnumMap<>(ChatLog.Channel.class);
     private final Font font = new Font("Verdana", Font.PLAIN, 13);
+    /** The tabs' own font: the buttons draw with whatever font is set, which another panel may have left large. */
+    private final Font tabFont = new Font("Verdana", Font.PLAIN, 12);
     private ChatLog.Channel shown = ChatLog.Channel.ALL;
     private boolean unread;
 
@@ -164,6 +166,7 @@ public class ChatHUD extends UIPanel {
         var g2d = renderer.getGraphics2D();
         g2d.setColor(BACKGROUND);
         g2d.fillRect(position.getX(), position.getY(), size.getWidth(), size.getHeight());
+        renderer.setFont(tabFont);
         super.render(renderer);
         renderer.setFont(font);
         var lines = shownLines();
