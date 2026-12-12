@@ -2,6 +2,7 @@ package dev.midnightcoder.shared.net;
 
 import dev.midnightcoder.shared.inventory.ContainerKind;
 import dev.midnightcoder.shared.item.EquipmentSlot;
+import dev.midnightcoder.shared.item.ItemAmount;
 import dev.midnightcoder.shared.world.TilePoint;
 import io.netty.buffer.ByteBuf;
 
@@ -139,10 +140,6 @@ public sealed interface ClientPacket {
             removed = List.copyOf(removed);
             added = List.copyOf(added);
         }
-    }
-
-    /** How many of an item. */
-    record ItemAmount(int itemId, int amount) {
     }
 
     /**

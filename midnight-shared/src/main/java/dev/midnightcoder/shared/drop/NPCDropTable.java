@@ -1,6 +1,6 @@
-package dev.midnightcoder.rpg.drop;
+package dev.midnightcoder.shared.drop;
 
-import dev.midnightcoder.shared.item.Item;
+import dev.midnightcoder.shared.item.ItemAmount;
 
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
@@ -131,8 +131,8 @@ public class NPCDropTable {
      * @param random the random instance to use
      * @return the list of rolled items
      */
-    public List<Item> rollDrops(Random random) {
-        var drops = new ArrayList<Item>();
+    public List<ItemAmount> rollDrops(Random random) {
+        var drops = new ArrayList<ItemAmount>();
 
         // 1. Always drops
         var alwaysTable = tables.get(DropRarity.ALWAYS);
@@ -170,7 +170,7 @@ public class NPCDropTable {
         return drops;
     }
 
-    public List<Item> rollDrops() {
+    public List<ItemAmount> rollDrops() {
         return rollDrops(ThreadLocalRandom.current());
     }
 }

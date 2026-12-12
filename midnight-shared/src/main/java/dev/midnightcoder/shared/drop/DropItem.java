@@ -1,6 +1,6 @@
-package dev.midnightcoder.rpg.drop;
+package dev.midnightcoder.shared.drop;
 
-import dev.midnightcoder.shared.item.Item;
+import dev.midnightcoder.shared.item.ItemAmount;
 
 import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
@@ -56,9 +56,9 @@ public class DropItem {
         return minAmount + random.nextInt(maxAmount - minAmount + 1);
     }
 
-    public Item rollItem(Random random) {
-        int amount = rollAmount(random);
-        return Item.of(itemId, amount);
+    /** @return the item and an amount rolled for it; the caller makes the item from its own definitions */
+    public ItemAmount rollItem(Random random) {
+        return new ItemAmount(itemId, rollAmount(random));
     }
 
     public int getWeight() {

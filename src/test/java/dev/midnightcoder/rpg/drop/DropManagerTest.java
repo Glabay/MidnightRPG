@@ -1,5 +1,6 @@
 package dev.midnightcoder.rpg.drop;
 
+import dev.midnightcoder.shared.drop.DropRarity;
 import dev.midnightcoder.cache.model.NpcDropDefinition;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

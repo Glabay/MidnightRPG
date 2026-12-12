@@ -3,6 +3,7 @@ package dev.midnightcoder.shared.net;
 import dev.midnightcoder.shared.inventory.ContainerKind;
 import dev.midnightcoder.shared.inventory.SlotContents;
 import dev.midnightcoder.shared.item.EquipmentSlot;
+import dev.midnightcoder.shared.item.ItemAmount;
 import dev.midnightcoder.shared.world.TilePoint;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -58,8 +59,8 @@ class PacketCodecsTest {
             new ClientPacket.Place(9, 3, new TilePoint(51, 60)),
             new ClientPacket.DropItem(19, 74), new ClientPacket.TakeGroundItem(1234), new ClientPacket.Equip(0, 15),
             new ClientPacket.Unequip(EquipmentSlot.QUIVER),
-            new ClientPacket.ItemsChanged(ContainerKind.BACKPACK, List.of(new ClientPacket.ItemAmount(74, 10)),
-                List.of(new ClientPacket.ItemAmount(10, 1), new ClientPacket.ItemAmount(11, 2))),
+            new ClientPacket.ItemsChanged(ContainerKind.BACKPACK, List.of(new ItemAmount(74, 10)),
+                List.of(new ItemAmount(10, 1), new ItemAmount(11, 2))),
             new ClientPacket.ItemsChanged(ContainerKind.EQUIPMENT, List.of(), List.of()),
             new ClientPacket.NpcKilled(3, new TilePoint(20, 21)));
     }

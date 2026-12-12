@@ -22,4 +22,5 @@ module dev.midnightcoder.shared {
     exports dev.midnightcoder.shared.inventory.container;
     exports dev.midnightcoder.shared.skill;
     exports dev.midnightcoder.shared.combat;
+    exports dev.midnightcoder.shared.drop;
 }

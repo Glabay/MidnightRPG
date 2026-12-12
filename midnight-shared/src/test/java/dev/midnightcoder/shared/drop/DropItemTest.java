@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.drop;
+package dev.midnightcoder.shared.drop;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

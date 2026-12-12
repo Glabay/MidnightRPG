@@ -1,6 +1,6 @@
-package dev.midnightcoder.rpg.drop;
+package dev.midnightcoder.shared.drop;
 
-import dev.midnightcoder.shared.item.Item;
+import dev.midnightcoder.shared.item.ItemAmount;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -89,12 +89,12 @@ public class DropTable {
         return rollDropItem(ThreadLocalRandom.current());
     }
 
-    public Item rollItem(Random random) {
+    public ItemAmount rollItem(Random random) {
         var dropItem = rollDropItem(random);
         return dropItem != null ? dropItem.rollItem(random) : null;
     }
 
-    public List<Item> rollAllItems(Random random) {
+    public List<ItemAmount> rollAllItems(Random random) {
         return items.stream()
             .map(dropItem -> dropItem.rollItem(random))
             .filter(Objects::nonNull)

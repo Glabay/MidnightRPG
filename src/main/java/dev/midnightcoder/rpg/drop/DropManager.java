@@ -5,7 +5,11 @@ import dev.midnightcoder.rpg.entity.ground.GroundItem;
 import dev.midnightcoder.rpg.entity.ground.GroundItemManager;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
+import dev.midnightcoder.shared.drop.DropItem;
+import dev.midnightcoder.shared.drop.DropRarity;
+import dev.midnightcoder.shared.drop.NPCDropTable;
 import dev.midnightcoder.shared.item.Item;
+import dev.midnightcoder.shared.item.ItemAmount;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -70,7 +74,7 @@ public class DropManager {
         if (table == null) {
             return Collections.emptyList();
         }
-        return table.rollDrops();
+        return items(table.rollDrops());
     }
 
     public List<Item> rollDrops(int npcId, Random random) {
@@ -78,7 +82,11 @@ public class DropManager {
         if (table == null) {
             return Collections.emptyList();
         }
-        return table.rollDrops(random);
+        return items(table.rollDrops(random));
+    }
+
+    private static List<Item> items(List<ItemAmount> rolled) {
+        return rolled.stream().map(roll -> Item.of(roll.itemId(), roll.amount())).toList();
     }
 
     /**
@@ -95,7 +103,7 @@ public class DropManager {
         if (table == null)
             return Collections.emptyList();
 
-        var items = table.rollDrops();
+        var items = items(table.rollDrops());
         var groundItems = new ArrayList<GroundItem>();
         var tilePos = npc.getTilePosition();
 

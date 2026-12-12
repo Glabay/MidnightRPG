@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.drop;
+package dev.midnightcoder.shared.drop;
 
 import java.util.Arrays;
 
