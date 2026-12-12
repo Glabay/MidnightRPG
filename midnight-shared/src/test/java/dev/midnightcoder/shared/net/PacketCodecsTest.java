@@ -59,9 +59,9 @@ class PacketCodecsTest {
             new ClientPacket.Place(9, 3, new TilePoint(51, 60)),
             new ClientPacket.DropItem(19, 74), new ClientPacket.TakeGroundItem(1234), new ClientPacket.Equip(0, 15),
             new ClientPacket.Unequip(EquipmentSlot.QUIVER),
-            new ClientPacket.ItemsChanged(ContainerKind.BACKPACK, List.of(new ItemAmount(74, 10)),
+            new ClientPacket.ItemsChanged(4, ContainerKind.BACKPACK, List.of(new ItemAmount(74, 10)),
                 List.of(new ItemAmount(10, 1), new ItemAmount(11, 2))),
-            new ClientPacket.ItemsChanged(ContainerKind.EQUIPMENT, List.of(), List.of()),
+            new ClientPacket.ItemsChanged(5, ContainerKind.EQUIPMENT, List.of(), List.of()),
             new ClientPacket.NpcKilled(3, new TilePoint(20, 21)));
     }
 
@@ -82,9 +82,9 @@ class PacketCodecsTest {
                 new ServerPacket.OtherPlayer(2, "Zezima", new TilePoint(42, 41)),
                 new ServerPacket.OtherPlayer(5, "Woox", new TilePoint(1, 1)))),
             new ServerPacket.PlayerSync(0, 0, new TilePoint(37, 50), false, List.of()),
-            new ServerPacket.ContainerUpdate(ContainerKind.BANK, 500, List.of(new SlotContents(499, 74, Integer.MAX_VALUE),
+            new ServerPacket.ContainerUpdate(9, ContainerKind.BANK, 500, List.of(new SlotContents(499, 74, Integer.MAX_VALUE),
                 SlotContents.empty(0))),
-            new ServerPacket.ContainerUpdate(ContainerKind.BACKPACK, 20, List.of()),
+            new ServerPacket.ContainerUpdate(0, ContainerKind.BACKPACK, 20, List.of()),
             new ServerPacket.GroundItemUpdate(4, List.of(new ServerPacket.GroundStack(7, 74, 100, new TilePoint(3, 4))),
                 List.of(1, 2)),
             new ServerPacket.GameMessage("You don't have enough inventory space."));

@@ -197,9 +197,9 @@ class ItemRulesTest {
     void claims() {
         enter("alice", 1, List.of(new StoredItem(ContainerKind.BACKPACK, 0, ItemId.COINS, 10),
             new StoredItem(ContainerKind.EQUIPMENT, EquipmentSlot.QUIVER.ordinal(), ARROWS, 50)));
-        rules.claim("alice", new ClientPacket.ItemsChanged(ContainerKind.BACKPACK,
+        rules.claim("alice", new ClientPacket.ItemsChanged(1, ContainerKind.BACKPACK,
             List.of(new ItemAmount(ItemId.COINS, 4)), List.of(new ItemAmount(LOGS, 2))));
-        rules.claim("alice", new ClientPacket.ItemsChanged(ContainerKind.EQUIPMENT,
+        rules.claim("alice", new ClientPacket.ItemsChanged(2, ContainerKind.EQUIPMENT,
             List.of(new ItemAmount(ARROWS, 1)), List.of()));
         assertEquals(6, held("alice").backpack().count(ItemId.COINS));
         assertEquals(2, held("alice").backpack().count(LOGS));
@@ -207,16 +207,35 @@ class ItemRulesTest {
     }
 
     @Test
+    @DisplayName("every claim is answered with its number, even one that changed nothing or was turned down")
+    void claimsAnswered() {
+        enter("alice", 1, stored(ContainerKind.BACKPACK, 0, ItemId.COINS, 10));
+        tick();
+        rules.claim("alice", new ClientPacket.ItemsChanged(7, ContainerKind.BACKPACK, List.of(), List.of()));
+        tick();
+        assertEquals(7, packets("alice", ServerPacket.ContainerUpdate.class).getLast().ack());
+        rules.claim("alice", new ClientPacket.ItemsChanged(8, ContainerKind.BANK,
+            List.of(new ItemAmount(LOGS, 1)), List.of()));
+        tick();
+        var answer = packets("alice", ServerPacket.ContainerUpdate.class).getLast();
+        assertEquals(8, answer.ack());
+        assertEquals(ContainerKind.BANK, answer.container(), "a turned-down claim's container is sent again");
+        sent.clear();
+        tick();
+        assertTrue(packets("alice", ServerPacket.ContainerUpdate.class).isEmpty(), "nothing new to answer");
+    }
+
+    @Test
     @DisplayName("a claim that takes what isn't there, or gives what doesn't fit, changes nothing")
     void badClaims() {
         enter("alice", 1, stored(ContainerKind.BACKPACK, 0, ItemId.COINS, 10));
-        rules.claim("alice", new ClientPacket.ItemsChanged(ContainerKind.BACKPACK,
+        rules.claim("alice", new ClientPacket.ItemsChanged(3, ContainerKind.BACKPACK,
             List.of(new ItemAmount(ItemId.COINS, 4)), List.of(new ItemAmount(LOGS, BACKPACK_SLOTS))));
-        rules.claim("alice", new ClientPacket.ItemsChanged(ContainerKind.BACKPACK,
+        rules.claim("alice", new ClientPacket.ItemsChanged(4, ContainerKind.BACKPACK,
             List.of(new ItemAmount(ItemId.COINS, 11)), List.of()));
-        rules.claim("alice", new ClientPacket.ItemsChanged(ContainerKind.BACKPACK,
+        rules.claim("alice", new ClientPacket.ItemsChanged(5, ContainerKind.BACKPACK,
             List.of(), List.of(new ItemAmount(ItemId.COINS, -5))));
-        rules.claim("alice", new ClientPacket.ItemsChanged(ContainerKind.BACKPACK,
+        rules.claim("alice", new ClientPacket.ItemsChanged(6, ContainerKind.BACKPACK,
             List.of(), List.of(new ItemAmount(999, 1))));
         assertEquals(10, held("alice").backpack().count(ItemId.COINS));
         assertEquals(0, held("alice").backpack().count(LOGS));

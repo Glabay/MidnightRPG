@@ -133,10 +133,11 @@ public sealed interface ServerPacket {
     /**
      * What a container holds now, as the server has it.
      *
+     * @param ack   the last of the player's item claims the server has dealt with, and this includes
      * @param size  how many slots it has, which for the bank grows and shrinks with its stacks
      * @param slots the slots that changed, or every slot when the client hasn't been sent the container before
      */
-    record ContainerUpdate(ContainerKind container, int size, List<SlotContents> slots) implements ServerPacket {
+    record ContainerUpdate(int ack, ContainerKind container, int size, List<SlotContents> slots) implements ServerPacket {
         public ContainerUpdate {
             slots = List.copyOf(slots);
         }
@@ -239,11 +240,12 @@ public sealed interface ServerPacket {
         new PacketCodec<>(10, PlayerSync.class, ServerPacket::writeSync, ServerPacket::readSync),
         new PacketCodec<>(11, ContainerUpdate.class,
             (packet, out) -> {
+                out.writeInt(packet.ack());
                 Bytes.writeEnum(out, packet.container());
                 out.writeShort(packet.size());
                 Bytes.writeList(out, packet.slots(), MAX_CONTAINER_SLOTS, ServerPacket::writeSlot);
             },
-            in -> new ContainerUpdate(Bytes.readEnum(in, ContainerKind.class), in.readUnsignedShort(),
+            in -> new ContainerUpdate(in.readInt(), Bytes.readEnum(in, ContainerKind.class), in.readUnsignedShort(),
                 Bytes.readList(in, MAX_CONTAINER_SLOTS, ServerPacket::readSlot))),
         new PacketCodec<>(12, GroundItemUpdate.class,
             (packet, out) -> {

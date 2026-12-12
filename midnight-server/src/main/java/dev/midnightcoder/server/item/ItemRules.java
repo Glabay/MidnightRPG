@@ -157,6 +157,7 @@ public final class ItemRules<K> {
         if (holder == null) {
             return;
         }
+        holder.ack = claim.seq();
         var before = holder.items.stored();
         if (!ItemClaims.apply(holder.items, definitions, claim)) {
             log.debug("Turned down a claim for account {}: {}", holder.accountId, claim);
@@ -226,9 +227,14 @@ public final class ItemRules<K> {
     /** Tells each player what changed in their containers, the ground items around them and anything to read. */
     public void sync(Function<K, Optional<Presence>> presences, BiConsumer<K, ServerPacket> send) {
         players.forEach((key, holder) -> {
-            for (var kind : CONTAINERS) {
-                holder.changes(kind).ifPresent(update -> send.accept(key, update));
+            var updates = CONTAINERS.stream().flatMap(kind -> holder.changes(kind).stream()).toList();
+            updates.forEach(update -> send.accept(key, update));
+            if (updates.isEmpty() && holder.ack != holder.ackSent) {
+                // A claim that changed nothing still has to be answered, so the game stops waiting on it.
+                send.accept(key, new ServerPacket.ContainerUpdate(holder.ack, ContainerKind.BACKPACK,
+                    holder.items.backpack().getCapacity(), List.of()));
             }
+            holder.ackSent = holder.ack;
             presences.apply(key).filter(Presence::isPlaced)
                 .flatMap(presence -> holder.groundChanges(ground.visibleIn(presence.region().id(), holder.accountId),
                     presence.region().id()))
@@ -265,6 +271,8 @@ public final class ItemRules<K> {
         private Set<Integer> shown = Set.of();
         private int shownRegion = -1;
         private Integer pendingTake;
+        private int ack;
+        private int ackSent;
         private long lastKill = Long.MIN_VALUE / 2;
 
         private Holder(long accountId, PlayerItems items) {
@@ -285,7 +293,7 @@ public final class ItemRules<K> {
             var current = items.contents(kind);
             var before = sent.put(kind, current);
             if (before == null) {
-                return Optional.of(new ServerPacket.ContainerUpdate(kind, current.size(), current));
+                return Optional.of(new ServerPacket.ContainerUpdate(ack, kind, current.size(), current));
             }
             var changed = current.stream()
                 .filter(slot -> slot.slot() >= before.size() || !slot.equals(before.get(slot.slot())))
@@ -293,7 +301,7 @@ public final class ItemRules<K> {
             if (changed.isEmpty() && current.size() == before.size()) {
                 return Optional.empty();
             }
-            return Optional.of(new ServerPacket.ContainerUpdate(kind, current.size(), changed));
+            return Optional.of(new ServerPacket.ContainerUpdate(ack, kind, current.size(), changed));
         }
 
         private Optional<ServerPacket.GroundItemUpdate> groundChanges(List<GroundItems.Pile> visible, int regionId) {

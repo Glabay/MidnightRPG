@@ -134,8 +134,10 @@ public sealed interface ClientPacket {
      * Items one of the game's own rules took from or put in a container, such as logs cut, arrows fired or coins
      * paid. Those rules still run on the client for now: the server checks only that what was taken is there and
      * what was given fits, and then sends the container as it has it.
+     *
+     * @param seq counts the player's claims, so the game knows which the server's containers include
      */
-    record ItemsChanged(ContainerKind container, List<ItemAmount> removed, List<ItemAmount> added) implements ClientPacket {
+    record ItemsChanged(int seq, ContainerKind container, List<ItemAmount> removed, List<ItemAmount> added) implements ClientPacket {
         public ItemsChanged {
             removed = List.copyOf(removed);
             added = List.copyOf(added);
@@ -213,11 +215,12 @@ public sealed interface ClientPacket {
             in -> new Unequip(Bytes.readEnum(in, EquipmentSlot.class))),
         new PacketCodec<>(15, ItemsChanged.class,
             (packet, out) -> {
+                out.writeInt(packet.seq());
                 Bytes.writeEnum(out, packet.container());
                 Bytes.writeList(out, packet.removed(), MAX_CHANGED_ITEMS, ClientPacket::writeAmount);
                 Bytes.writeList(out, packet.added(), MAX_CHANGED_ITEMS, ClientPacket::writeAmount);
             },
-            in -> new ItemsChanged(Bytes.readEnum(in, ContainerKind.class),
+            in -> new ItemsChanged(in.readInt(), Bytes.readEnum(in, ContainerKind.class),
                 Bytes.readList(in, MAX_CHANGED_ITEMS, ClientPacket::readAmount),
                 Bytes.readList(in, MAX_CHANGED_ITEMS, ClientPacket::readAmount))),
         new PacketCodec<>(16, NpcKilled.class,
