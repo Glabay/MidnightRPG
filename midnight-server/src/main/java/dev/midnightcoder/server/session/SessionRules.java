@@ -4,20 +4,21 @@ import dev.midnightcoder.server.ServerConfig;
 import dev.midnightcoder.server.account.Accounts;
 import dev.midnightcoder.server.cache.CacheTransfer;
 import dev.midnightcoder.server.cache.ServerCache;
-import dev.midnightcoder.server.item.ItemDefinitions;
+import dev.midnightcoder.server.GameData;
 import dev.midnightcoder.server.item.ItemRules;
-import dev.midnightcoder.server.item.NpcLoot;
-import dev.midnightcoder.server.world.ServerWorld;
+import dev.midnightcoder.server.skill.SkillRules;
 import dev.midnightcoder.server.world.WorldRules;
 import dev.midnightcoder.shared.net.ClientPacket;
 import dev.midnightcoder.shared.net.Protocol;
 import dev.midnightcoder.shared.net.ServerPacket;
+import dev.midnightcoder.shared.skill.SkillType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 import java.util.Optional;
 import java.util.Random;
+import java.util.function.ToIntFunction;
 
 /**
  * What the server does with each packet in each state, run on the game thread.
@@ -44,15 +45,16 @@ public final class SessionRules {
     private final LoginRules logins;
     private final WorldRules<Session> world;
     private final ItemRules<Session> items;
+    private final SkillRules<Session> skills;
 
-    public SessionRules(ServerConfig.Timeouts timeouts, ServerCache cache, Accounts accounts, ServerWorld world,
-                        ItemDefinitions itemDefinitions, NpcLoot loot) {
+    public SessionRules(ServerConfig.Timeouts timeouts, ServerCache cache, Accounts accounts, GameData data) {
         this.timeouts = timeouts;
         this.cache = cache;
         this.accounts = accounts;
         this.logins = new LoginRules(accounts);
-        this.world = new WorldRules<>(world);
-        this.items = new ItemRules<>(itemDefinitions, loot, new Random());
+        this.world = new WorldRules<>(data.world());
+        this.items = new ItemRules<>(data.items(), data.loot(), new Random());
+        this.skills = new SkillRules<>(data.experience());
     }
 
     public void handle(Session session, ClientPacket packet, long nowNanos) {
@@ -70,27 +72,30 @@ public final class SessionRules {
             case ClientPacket.Login login when session.state() == SessionState.LOGIN -> logins.login(session, login, nowNanos);
             case ClientPacket.SaveGame save when session.state() == SessionState.IN_GAME -> {
                 logins.save(session, save);
-                saveItems(session);
+                saveProgress(session);
             }
             case ClientPacket.WalkRoute walk when session.state() == SessionState.IN_GAME -> world.walk(session, walk);
             case ClientPacket.Place place when session.state() == SessionState.IN_GAME -> world.place(session, place);
             case ClientPacket.DropItem drop when session.state() == SessionState.IN_GAME ->
                 world.presence(session).ifPresent(presence -> items.drop(session, presence, drop));
             case ClientPacket.TakeGroundItem take when session.state() == SessionState.IN_GAME -> items.take(session, take);
-            case ClientPacket.Equip equip when session.state() == SessionState.IN_GAME -> items.equip(session, equip);
+            case ClientPacket.Equip equip when session.state() == SessionState.IN_GAME ->
+                items.equip(session, equip, levels(session));
+            case ClientPacket.ExperienceGained claim when session.state() == SessionState.IN_GAME -> skills.claim(session, claim);
             case ClientPacket.Unequip unequip when session.state() == SessionState.IN_GAME -> items.unequip(session, unequip);
             case ClientPacket.ItemsChanged claim when session.state() == SessionState.IN_GAME -> items.claim(session, claim);
             case ClientPacket.NpcKilled kill when session.state() == SessionState.IN_GAME ->
                 world.presence(session).ifPresent(presence -> items.killed(session, presence, kill));
             case ClientPacket.Logout _ when session.state() == SessionState.IN_GAME -> {
                 world.leave(session);
-                keepItems(session);
+                keepProgress(session);
                 logins.logout(session, nowNanos);
             }
             case ClientPacket.Handshake _, ClientPacket.CacheCheck _, ClientPacket.CacheVerified _, ClientPacket.Register _,
                  ClientPacket.Login _, ClientPacket.SaveGame _, ClientPacket.Logout _, ClientPacket.WalkRoute _,
                  ClientPacket.Place _, ClientPacket.DropItem _, ClientPacket.TakeGroundItem _, ClientPacket.Equip _,
-                 ClientPacket.Unequip _, ClientPacket.ItemsChanged _, ClientPacket.NpcKilled _ -> refuse(session, packet);
+                 ClientPacket.Unequip _, ClientPacket.ItemsChanged _, ClientPacket.NpcKilled _,
+                 ClientPacket.ExperienceGained _ -> refuse(session, packet);
         }
     }
 
@@ -102,6 +107,7 @@ public final class SessionRules {
             session.account().ifPresent(account -> {
                 world.enter(session, account.username());
                 items.enter(session, account.accountId(), account.newAccount(), account.items());
+                skills.enter(session, account.accountId(), account.newAccount(), account.skills());
             });
         }
     }
@@ -109,17 +115,25 @@ public final class SessionRules {
     /** Lets go of what a closed session held, such as its account and its place in the world. */
     public void forget(Session session) {
         world.leave(session);
-        keepItems(session);
+        keepProgress(session);
         logins.forget(session);
     }
 
-    private void saveItems(Session session) {
-        items.owned(session).ifPresent(owned -> accounts.saveItems(owned.accountId(), owned.items().stored()));
+    /** @return the player's level in each skill, as the server has them; a player with none known is level 1 */
+    private ToIntFunction<SkillType> levels(Session session) {
+        var owned = skills.owned(session);
+        return skill -> owned.map(found -> found.skills().level(skill)).orElse(1);
     }
 
-    /** Keeps the items of a player who is leaving the game. */
-    private void keepItems(Session session) {
+    private void saveProgress(Session session) {
+        items.owned(session).ifPresent(owned -> accounts.saveItems(owned.accountId(), owned.items().stored()));
+        skills.owned(session).ifPresent(owned -> accounts.saveSkills(owned.accountId(), owned.skills().stored()));
+    }
+
+    /** Keeps the items and skills of a player who is leaving the game. */
+    private void keepProgress(Session session) {
         items.leave(session).ifPresent(owned -> accounts.saveItems(owned.accountId(), owned.items().stored()));
+        skills.leave(session).ifPresent(owned -> accounts.saveSkills(owned.accountId(), owned.skills().stored()));
     }
 
     /** Steps every walking player on by a tile, then moves their items on and tells them what changed. */
@@ -127,6 +141,7 @@ public final class SessionRules {
         world.tick();
         items.tick(world::presence);
         items.sync(world::presence, Session::send);
+        skills.sync(Session::send);
     }
 
     /** Tells each player in the world where they and those around them stand, if that changed. */

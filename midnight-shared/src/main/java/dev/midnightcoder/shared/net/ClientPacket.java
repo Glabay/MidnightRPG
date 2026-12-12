@@ -3,6 +3,7 @@ package dev.midnightcoder.shared.net;
 import dev.midnightcoder.shared.inventory.ContainerKind;
 import dev.midnightcoder.shared.item.EquipmentSlot;
 import dev.midnightcoder.shared.item.ItemAmount;
+import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.shared.world.TilePoint;
 import io.netty.buffer.ByteBuf;
 
@@ -145,6 +146,15 @@ public sealed interface ClientPacket {
     }
 
     /**
+     * Experience one of the game's own skilling rules gave, such as for logs cut. Those rules still run on the
+     * client for now: the server checks only that one action could give that much.
+     *
+     * @param seq counts the player's experience claims, so the game knows which the server's skills include
+     */
+    record ExperienceGained(int seq, SkillType skill, int amount) implements ClientPacket {
+    }
+
+    /**
      * An NPC the player fought died where it stood. The game still runs fights itself for now; the server rolls the
      * drop from its own table, so the client can claim a kill but not choose the loot.
      */
@@ -228,7 +238,14 @@ public sealed interface ClientPacket {
                 out.writeInt(packet.npcId());
                 Bytes.writeTile(out, packet.tile());
             },
-            in -> new NpcKilled(in.readInt(), Bytes.readTile(in)))
+            in -> new NpcKilled(in.readInt(), Bytes.readTile(in))),
+        new PacketCodec<>(17, ExperienceGained.class,
+            (packet, out) -> {
+                out.writeInt(packet.seq());
+                Bytes.writeEnum(out, packet.skill());
+                out.writeInt(packet.amount());
+            },
+            in -> new ExperienceGained(in.readInt(), Bytes.readEnum(in, SkillType.class), in.readInt()))
     );
 
     private static void writeAmount(ByteBuf out, ItemAmount amount) {

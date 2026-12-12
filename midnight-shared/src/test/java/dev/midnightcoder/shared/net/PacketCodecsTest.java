@@ -4,6 +4,7 @@ import dev.midnightcoder.shared.inventory.ContainerKind;
 import dev.midnightcoder.shared.inventory.SlotContents;
 import dev.midnightcoder.shared.item.EquipmentSlot;
 import dev.midnightcoder.shared.item.ItemAmount;
+import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.shared.world.TilePoint;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -62,7 +63,8 @@ class PacketCodecsTest {
             new ClientPacket.ItemsChanged(4, ContainerKind.BACKPACK, List.of(new ItemAmount(74, 10)),
                 List.of(new ItemAmount(10, 1), new ItemAmount(11, 2))),
             new ClientPacket.ItemsChanged(5, ContainerKind.EQUIPMENT, List.of(), List.of()),
-            new ClientPacket.NpcKilled(3, new TilePoint(20, 21)));
+            new ClientPacket.NpcKilled(3, new TilePoint(20, 21)),
+            new ClientPacket.ExperienceGained(6, SkillType.WOODCUTTING, 25));
     }
 
     static List<ServerPacket> serverPackets() {
@@ -87,7 +89,8 @@ class PacketCodecsTest {
             new ServerPacket.ContainerUpdate(0, ContainerKind.BACKPACK, 20, List.of()),
             new ServerPacket.GroundItemUpdate(4, List.of(new ServerPacket.GroundStack(7, 74, 100, new TilePoint(3, 4))),
                 List.of(1, 2)),
-            new ServerPacket.GameMessage("You don't have enough inventory space."));
+            new ServerPacket.GameMessage("You don't have enough inventory space."),
+            new ServerPacket.SkillUpdate(3, SkillType.HITPOINTS, 1154));
     }
 
     @ParameterizedTest

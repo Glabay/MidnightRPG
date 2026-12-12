@@ -1,6 +1,8 @@
 package dev.midnightcoder.server.account;
 
 import dev.midnightcoder.server.item.StoredItem;
+import dev.midnightcoder.server.skill.StoredSkill;
+import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.shared.inventory.ContainerKind;
 
 import org.junit.jupiter.api.AfterEach;
@@ -89,6 +91,19 @@ class AccountsTest {
 
         var loggedIn = (LoginOutcome.LoggedIn) accounts.login("Zezima", "correct horse").join();
         assertEquals(Set.copyOf(second), Set.copyOf(loggedIn.items()));
+    }
+
+    @Test
+    @DisplayName("an account's experience is kept, and comes back at the next login")
+    void skills() {
+        var registered = (LoginOutcome.LoggedIn) accounts.register("Zezima", "correct horse").join();
+        assertEquals(List.of(), registered.skills());
+        accounts.saveSkills(registered.accountId(), List.of(new StoredSkill(SkillType.ATTACK, 500))).join();
+        var kept = List.of(new StoredSkill(SkillType.ATTACK, 900), new StoredSkill(SkillType.WOODCUTTING, 25));
+        accounts.saveSkills(registered.accountId(), kept).join();
+
+        var loggedIn = (LoginOutcome.LoggedIn) accounts.login("Zezima", "correct horse").join();
+        assertEquals(Set.copyOf(kept), Set.copyOf(loggedIn.skills()));
     }
 
     @Test

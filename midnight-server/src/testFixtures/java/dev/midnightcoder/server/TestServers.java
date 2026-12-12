@@ -81,6 +81,7 @@ public final class TestServers {
                 CREATE TABLE npc_spawns (id INTEGER PRIMARY KEY, region_id INTEGER, npc_id INTEGER, tile_x INTEGER,
                 tile_y INTEGER, wander INTEGER, dialogue_id TEXT)""");
             statement.execute("INSERT INTO npc_spawns VALUES (1, %d, %d, 5, 5, 1, '')".formatted(WEST_REGION, COW));
+            writeSkilling(statement);
             statement.execute("CREATE TABLE maps (id TEXT PRIMARY KEY, png_data BLOB)");
             try (var insert = connection.prepareStatement("INSERT INTO maps VALUES ('island', ?)")) {
                 insert.setBytes(1, blob);
@@ -91,6 +92,24 @@ public final class TestServers {
     }
 
     /** Every item in the starter pack, those given more than one of stacking, as the real ones do. */
+    /** Cutting a tree gives 25 Woodcutting experience, and burning its logs 40 Firemaking; nothing is made yet. */
+    private static void writeSkilling(java.sql.Statement statement) throws Exception {
+        statement.execute("""
+            CREATE TABLE skill_resources (id INTEGER PRIMARY KEY, object_id INTEGER, skill TEXT, level_required INTEGER,
+            experience INTEGER, product_item_id INTEGER, depletion_chance INTEGER, respawn_ticks INTEGER,
+            depleted_object_id INTEGER)""");
+        statement.execute("INSERT INTO skill_resources VALUES (1, 5, 'WOODCUTTING', 1, 25, 10, 10, 10, -1)");
+        statement.execute("""
+            CREATE TABLE skill_recipes (id INTEGER PRIMARY KEY, skill TEXT, station_object_id INTEGER,
+            input_item_id INTEGER, secondary_item_id INTEGER, output_item_id INTEGER, fail_item_id INTEGER,
+            level_required INTEGER, experience INTEGER, no_fail_level INTEGER, input_amount INTEGER,
+            secondary_amount INTEGER, output_amount INTEGER, tool_item_id INTEGER)""");
+        statement.execute("""
+            CREATE TABLE fire_logs (id INTEGER PRIMARY KEY, item_id INTEGER, level_required INTEGER, experience INTEGER,
+            burn_ticks INTEGER, fire_object_id INTEGER)""");
+        statement.execute("INSERT INTO fire_logs VALUES (1, 10, 1, 40, 50, -1)");
+    }
+
     private static void writeItems(Connection connection) throws Exception {
         try (var statement = connection.createStatement()) {
             statement.execute("""

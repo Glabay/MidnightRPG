@@ -4,8 +4,10 @@ import dev.midnightcoder.server.world.Presence;
 import dev.midnightcoder.shared.inventory.ContainerKind;
 import dev.midnightcoder.shared.inventory.SlotContents;
 import dev.midnightcoder.shared.item.Item;
+import dev.midnightcoder.shared.item.WearRequirement;
 import dev.midnightcoder.shared.net.ClientPacket;
 import dev.midnightcoder.shared.net.ServerPacket;
+import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.shared.world.TilePoint;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,6 +25,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.function.ToIntFunction;
 
 /**
  * Whose items are whose: each logged-in player's containers, from login until they leave, when they are handed
@@ -109,11 +112,8 @@ public final class ItemRules<K> {
         }
     }
 
-    /**
-     * Wears the backpack item, putting what it replaces back in the backpack. Wear requirements are still checked
-     * only by the game, which keeps the player's skills until the server runs skilling.
-     */
-    public void equip(K key, ClientPacket.Equip equip) {
+    /** Wears the backpack item, if the player has the levels for it, putting what it replaces back in the backpack. */
+    public void equip(K key, ClientPacket.Equip equip, ToIntFunction<SkillType> levels) {
         var holder = players.get(key);
         if (holder == null) {
             return;
@@ -126,6 +126,11 @@ public final class ItemRules<K> {
         }
         if (item.getEquipmentSlot().isEmpty()) {
             holder.messages.add(CANT_EQUIP);
+            return;
+        }
+        var missing = WearRequirement.missing(item.getDefinition(), levels);
+        if (missing.isPresent()) {
+            holder.messages.add(missing.get());
             return;
         }
         backpack.removeFromSlot(equip.slot());

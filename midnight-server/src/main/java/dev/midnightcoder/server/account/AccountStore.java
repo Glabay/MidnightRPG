@@ -1,7 +1,11 @@
 package dev.midnightcoder.server.account;
 
 import dev.midnightcoder.server.item.StoredItem;
+import dev.midnightcoder.server.skill.StoredSkill;
 import dev.midnightcoder.shared.inventory.ContainerKind;
+import dev.midnightcoder.shared.skill.SkillType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,6 +30,7 @@ import java.util.Optional;
  * @since 2026-12-11
  */
 public final class AccountStore implements AutoCloseable {
+    private static final Logger log = LoggerFactory.getLogger(AccountStore.class);
     private static final String SQLITE_UNIQUE_CONSTRAINT = "SQLITE_CONSTRAINT_UNIQUE";
     private final Connection connection;
 
@@ -67,6 +72,13 @@ public final class AccountStore implements AutoCloseable {
                     item_id INTEGER NOT NULL,
                     amount INTEGER NOT NULL,
                     PRIMARY KEY (account_id, container, slot)
+                )""");
+            statement.execute("""
+                CREATE TABLE IF NOT EXISTS skills (
+                    account_id INTEGER NOT NULL REFERENCES accounts(id),
+                    skill TEXT NOT NULL,
+                    experience INTEGER NOT NULL,
+                    PRIMARY KEY (account_id, skill)
                 )""");
         } catch (SQLException e) {
             connection.close();
@@ -174,6 +186,49 @@ public final class AccountStore implements AutoCloseable {
                 insert.setInt(3, item.slot());
                 insert.setInt(4, item.itemId());
                 insert.setInt(5, item.amount());
+                insert.addBatch();
+            }
+            insert.executeBatch();
+            connection.commit();
+        } catch (SQLException e) {
+            connection.rollback();
+            throw e;
+        } finally {
+            connection.setAutoCommit(true);
+        }
+    }
+
+    /** @return the account's experience in each skill it has stored; skills it never had stored are left out */
+    public List<StoredSkill> loadSkills(long accountId) throws SQLException {
+        try (var select = connection.prepareStatement("SELECT skill, experience FROM skills WHERE account_id = ?")) {
+            select.setLong(1, accountId);
+            try (var row = select.executeQuery()) {
+                var skills = new ArrayList<StoredSkill>();
+                while (row.next()) {
+                    var skill = row.getString("skill");
+                    try {
+                        skills.add(new StoredSkill(SkillType.valueOf(skill), row.getInt("experience")));
+                    } catch (IllegalArgumentException e) {
+                        log.warn("Account {} has experience in {}, which isn't a skill any more", accountId, skill);
+                    }
+                }
+                return skills;
+            }
+        }
+    }
+
+    /** Replaces the account's skills with these, all at once or not at all. */
+    public void storeSkills(long accountId, List<StoredSkill> skills) throws SQLException {
+        connection.setAutoCommit(false);
+        try (var delete = connection.prepareStatement("DELETE FROM skills WHERE account_id = ?");
+             var insert = connection.prepareStatement(
+                 "INSERT INTO skills (account_id, skill, experience) VALUES (?, ?, ?)")) {
+            delete.setLong(1, accountId);
+            delete.executeUpdate();
+            for (var skill : skills) {
+                insert.setLong(1, accountId);
+                insert.setString(2, skill.skill().name());
+                insert.setInt(3, skill.experience());
                 insert.addBatch();
             }
             insert.executeBatch();

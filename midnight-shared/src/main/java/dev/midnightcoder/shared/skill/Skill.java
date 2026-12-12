@@ -10,6 +10,8 @@ import java.text.DecimalFormat;
  * @since 2026-05-03
  */
 public class Skill {
+    /** A new character's Hitpoints level, which is also how much health they start with. */
+    public static final int STARTING_HITPOINTS_LEVEL = 10;
     private static final double XP_MULTIPLIER = 25;
     private static final double XP_CURVE = 2.4;
 

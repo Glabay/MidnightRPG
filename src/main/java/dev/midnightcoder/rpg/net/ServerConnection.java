@@ -64,7 +64,7 @@ public final class ServerConnection implements AutoCloseable {
     private ServerPacket loginResult;
     /** Where the server last said the player and those around them stand, until the game takes it. */
     private ServerPacket.PlayerSync playerSync;
-    /** What the server said of the player's items since the game last looked, in the order it said it. */
+    /** What the server said of the player's items and skills since the game last looked, in the order it said it. */
     private final List<ServerPacket> itemUpdates = new ArrayList<>();
 
     private ServerConnection(Queue<ConnectionEvent> events, EventLoopGroup group, Channel channel, ClientCache cache,
@@ -204,7 +204,7 @@ public final class ServerConnection implements AutoCloseable {
     public void requestItems(ClientPacket request) {
         switch (request) {
             case ClientPacket.DropItem _, ClientPacket.TakeGroundItem _, ClientPacket.Equip _, ClientPacket.Unequip _,
-                 ClientPacket.ItemsChanged _, ClientPacket.NpcKilled _ -> {
+                 ClientPacket.ItemsChanged _, ClientPacket.NpcKilled _, ClientPacket.ExperienceGained _ -> {
                 if (status instanceof ConnectionStatus.LoggedIn) {
                     send(request);
                 }
@@ -213,7 +213,7 @@ public final class ServerConnection implements AutoCloseable {
         }
     }
 
-    /** @return what the server said of the player's containers, ground items and messages since the last call */
+    /** @return what the server said of the player's containers, skills, ground items and messages since the last call */
     public List<ServerPacket> takeItemUpdates() {
         var updates = List.copyOf(itemUpdates);
         itemUpdates.clear();
@@ -275,6 +275,7 @@ public final class ServerConnection implements AutoCloseable {
             case ConnectionEvent.Received(ServerPacket.ContainerUpdate update) -> keepItemUpdate(update);
             case ConnectionEvent.Received(ServerPacket.GroundItemUpdate update) -> keepItemUpdate(update);
             case ConnectionEvent.Received(ServerPacket.GameMessage message) -> keepItemUpdate(message);
+            case ConnectionEvent.Received(ServerPacket.SkillUpdate update) -> keepItemUpdate(update);
             case ConnectionEvent.Received(ServerPacket.Heartbeat _) -> { }
             case ConnectionEvent.Received(ServerPacket.Disconnect disconnect) ->
                 end(new ConnectionStatus.Offline(disconnect.reason(), true));

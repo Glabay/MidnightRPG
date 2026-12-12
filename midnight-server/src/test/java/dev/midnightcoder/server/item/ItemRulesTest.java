@@ -174,9 +174,9 @@ class ItemRulesTest {
     void equipping() {
         enter("alice", 1, List.of(new StoredItem(ContainerKind.BACKPACK, 0, SWORD, 1),
             new StoredItem(ContainerKind.BACKPACK, 1, AXE, 1), new StoredItem(ContainerKind.BACKPACK, 2, LOGS, 1)));
-        rules.equip("alice", new ClientPacket.Equip(0, SWORD));
-        rules.equip("alice", new ClientPacket.Equip(1, AXE));
-        rules.equip("alice", new ClientPacket.Equip(2, LOGS));
+        rules.equip("alice", new ClientPacket.Equip(0, SWORD), _ -> 1);
+        rules.equip("alice", new ClientPacket.Equip(1, AXE), _ -> 1);
+        rules.equip("alice", new ClientPacket.Equip(2, LOGS), _ -> 1);
         tick();
         assertEquals(AXE, held("alice").equipment().getEquippedItem(EquipmentSlot.WEAPON).getId());
         assertEquals(SWORD, held("alice").backpack().getItemFromSlot(0).getId());
@@ -190,6 +190,20 @@ class ItemRulesTest {
         rules.unequip("alice", new ClientPacket.Unequip(EquipmentSlot.WEAPON));
         assertNull(held("alice").equipment().getEquippedItem(EquipmentSlot.WEAPON));
         assertEquals(AXE, held("alice").backpack().getItemFromSlot(1).getId());
+    }
+
+    @Test
+    @DisplayName("an item is worn only by a player with the level it needs")
+    void wearRequirements() {
+        enter("alice", 1, stored(ContainerKind.BACKPACK, 0, SWORD, 1));
+        definitions.definition(SWORD).orElseThrow().setRequiredSkill("ATTACK");
+        definitions.definition(SWORD).orElseThrow().setRequiredLevel(10);
+        rules.equip("alice", new ClientPacket.Equip(0, SWORD), _ -> 9);
+        tick();
+        assertTrue(messages("alice").stream().anyMatch(text -> text.contains("level of 10")), "told what is missing");
+        assertNull(held("alice").equipment().getEquippedItem(EquipmentSlot.WEAPON));
+        rules.equip("alice", new ClientPacket.Equip(0, SWORD), _ -> 10);
+        assertEquals(SWORD, held("alice").equipment().getEquippedItem(EquipmentSlot.WEAPON).getId());
     }
 
     @Test

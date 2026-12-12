@@ -14,6 +14,7 @@ import dev.midnightcoder.rpg.entity.mob.Mob;
 import dev.midnightcoder.rpg.entity.mob.TileMotion;
 import dev.midnightcoder.rpg.entity.skill.SkillSet;
 import dev.midnightcoder.rpg.item.ServerItems;
+import dev.midnightcoder.shared.skill.Skill;
 import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.shared.inventory.container.Backpack;
 import dev.midnightcoder.shared.inventory.container.Bank;
@@ -44,7 +45,6 @@ import java.util.function.Supplier;
  */
 public class Player extends Mob {
     private static final Logger log = LoggerFactory.getLogger(Player.class);
-    private static final int STARTING_HITPOINTS_LEVEL = 10;
 
     private GameMap currentMap;
     private final PlayerProfile profile;
@@ -218,7 +218,7 @@ public class Player extends Mob {
     }
 
     private void loadDefaults() {
-        skillSet.getSkill(SkillType.HITPOINTS).setLevel(STARTING_HITPOINTS_LEVEL);
+        skillSet.getSkill(SkillType.HITPOINTS).setLevel(Skill.STARTING_HITPOINTS_LEVEL);
     }
 
     private void loadPlayerSettings() {

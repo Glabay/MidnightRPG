@@ -1,6 +1,7 @@
 package dev.midnightcoder.server.account;
 
 import dev.midnightcoder.server.item.StoredItem;
+import dev.midnightcoder.server.skill.StoredSkill;
 
 import java.util.List;
 
@@ -18,12 +19,14 @@ public sealed interface LoginOutcome {
 
     /**
      * @param save  the account's saved game, compressed; empty when it has none
-     * @param items what the account carries, wears and banks; none for a new account
+     * @param items  what the account carries, wears and banks; none for a new account
+     * @param skills the account's experience in each skill; none for a new account
      */
-    record LoggedIn(long accountId, String username, boolean newAccount, byte[] save, List<StoredItem> items)
-        implements LoginOutcome {
+    record LoggedIn(long accountId, String username, boolean newAccount, byte[] save, List<StoredItem> items,
+                    List<StoredSkill> skills) implements LoginOutcome {
         public LoggedIn {
             items = List.copyOf(items);
+            skills = List.copyOf(skills);
         }
 
         @Override

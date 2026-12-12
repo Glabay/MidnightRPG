@@ -3,12 +3,9 @@ package dev.midnightcoder.server;
 import dev.midnightcoder.server.account.AccountStore;
 import dev.midnightcoder.server.account.Accounts;
 import dev.midnightcoder.server.cache.ServerCache;
-import dev.midnightcoder.server.item.ItemDefinitions;
-import dev.midnightcoder.server.item.NpcLoot;
 import dev.midnightcoder.server.net.ServerChannels;
 import dev.midnightcoder.server.session.GameLoop;
 import dev.midnightcoder.server.session.SessionRules;
-import dev.midnightcoder.server.world.ServerWorld;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelOption;
@@ -58,11 +55,9 @@ public final class GameServer implements AutoCloseable {
      */
     public static GameServer start(ServerConfig config) throws IOException, SQLException, InterruptedException {
         var cache = ServerCache.load(config.cache());
-        var world = ServerWorld.load(config.cache());
-        var items = ItemDefinitions.load(config.cache());
-        var loot = NpcLoot.load(config.cache());
+        var data = GameData.load(config.cache());
         var accounts = new Accounts(AccountStore.open(config.accounts().database()), config.accounts().passwordIterations());
-        var loop = new GameLoop(new SessionRules(config.timeouts(), cache, accounts, world, items, loot));
+        var loop = new GameLoop(new SessionRules(config.timeouts(), cache, accounts, data));
         var channels = new ServerChannels(config, loop);
         var acceptor = new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory());
         var workers = new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory());

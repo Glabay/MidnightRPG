@@ -2,6 +2,7 @@ package dev.midnightcoder.shared.net;
 
 import dev.midnightcoder.shared.inventory.ContainerKind;
 import dev.midnightcoder.shared.inventory.SlotContents;
+import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.shared.world.TilePoint;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.EncoderException;
@@ -158,6 +159,14 @@ public sealed interface ServerPacket {
     record GroundStack(int uid, int itemId, int amount, TilePoint tile) {
     }
 
+    /**
+     * The player's experience in a skill, as the server has it; the level follows from it.
+     *
+     * @param ack the last of the player's experience claims the server has dealt with, and this includes
+     */
+    record SkillUpdate(int ack, SkillType skill, int experience) implements ServerPacket {
+    }
+
     /** A line for the chat box, such as why something can't be done. */
     record GameMessage(String text) implements ServerPacket {
     }
@@ -257,7 +266,14 @@ public sealed interface ServerPacket {
                 Bytes.readList(in, MAX_GROUND_ITEMS, ByteBuf::readInt))),
         new PacketCodec<>(13, GameMessage.class,
             (packet, out) -> Bytes.writeString(out, packet.text(), MAX_MESSAGE_BYTES),
-            in -> new GameMessage(Bytes.readString(in, MAX_MESSAGE_BYTES)))
+            in -> new GameMessage(Bytes.readString(in, MAX_MESSAGE_BYTES))),
+        new PacketCodec<>(14, SkillUpdate.class,
+            (packet, out) -> {
+                out.writeInt(packet.ack());
+                Bytes.writeEnum(out, packet.skill());
+                out.writeInt(packet.experience());
+            },
+            in -> new SkillUpdate(in.readInt(), Bytes.readEnum(in, SkillType.class), in.readInt()))
     );
 
     private static void writeSlot(ByteBuf out, SlotContents slot) {
