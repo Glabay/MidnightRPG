@@ -70,6 +70,7 @@ public class Player extends Mob {
 
     private final PlayerInterfaces interfaces = new PlayerInterfaces();
     private final ContainerSync containerSync = new ContainerSync();
+    private final StatsSync statsSync = new StatsSync();
     private SkillingAction skillingAction;
     private StepRule extraStepRule = (fromX, fromY, toX, toY) -> true;
     private Interaction interaction;
@@ -414,9 +415,10 @@ public class Player extends Mob {
         return new Vec2i(playerAvatar.getX(), playerAvatar.getY());
     }
 
-    /** Tells the player's screen what changed in their backpack, equipment and bank. */
-    public void syncContainers() {
+    /** Tells the player's screen what changed in their backpack, equipment, bank, skills and health. */
+    public void syncClient() {
         containerSync.sync(this);
+        statsSync.sync(this);
     }
 
     public PlayerInterfaces getInterfaces() {

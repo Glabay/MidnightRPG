@@ -3,9 +3,9 @@ package dev.midnightcoder.rpg.ui.interfaces;
 import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.engine.renderer.graphics.TextureFactory;
 import dev.midnightcoder.engine.util.Vec2i;
+import dev.midnightcoder.rpg.client.ClientStats;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.skill.Skill;
-import dev.midnightcoder.rpg.entity.skill.SkillSet;
 import dev.midnightcoder.rpg.entity.skill.SkillSlot;
 import dev.midnightcoder.rpg.entity.skill.SkillType;
 
@@ -21,7 +21,6 @@ import java.util.List;
  */
 public class SkillsHUD extends Inventory {
     private final Font symbol;
-    private final SkillSet skillSet;
 
     private final List<Skill> skills;
     private final List<SkillSlot> skillSlots;
@@ -31,15 +30,14 @@ public class SkillsHUD extends Inventory {
 
     private Skill selectedSkill = null;
 
-    public SkillsHUD(Player player) {
+    public SkillsHUD(Player player, ClientStats stats) {
         super(player);
         font = new Font("Verdana", Font.PLAIN, 26);
         symbol = new Font("Segoe UI Symbol", Font.PLAIN, 24);
         fontColor = new Color(0, 255, 255);
         background = TextureFactory.createFromImageFile("/ui/inventory.png").image();
         skillSlots = new ArrayList<>(SkillType.values().length);
-        this.skillSet = player.getSkillSet();
-        this.skills = skillSet.getSkills();
+        this.skills = stats.getSkills();
         rows = (int) Math.ceil(skills.size() / (double) cols);
         panel = this;
         initializeSlots();
@@ -66,9 +64,6 @@ public class SkillsHUD extends Inventory {
     @Override
     public void update() {
         if (visible) {
-            // TODO: Check the resource usage here... could be expensive
-            skills.forEach(Skill::recalculateLevel);
-
             skillSlots.forEach(slot -> slot.update(this));
         }
     }
@@ -87,7 +82,6 @@ public class SkillsHUD extends Inventory {
             renderer.renderText("Skills", getTextCentered(renderer, "Skills"), position.getY() + 30);
             renderer.drawRectangle(new Vec2i(position.getX() + 6, position.getY() + 34), size.getWidth() - 14, 1, fontColor);
 
-            if (skillSet == null) return;
             var skillIndex = 0;
 
             for (int col = 0; col < cols; col++) {

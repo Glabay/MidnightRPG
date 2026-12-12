@@ -5,6 +5,7 @@ import dev.midnightcoder.rpg.GameServices;
 import dev.midnightcoder.rpg.assets.AssetManager;
 import dev.midnightcoder.rpg.client.ClientContainers;
 import dev.midnightcoder.rpg.client.ClientEvent;
+import dev.midnightcoder.rpg.client.ClientStats;
 import dev.midnightcoder.rpg.client.ContainerKind;
 import dev.midnightcoder.rpg.client.SlotContents;
 import dev.midnightcoder.rpg.content.skills.gathering.GatheringAction;
@@ -17,6 +18,7 @@ import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.npc.NpcManager;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.entity.object.GameObject;
+import dev.midnightcoder.rpg.entity.skill.SkillType;
 import dev.midnightcoder.rpg.item.ItemManager;
 import dev.midnightcoder.rpg.save.SaveManager;
 import dev.midnightcoder.rpg.util.GameTick;
@@ -174,6 +176,31 @@ class GameWorldTest {
         events.clear();
         world.update(DELTA);
         assertTrue(changes(ContainerKind.BACKPACK).isEmpty(), "nothing is sent when nothing changed");
+    }
+
+    @Test
+    @DisplayName("experience gained and damage taken reach the screen's copy of the player's stats")
+    void statsReachTheScreen() {
+        var stats = new ClientStats();
+        world.update(DELTA);
+        player.getSkillSet().getSkill(SkillType.WOODCUTTING).addExp(500);
+        player.applyHit(3);
+        events.clear();
+        world.update(DELTA);
+        events.forEach(event -> {
+            switch (event) {
+                case ClientEvent.SkillChanged change -> stats.apply(change);
+                case ClientEvent.HealthChanged change -> stats.apply(change);
+                default -> { }
+            }
+        });
+        assertEquals(1, events.stream().filter(ClientEvent.SkillChanged.class::isInstance).count(),
+            "only the skill that changed is sent");
+        var woodcutting = player.getSkillSet().getSkill(SkillType.WOODCUTTING);
+        assertEquals(woodcutting.getLevel(), stats.getSkill(SkillType.WOODCUTTING).getLevel());
+        assertEquals(woodcutting.getExperienceInt(), stats.getSkill(SkillType.WOODCUTTING).getExperienceInt());
+        assertEquals(player.getCurrentHealth(), stats.getHealth());
+        assertEquals(player.getMaxHealth() - 3, stats.getHealth());
     }
 
     private List<ClientEvent.ContainerChanged> changes(ContainerKind kind) {

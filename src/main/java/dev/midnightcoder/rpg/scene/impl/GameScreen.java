@@ -3,6 +3,7 @@ package dev.midnightcoder.rpg.scene.impl;
 import dev.midnightcoder.engine.world.tile.Tile;
 import dev.midnightcoder.rpg.client.ClientContainers;
 import dev.midnightcoder.rpg.client.ClientEvent;
+import dev.midnightcoder.rpg.client.ClientStats;
 import dev.midnightcoder.rpg.content.shop.ShopTrading;
 import dev.midnightcoder.rpg.entity.combat.CombatTimer;
 import dev.midnightcoder.rpg.MidnightRPG;
@@ -72,6 +73,7 @@ public class GameScreen extends Scene {
     private MakeMenuHUD makeMenuHUD;
     private ChatHUD chatHUD;
     private final ClientContainers containers = new ClientContainers();
+    private final ClientStats stats = new ClientStats();
     private DialogueInterface dialogueInterface;
     private BankHUD bankHUD;
     private TutorialOverlay tutorialOverlay;
@@ -383,7 +385,7 @@ public class GameScreen extends Scene {
 
     private void loadHeadsUpDisplays() {
         // - TopBar  | Health: [===99/99===]          | CENTER HUD |              |
-        topHUD = new TopHUD(player);
+        topHUD = new TopHUD(player, stats);
         tutorialHUD = new TutorialHUD(gameWorld.getTutorial(), player);
 
         // - Anything central | Equipment, bank/storage, settings
@@ -404,7 +406,7 @@ public class GameScreen extends Scene {
         // - BottomBar | Chat/Dialogue window             | [I][C][S][S][M][Q][S][E]] |
         bottomHUD = new BottomHUD(player, mouse);
         inventoryHUD = new InventoryHUD(player, this, mouse, itemOptionHandler);
-        skillsHUD = new SkillsHUD(player);
+        skillsHUD = new SkillsHUD(player, stats);
         combatHUD = new CombatHUD(player, mouse);
         spellbookHUD = new SpellbookHUD(player, mouse, gameServices.cacheReader());
         makeMenuHUD = new MakeMenuHUD(player, mouse, this, gameServices.cacheReader(),
@@ -484,6 +486,8 @@ public class GameScreen extends Scene {
     private void show(ClientEvent event) {
         switch (event) {
             case ClientEvent.ContainerChanged change -> containers.apply(change);
+            case ClientEvent.SkillChanged change -> stats.apply(change);
+            case ClientEvent.HealthChanged change -> stats.apply(change);
             case ClientEvent.MessageShown(var text) -> chatHUD.addMessage(text);
             case ClientEvent.InfoShown info -> dialogueInterface.showInfo(info);
             case ClientEvent.DialogueShown frame -> dialogueInterface.show(frame);

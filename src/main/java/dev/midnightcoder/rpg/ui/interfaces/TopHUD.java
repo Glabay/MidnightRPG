@@ -6,6 +6,7 @@ import dev.midnightcoder.engine.renderer.ui.components.UIProgressBar;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.engine.window.WindowConfig;
 
+import dev.midnightcoder.rpg.client.ClientStats;
 import dev.midnightcoder.rpg.entity.Entity;
 import dev.midnightcoder.rpg.entity.ground.GroundItem;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
@@ -22,6 +23,7 @@ import java.awt.*;
  */
 public class TopHUD extends UIPanel {
     private final Player player;
+    private final ClientStats stats;
 
     private UIProgressBar uiHealthBar;
     private UILabel uiHealthBarLabel;
@@ -29,9 +31,10 @@ public class TopHUD extends UIPanel {
     private UILabel mobInfo2;
 
 
-    public TopHUD(Player player) {
+    public TopHUD(Player player, ClientStats stats) {
         super(new Vec2i(), new Vec2i(WindowConfig.getWindowWidth(), 32));
         this.player = player;
+        this.stats = stats;
         addTopPanel();
         display();
     }
@@ -66,8 +69,8 @@ public class TopHUD extends UIPanel {
     public void update() {
         if (visible) {
             if (player != null) {
-                uiHealthBar.setProgress(player.getCurrentHealth() / (double) player.getMaxHealth());
-                uiHealthBarLabel.updateText("Health: " + player.getCurrentHealth() + "/" + player.getMaxHealth());
+                uiHealthBar.setProgress(stats.getMaxHealth() > 0 ? stats.getHealth() / (double) stats.getMaxHealth() : 0);
+                uiHealthBarLabel.updateText("Health: " + stats.getHealth() + "/" + stats.getMaxHealth());
 
                 if (player.getSelectedEntity() != null) {
                     if (entityWithinDist(player.getSelectedEntity())) {

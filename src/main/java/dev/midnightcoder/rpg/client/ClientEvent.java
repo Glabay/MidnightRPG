@@ -2,6 +2,7 @@ package dev.midnightcoder.rpg.client;
 
 import dev.midnightcoder.cache.model.SkillRecipeDefinition;
 import dev.midnightcoder.rpg.content.shop.Shop;
+import dev.midnightcoder.rpg.entity.skill.SkillType;
 
 import java.util.List;
 
@@ -27,6 +28,13 @@ public sealed interface ClientEvent {
         public ContainerChanged {
             slots = List.copyOf(slots);
         }
+    }
+
+    /** A skill's experience changed; its level follows from it. */
+    record SkillChanged(SkillType skill, int experience) implements ClientEvent {
+    }
+
+    record HealthChanged(int current, int max) implements ClientEvent {
     }
 
     /** A line for the player's chat box, such as "You get some logs." */
