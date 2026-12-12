@@ -1,5 +1,6 @@
 package dev.midnightcoder.server.npc;
 
+import dev.midnightcoder.cache.model.NPCDefinition;
 import dev.midnightcoder.server.world.ServerRegion;
 import dev.midnightcoder.shared.net.ServerPacket;
 import dev.midnightcoder.shared.world.TilePoint;
@@ -9,7 +10,8 @@ import java.util.Deque;
 import java.util.List;
 
 /**
- * One NPC as the server runs it: where it stands, where it is walking, and how much health it has.
+ * One NPC as the server runs it: where it stands, where it is walking, its health, and whether it is dying or gone
+ * until it respawns.
  *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
@@ -19,31 +21,33 @@ import java.util.List;
  */
 public final class ServerNpc {
     private final int index;
-    private final int npcId;
+    private final NPCDefinition definition;
     private final ServerRegion region;
     private final TilePoint home;
     private final boolean wanders;
     private final String dialogue;
-    private final int maxHealth;
     private final Deque<TilePoint> route = new ArrayDeque<>();
     private TilePoint tile;
     private int health;
+    private boolean fighting;
+    /** Ticks until a dying NPC is gone, or a gone one is back; 0 while it is alive. */
+    private int countdown;
+    private boolean gone;
 
     /**
      * @param wanders  whether it walks about near home when left alone
      * @param dialogue the conversation talking to it starts, empty for its usual one
      */
-    public ServerNpc(int index, int npcId, ServerRegion region, TilePoint home, boolean wanders, String dialogue,
-                     int maxHealth) {
+    public ServerNpc(int index, NPCDefinition definition, ServerRegion region, TilePoint home, boolean wanders,
+                     String dialogue) {
         this.index = index;
-        this.npcId = npcId;
+        this.definition = definition;
         this.region = region;
         this.home = home;
         this.wanders = wanders;
         this.dialogue = dialogue == null ? "" : dialogue;
-        this.maxHealth = maxHealth;
         this.tile = home;
-        this.health = maxHealth;
+        this.health = definition.getHealth();
     }
 
     public int index() {
@@ -51,7 +55,11 @@ public final class ServerNpc {
     }
 
     public int npcId() {
-        return npcId;
+        return definition.getId();
+    }
+
+    public NPCDefinition definition() {
+        return definition;
     }
 
     public ServerRegion region() {
@@ -92,7 +100,68 @@ public final class ServerNpc {
         }
     }
 
+    public int health() {
+        return health;
+    }
+
+    public int maxHealth() {
+        return definition.getHealth();
+    }
+
+    /** @return whether it can fight or be fought: neither dying nor gone */
+    public boolean isAlive() {
+        return health > 0 && !gone;
+    }
+
+    /** @return whether it is shown at all; a dying NPC still is, until it is gone */
+    public boolean isShown() {
+        return !gone;
+    }
+
+    /** Takes the damage, starting its death once its health runs out. */
+    public void hit(int damage) {
+        if (!isAlive()) {
+            return;
+        }
+        health = Math.max(0, health - damage);
+        if (health == 0) {
+            route.clear();
+            fighting = false;
+            countdown = Math.max(1, definition.getDeathDelay());
+        }
+    }
+
+    /**
+     * Counts a dying NPC down to gone, and a gone one back to life at home, at full health, if it has a respawn
+     * time.
+     *
+     * @return true on the tick it goes, so its drop can be rolled
+     */
+    public boolean tickDeath() {
+        if (countdown == 0 || --countdown > 0) {
+            return false;
+        }
+        if (gone) {
+            gone = false;
+            health = maxHealth();
+            tile = home;
+            return false;
+        }
+        gone = true;
+        // An NPC with no respawn time stays gone, as in the game.
+        countdown = Math.max(0, definition.getRespawnTicks());
+        return true;
+    }
+
+    public boolean isFighting() {
+        return fighting;
+    }
+
+    public void setFighting(boolean fighting) {
+        this.fighting = fighting && isAlive();
+    }
+
     public ServerPacket.NpcState state() {
-        return new ServerPacket.NpcState(index, npcId, tile, health, maxHealth, dialogue);
+        return new ServerPacket.NpcState(index, npcId(), tile, health, maxHealth(), dialogue);
     }
 }

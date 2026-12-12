@@ -4,6 +4,7 @@ import dev.midnightcoder.server.item.StoredItem;
 import dev.midnightcoder.server.skill.StoredSkill;
 
 import java.util.List;
+import java.util.OptionalInt;
 
 /**
  * How an attempt to log in or register turned out.
@@ -21,9 +22,10 @@ public sealed interface LoginOutcome {
      * @param save  the account's saved game, compressed; empty when it has none
      * @param items  what the account carries, wears and banks; none for a new account
      * @param skills the account's experience in each skill; none for a new account
+     * @param health the account's health when it last left the game; empty if it never did
      */
     record LoggedIn(long accountId, String username, boolean newAccount, byte[] save, List<StoredItem> items,
-                    List<StoredSkill> skills) implements LoginOutcome {
+                    List<StoredSkill> skills, OptionalInt health) implements LoginOutcome {
         public LoggedIn {
             items = List.copyOf(items);
             skills = List.copyOf(skills);

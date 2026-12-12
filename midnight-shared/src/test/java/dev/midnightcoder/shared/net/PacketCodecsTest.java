@@ -3,6 +3,7 @@ package dev.midnightcoder.shared.net;
 import dev.midnightcoder.shared.inventory.ContainerKind;
 import dev.midnightcoder.shared.inventory.SlotContents;
 import dev.midnightcoder.shared.item.EquipmentSlot;
+import dev.midnightcoder.shared.combat.CombatStyle;
 import dev.midnightcoder.shared.item.ItemAmount;
 import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.shared.world.TilePoint;
@@ -63,8 +64,10 @@ class PacketCodecsTest {
             new ClientPacket.ItemsChanged(4, ContainerKind.BACKPACK, List.of(new ItemAmount(74, 10)),
                 List.of(new ItemAmount(10, 1), new ItemAmount(11, 2))),
             new ClientPacket.ItemsChanged(5, ContainerKind.EQUIPMENT, List.of(), List.of()),
-            new ClientPacket.NpcKilled(3, new TilePoint(20, 21)),
-            new ClientPacket.ExperienceGained(6, SkillType.WOODCUTTING, 25));
+            new ClientPacket.ExperienceGained(6, SkillType.WOODCUTTING, 25),
+            new ClientPacket.Attack(3),
+            new ClientPacket.ChooseCombatStyle(CombatStyle.RAPID),
+            new ClientPacket.Autocast(ClientPacket.Autocast.NO_SPELL));
     }
 
     static List<ServerPacket> serverPackets() {
@@ -81,8 +84,8 @@ class PacketCodecsTest {
             new ServerPacket.LoginAccepted("Zezima", false, new byte[]{9, 8, 7}),
             new ServerPacket.LoginRefused("That username is taken."),
             new ServerPacket.PlayerSync(7, 1, new TilePoint(40, 41), true, List.of(
-                new ServerPacket.OtherPlayer(2, "Zezima", new TilePoint(42, 41)),
-                new ServerPacket.OtherPlayer(5, "Woox", new TilePoint(1, 1)))),
+                new ServerPacket.OtherPlayer(2, "Zezima", new TilePoint(42, 41), 7, 10),
+                new ServerPacket.OtherPlayer(5, "Woox", new TilePoint(1, 1), 99, 99))),
             new ServerPacket.PlayerSync(0, 0, new TilePoint(37, 50), false, List.of()),
             new ServerPacket.ContainerUpdate(9, ContainerKind.BANK, 500, List.of(new SlotContents(499, 74, Integer.MAX_VALUE),
                 SlotContents.empty(0))),
@@ -92,7 +95,13 @@ class PacketCodecsTest {
             new ServerPacket.GameMessage("You don't have enough inventory space."),
             new ServerPacket.SkillUpdate(3, SkillType.HITPOINTS, 1154),
             new ServerPacket.NpcUpdate(2, List.of(new ServerPacket.NpcState(7, 4, new TilePoint(5, 6), 8, 8, ""),
-                new ServerPacket.NpcState(8, 17, new TilePoint(9, 9), 10, 10, "citizen_market"))));
+                new ServerPacket.NpcState(8, 17, new TilePoint(9, 9), 10, 10, "citizen_market"))),
+            new ServerPacket.HitShown(new ServerPacket.MobRef(ServerPacket.MobKind.NPC, 7), 3),
+            new ServerPacket.ProjectileShown(new ServerPacket.MobRef(ServerPacket.MobKind.YOU, 0),
+                new ServerPacket.MobRef(ServerPacket.MobKind.PLAYER, 4), 12),
+            new ServerPacket.HealthUpdate(6, 10),
+            new ServerPacket.Killed(4),
+            new ServerPacket.Died());
     }
 
     @ParameterizedTest

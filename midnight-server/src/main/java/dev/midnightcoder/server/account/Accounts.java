@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -64,7 +65,8 @@ public final class Accounts implements AutoCloseable {
                 return store.create(username, Passwords.hash(password, salt, iterations), salt, iterations)
                     .<LoginOutcome>map(account -> {
                         log.info("Registered {}", account);
-                        return new LoginOutcome.LoggedIn(account.id(), account.username(), true, new byte[0], List.of(), List.of());
+                        return new LoginOutcome.LoggedIn(account.id(), account.username(), true, new byte[0], List.of(), List.of(),
+                            OptionalInt.empty());
                     })
                     .orElseGet(() -> new LoginOutcome.Refused("That username is taken."));
             } catch (SQLException e) {
@@ -91,7 +93,7 @@ public final class Accounts implements AutoCloseable {
                 }
                 store.recordLogin(account.id());
                 return new LoginOutcome.LoggedIn(account.id(), account.username(), false, store.loadSave(account.id()),
-                    store.loadItems(account.id()), store.loadSkills(account.id()));
+                    store.loadItems(account.id()), store.loadSkills(account.id()), store.loadHealth(account.id()));
             } catch (SQLException e) {
                 log.error("Couldn't check a login", e);
                 return new LoginOutcome.Refused(FAILED);
@@ -134,6 +136,17 @@ public final class Accounts implements AutoCloseable {
                 store.storeSkills(accountId, copy);
             } catch (SQLException e) {
                 log.error("Couldn't store the skills of account {}", accountId, e);
+            }
+        }, thread);
+    }
+
+    /** Keeps the account's health, as it was when the player left the game. */
+    public CompletableFuture<Void> saveHealth(long accountId, int health) {
+        return CompletableFuture.runAsync(() -> {
+            try {
+                store.storeHealth(accountId, health);
+            } catch (SQLException e) {
+                log.error("Couldn't store the health of account {}", accountId, e);
             }
         }, thread);
     }

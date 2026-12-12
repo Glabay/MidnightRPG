@@ -15,7 +15,7 @@ import java.util.Map;
 
 /**
  * The most experience one action of the game's own skilling rules gives in each skill, so a claim of more is turned
- * down. Skills the game doesn't train itself can't be claimed at all.
+ * down. Skills the game doesn't train itself, such as those fights train on the server, can't be claimed at all.
  *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
@@ -24,14 +24,6 @@ import java.util.Map;
  * @since 2026-12-12
  */
 public final class ExperienceLimits {
-    /**
-     * Fights still run in the game until the server runs combat, so combat experience is claimed too, up to a hit's
-     * worth from the strongest attack in the game.
-     */
-    static final int INTERIM_COMBAT_LIMIT = 200;
-    private static final List<SkillType> COMBAT = List.of(SkillType.ATTACK, SkillType.STRENGTH, SkillType.DEFENCE,
-        SkillType.RANGED, SkillType.MAGIC, SkillType.HITPOINTS);
-
     private final Map<SkillType, Integer> limits = new EnumMap<>(SkillType.class);
 
     public ExperienceLimits(List<SkillResourceDefinition> resources, List<SkillRecipeDefinition> recipes,
@@ -39,7 +31,6 @@ public final class ExperienceLimits {
         resources.forEach(resource -> raise(SkillType.fromCache(resource.getSkill()), resource.getExperience()));
         recipes.forEach(recipe -> raise(SkillType.fromCache(recipe.getSkill()), recipe.getExperience()));
         fireLogs.forEach(log -> raise(SkillType.FIREMAKING, log.getExperience()));
-        COMBAT.forEach(skill -> raise(skill, INTERIM_COMBAT_LIMIT));
     }
 
     public static ExperienceLimits load(Path cacheFile) throws IOException, SQLException {

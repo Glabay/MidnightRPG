@@ -87,6 +87,7 @@ public final class TestServers {
                 tile_y INTEGER, wander INTEGER, dialogue_id TEXT)""");
             statement.execute("INSERT INTO npc_spawns VALUES (1, %d, %d, 5, 5, 0, '')".formatted(WEST_REGION, COW));
             writeSkilling(statement);
+            writeCombat(statement);
             statement.execute("CREATE TABLE maps (id TEXT PRIMARY KEY, png_data BLOB)");
             try (var insert = connection.prepareStatement("INSERT INTO maps VALUES ('island', ?)")) {
                 insert.setBytes(1, blob);
@@ -112,6 +113,19 @@ public final class TestServers {
             CREATE TABLE fire_logs (id INTEGER PRIMARY KEY, item_id INTEGER, level_required INTEGER, experience INTEGER,
             burn_ticks INTEGER, fire_object_id INTEGER)""");
         statement.execute("INSERT INTO fire_logs VALUES (1, 10, 1, 40, 50, -1)");
+    }
+
+    /** No weapon, ammunition or spell yet: players fight with their fists. */
+    private static void writeCombat(java.sql.Statement statement) throws Exception {
+        statement.execute("""
+            CREATE TABLE weapons (id INTEGER PRIMARY KEY, item_id INTEGER, combat_type TEXT, attack_range INTEGER,
+            requires_ammo INTEGER)""");
+        statement.execute("""
+            CREATE TABLE ammunition (id INTEGER PRIMARY KEY, item_id INTEGER, ranged_strength INTEGER,
+            projectile_texture_id INTEGER)""");
+        statement.execute("""
+            CREATE TABLE spells (id INTEGER PRIMARY KEY, name TEXT, level_required INTEGER, experience INTEGER,
+            max_hit INTEGER, attack_range INTEGER, projectile_texture_id INTEGER, rune_costs TEXT)""");
     }
 
     /** Every item in the starter pack, those given more than one of stacking, as the real ones do. */

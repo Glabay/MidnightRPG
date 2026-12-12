@@ -3,7 +3,6 @@ package dev.midnightcoder.rpg.net;
 import dev.midnightcoder.rpg.item.ServerItems;
 import dev.midnightcoder.shared.item.EquipmentSlot;
 import dev.midnightcoder.shared.net.ClientPacket;
-import dev.midnightcoder.shared.world.TilePoint;
 
 import java.util.function.Consumer;
 
@@ -37,10 +36,5 @@ public record ConnectionItems(Consumer<ClientPacket> send) implements ServerItem
     @Override
     public void unequip(EquipmentSlot slot) {
         send.accept(new ClientPacket.Unequip(slot));
-    }
-
-    @Override
-    public void killed(int npcId, TilePoint tile) {
-        send.accept(new ClientPacket.NpcKilled(npcId, tile));
     }
 }

@@ -5,6 +5,7 @@ import dev.midnightcoder.server.account.Accounts;
 import dev.midnightcoder.server.cache.CacheTransfer;
 import dev.midnightcoder.server.cache.ServerCache;
 import dev.midnightcoder.server.GameData;
+import dev.midnightcoder.server.combat.CombatRules;
 import dev.midnightcoder.server.item.ItemRules;
 import dev.midnightcoder.server.npc.NpcRules;
 import dev.midnightcoder.server.skill.SkillRules;
@@ -48,6 +49,7 @@ public final class SessionRules {
     private final ItemRules<Session> items;
     private final SkillRules<Session> skills;
     private final NpcRules<Session> npcs;
+    private final CombatRules<Session> combat;
 
     public SessionRules(ServerConfig.Timeouts timeouts, ServerCache cache, Accounts accounts, GameData data) {
         this.timeouts = timeouts;
@@ -58,6 +60,7 @@ public final class SessionRules {
         this.items = new ItemRules<>(data.items(), data.loot(), new Random());
         this.skills = new SkillRules<>(data.experience());
         this.npcs = new NpcRules<>(data.world(), data.npcSpawns(), data.npcs(), new Random());
+        this.combat = new CombatRules<>(npcs, data.combat(), new SessionFighters(world, items, skills), new Random());
     }
 
     public void handle(Session session, ClientPacket packet, long nowNanos) {
@@ -87,19 +90,21 @@ public final class SessionRules {
             case ClientPacket.ExperienceGained claim when session.state() == SessionState.IN_GAME -> skills.claim(session, claim);
             case ClientPacket.Unequip unequip when session.state() == SessionState.IN_GAME -> items.unequip(session, unequip);
             case ClientPacket.ItemsChanged claim when session.state() == SessionState.IN_GAME -> items.claim(session, claim);
-            case ClientPacket.NpcKilled kill when session.state() == SessionState.IN_GAME ->
-                world.presence(session).ifPresent(presence -> items.killed(session, presence, kill));
+            case ClientPacket.Attack attack when session.state() == SessionState.IN_GAME -> combat.attack(session, attack);
+            case ClientPacket.ChooseCombatStyle choice when session.state() == SessionState.IN_GAME ->
+                combat.chooseStyle(session, choice);
+            case ClientPacket.Autocast autocast when session.state() == SessionState.IN_GAME -> combat.autocast(session, autocast);
             case ClientPacket.Logout _ when session.state() == SessionState.IN_GAME -> {
+                keepProgress(session);
                 world.leave(session);
                 npcs.leave(session);
-                keepProgress(session);
                 logins.logout(session, nowNanos);
             }
             case ClientPacket.Handshake _, ClientPacket.CacheCheck _, ClientPacket.CacheVerified _, ClientPacket.Register _,
                  ClientPacket.Login _, ClientPacket.SaveGame _, ClientPacket.Logout _, ClientPacket.WalkRoute _,
                  ClientPacket.Place _, ClientPacket.DropItem _, ClientPacket.TakeGroundItem _, ClientPacket.Equip _,
-                 ClientPacket.Unequip _, ClientPacket.ItemsChanged _, ClientPacket.NpcKilled _,
-                 ClientPacket.ExperienceGained _ -> refuse(session, packet);
+                 ClientPacket.Unequip _, ClientPacket.ItemsChanged _, ClientPacket.ExperienceGained _,
+                 ClientPacket.Attack _, ClientPacket.ChooseCombatStyle _, ClientPacket.Autocast _ -> refuse(session, packet);
         }
     }
 
@@ -112,15 +117,16 @@ public final class SessionRules {
                 world.enter(session, account.username());
                 items.enter(session, account.accountId(), account.newAccount(), account.items());
                 skills.enter(session, account.accountId(), account.newAccount(), account.skills());
+                combat.enter(session, account.health());
             });
         }
     }
 
     /** Lets go of what a closed session held, such as its account and its place in the world. */
     public void forget(Session session) {
+        keepProgress(session);
         world.leave(session);
         npcs.leave(session);
-        keepProgress(session);
         logins.forget(session);
     }
 
@@ -135,8 +141,10 @@ public final class SessionRules {
         skills.owned(session).ifPresent(owned -> accounts.saveSkills(owned.accountId(), owned.skills().stored()));
     }
 
-    /** Keeps the items and skills of a player who is leaving the game. */
+    /** Keeps the items, skills and health of a player who is leaving the game. */
     private void keepProgress(Session session) {
+        var health = combat.leave(session);
+        skills.owned(session).ifPresent(owned -> health.ifPresent(left -> accounts.saveHealth(owned.accountId(), left)));
         items.leave(session).ifPresent(owned -> accounts.saveItems(owned.accountId(), owned.items().stored()));
         skills.leave(session).ifPresent(owned -> accounts.saveSkills(owned.accountId(), owned.skills().stored()));
     }
@@ -147,11 +155,15 @@ public final class SessionRules {
      */
     public void tick() {
         world.tick();
-        npcs.tick(world.occupiedRegions());
+        combat.tick();
+        npcs.tick(world.occupiedRegions(), combat::gone);
         items.tick(world::presence);
         items.sync(world::presence, Session::send);
         skills.sync(Session::send);
-        world.forEachPlaced((session, presence) -> npcs.sync(session, presence, Session::send));
+        world.forEachPlaced((session, presence) -> {
+            npcs.sync(session, presence, Session::send);
+            combat.sync(session, presence, Session::send);
+        });
     }
 
     /** Tells each player in the world where they and those around them stand, if that changed. */

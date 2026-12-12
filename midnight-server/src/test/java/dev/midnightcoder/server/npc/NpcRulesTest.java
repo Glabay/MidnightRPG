@@ -45,6 +45,7 @@ class NpcRulesTest {
 
     private final ScriptedRandom random = new ScriptedRandom();
     private final List<ServerPacket.NpcUpdate> sent = new ArrayList<>();
+    private final List<ServerNpc> gone = new ArrayList<>();
     private NpcRules<String> rules;
 
     @BeforeAll
@@ -70,10 +71,10 @@ class NpcRulesTest {
         spawn();
         var west = world.region(WEST_REGION).orElseThrow();
         random.script(0, 6, 4);
-        rules.tick(Set.of(west));
-        rules.tick(Set.of(west));
+        rules.tick(Set.of(west), gone::add);
+        rules.tick(Set.of(west), gone::add);
         assertEquals(new TilePoint(6, 5), citizen().tile());
-        rules.tick(Set.of(west));
+        rules.tick(Set.of(west), gone::add);
         assertEquals(new TilePoint(7, 5), citizen().tile());
         assertFalse(citizen().isWalking());
         assertEquals(new TilePoint(8, 6), rules.in(west).get(1).tile(), "the guard doesn't wander");
@@ -84,9 +85,31 @@ class NpcRulesTest {
     void emptyRegionsWait() {
         spawn();
         random.script(0, 6, 4);
-        rules.tick(Set.of());
+        rules.tick(Set.of(), gone::add);
         assertEquals(HOME, citizen().tile());
         assertEquals(3, random.left(), "nothing was rolled for them");
+    }
+
+    @Test
+    @DisplayName("a killed NPC lies dying for its death delay, is gone for its respawn time, then is back at home")
+    void deathAndRespawn() {
+        spawn();
+        var west = world.region(WEST_REGION).orElseThrow();
+        var guard = rules.in(west).get(1);
+        guard.hit(20);
+        assertFalse(guard.isAlive());
+        assertTrue(guard.isShown(), "still shown while dying");
+        rules.tick(Set.of(), gone::add);
+        assertTrue(guard.isShown());
+        rules.tick(Set.of(), gone::add);
+        assertEquals(List.of(guard), gone, "gone after its two ticks of dying");
+        assertFalse(guard.isShown());
+        for (var tick = 0; tick < 3; tick++) {
+            rules.tick(Set.of(), gone::add);
+        }
+        assertTrue(guard.isAlive());
+        assertEquals(20, guard.health());
+        assertEquals(new TilePoint(8, 6), guard.tile());
     }
 
     @Test
@@ -104,8 +127,8 @@ class NpcRulesTest {
         assertEquals(2, sent.getFirst().npcs().size());
 
         random.script(0, 6, 4);
-        rules.tick(Set.of(alice.region()));
-        rules.tick(Set.of(alice.region()));
+        rules.tick(Set.of(alice.region()), gone::add);
+        rules.tick(Set.of(alice.region()), gone::add);
         rules.sync("alice", alice, this::record);
         assertEquals(new TilePoint(6, 5), sent.getLast().npcs().getFirst().tile());
 
@@ -144,6 +167,8 @@ class NpcRulesTest {
     private static NPCDefinition definition(int id, int health) {
         var definition = new NPCDefinition(id);
         definition.setHealth(health);
+        definition.setDeathDelay(2);
+        definition.setRespawnTicks(3);
         return definition;
     }
 

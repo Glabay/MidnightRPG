@@ -9,7 +9,6 @@ import dev.midnightcoder.shared.drop.NPCDropTable;
 import dev.midnightcoder.shared.combat.CombatStats;
 import dev.midnightcoder.rpg.entity.combat.NpcCombat;
 import dev.midnightcoder.rpg.entity.ground.GroundItem;
-import dev.midnightcoder.rpg.item.ServerItems;
 import dev.midnightcoder.rpg.entity.mob.Mob;
 import dev.midnightcoder.rpg.entity.mob.TileMotion;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
@@ -24,7 +23,6 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static dev.midnightcoder.rpg.entity.combat.Combat.DEFAULT_DEATH_DELAY;
@@ -177,13 +175,12 @@ public class NPC extends Mob {
         }
     }
 
+    /** Drops the NPC's loot for its killer; the server drops it itself for an NPC it runs. */
     public List<GroundItem> dropItems() {
-        Player killer = (lastAttacker instanceof Player p) ? p : null;
-        var server = killer == null ? Optional.<ServerItems>empty() : killer.serverItems();
-        if (server.isPresent()) {
-            server.get().killed(id, getTile());
+        if (serverTile != null) {
             return List.of();
         }
+        Player killer = (lastAttacker instanceof Player p) ? p : null;
         return dropManager.dropItems(this, killer);
     }
 

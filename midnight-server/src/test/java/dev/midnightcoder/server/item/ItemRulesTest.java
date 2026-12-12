@@ -2,7 +2,6 @@ package dev.midnightcoder.server.item;
 
 import dev.midnightcoder.cache.model.ItemDefinition;
 import dev.midnightcoder.cache.model.NpcDropDefinition;
-import dev.midnightcoder.cache.model.NpcSpawnDefinition;
 import dev.midnightcoder.server.TestServers;
 import dev.midnightcoder.server.world.Presence;
 import dev.midnightcoder.server.world.ServerWorld;
@@ -52,7 +51,6 @@ class ItemRulesTest {
     private static final int ARROWS = 17;
     private static final int QUEST_ITEM = 18;
     private static final int COW = 1;
-    private static final int GOBLIN = 2;
     private static final TilePoint START = new TilePoint(5, 5);
     private static final int BACKPACK_SLOTS = new Backpack().getCapacity();
     private static ServerWorld world;
@@ -74,7 +72,7 @@ class ItemRulesTest {
     @BeforeEach
     void setUp() {
         places = new WorldRules<>(world);
-        var loot = new NpcLoot(List.of(drop(COW, ItemId.COINS, 3)), List.of(spawn(WEST_REGION, COW), spawn(99, GOBLIN)));
+        var loot = new NpcLoot(List.of(drop(COW, ItemId.COINS, 3)));
         rules = new ItemRules<>(definitions, loot, new Random(7));
     }
 
@@ -256,30 +254,17 @@ class ItemRulesTest {
     }
 
     @Test
-    @DisplayName("a reported kill drops what the server rolls, where the NPC fell, for the killer first")
+    @DisplayName("a kill drops what the server rolls, where the NPC fell, for the killer first")
     void kills() {
         enter("alice", 1, List.of());
         enter("bob", 2, List.of());
         tick();
-        rules.killed("alice", presence("alice"), new ClientPacket.NpcKilled(COW, new TilePoint(6, 5)));
+        rules.loot("alice", presence("alice").region(), COW, new TilePoint(6, 5));
         tick();
         var shown = ground("alice").shown();
         assertEquals(List.of(new ServerPacket.GroundStack(shown.getFirst().uid(), ItemId.COINS, 3, new TilePoint(6, 5))),
             shown);
         assertEquals(List.of(), shownItems("bob"));
-    }
-
-    @Test
-    @DisplayName("a kill of an NPC that doesn't live there, too far away, or straight after another drops nothing")
-    void badKills() {
-        enter("alice", 1, List.of());
-        tick();
-        rules.killed("alice", presence("alice"), new ClientPacket.NpcKilled(GOBLIN, START));
-        rules.killed("alice", presence("alice"), new ClientPacket.NpcKilled(COW, new TilePoint(5, 400)));
-        rules.killed("alice", presence("alice"), new ClientPacket.NpcKilled(COW, START));
-        rules.killed("alice", presence("alice"), new ClientPacket.NpcKilled(COW, START));
-        tick();
-        assertEquals(1, ground("alice").shown().size(), "only the first real kill drops");
     }
 
     private void enter(String name, long accountId, List<StoredItem> stored) {
@@ -362,12 +347,5 @@ class ItemRulesTest {
         drop.setMinAmount(amount);
         drop.setMaxAmount(amount);
         return drop;
-    }
-
-    private static NpcSpawnDefinition spawn(int regionId, int npcId) {
-        var spawn = new NpcSpawnDefinition(npcId);
-        spawn.setRegionId(regionId);
-        spawn.setNpcId(npcId);
-        return spawn;
     }
 }

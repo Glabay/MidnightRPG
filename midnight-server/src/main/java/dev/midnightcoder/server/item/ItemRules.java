@@ -1,6 +1,7 @@
 package dev.midnightcoder.server.item;
 
 import dev.midnightcoder.server.world.Presence;
+import dev.midnightcoder.server.world.ServerRegion;
 import dev.midnightcoder.shared.inventory.ContainerKind;
 import dev.midnightcoder.shared.inventory.SlotContents;
 import dev.midnightcoder.shared.item.Item;
@@ -48,10 +49,6 @@ public final class ItemRules<K> {
     static final String TOO_FAR = "You are too far away to pick that up.";
     /** The game picks up from a tile or two away, as far as it lets the player click from. */
     private static final int REACH_SQUARED = 2 * 2;
-    /** How far from the player a reported kill may lie: further than any attack reaches. */
-    private static final int KILL_REACH = 15;
-    /** A kill takes at least one attack, and the quickest weapons attack every few ticks. */
-    private static final int TICKS_BETWEEN_KILLS = 3;
     private static final List<ContainerKind> CONTAINERS = List.of(ContainerKind.BACKPACK, ContainerKind.EQUIPMENT,
         ContainerKind.BANK);
 
@@ -171,26 +168,18 @@ public final class ItemRules<K> {
         }
     }
 
-    /** Rolls the drop of an NPC the game says the player killed, where it fell, for them alone to see at first. */
-    public void killed(K key, Presence presence, ClientPacket.NpcKilled kill) {
+    /** Rolls the drop of an NPC the player killed, where it fell, for them alone to see at first. */
+    public void loot(K key, ServerRegion region, int npcId, TilePoint tile) {
         var holder = players.get(key);
-        if (holder == null || !presence.isPlaced() || now - holder.lastKill < TICKS_BETWEEN_KILLS) {
+        if (holder == null) {
             return;
         }
-        var region = presence.region();
-        var tile = kill.tile();
-        if (!loot.livesIn(region.id(), kill.npcId()) || !region.collision().inBounds(tile.x(), tile.y())
-            || tile.chebyshevDistance(presence.tile()) > KILL_REACH) {
-            log.debug("Turned down a kill of NPC {} at {} for account {}", kill.npcId(), tile, holder.accountId);
-            return;
-        }
-        holder.lastKill = now;
         var landing = region.nearestWalkable(tile);
-        for (var drop : loot.roll(kill.npcId(), random)) {
+        for (var drop : loot.roll(npcId, random)) {
             if (definitions.definition(drop.itemId()).isPresent()) {
                 ground.add(region.id(), landing, drop.itemId(), drop.amount(), holder.accountId);
             } else {
-                log.warn("NPC {} dropped item {}, which isn't in the cache", kill.npcId(), drop.itemId());
+                log.warn("NPC {} dropped item {}, which isn't in the cache", npcId, drop.itemId());
             }
         }
     }
@@ -278,7 +267,6 @@ public final class ItemRules<K> {
         private Integer pendingTake;
         private int ack;
         private int ackSent;
-        private long lastKill = Long.MIN_VALUE / 2;
 
         private Holder(long accountId, PlayerItems items) {
             this.accountId = accountId;

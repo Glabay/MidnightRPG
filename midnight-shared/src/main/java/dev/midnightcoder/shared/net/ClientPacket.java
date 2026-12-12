@@ -1,5 +1,6 @@
 package dev.midnightcoder.shared.net;
 
+import dev.midnightcoder.shared.combat.CombatStyle;
 import dev.midnightcoder.shared.inventory.ContainerKind;
 import dev.midnightcoder.shared.item.EquipmentSlot;
 import dev.midnightcoder.shared.item.ItemAmount;
@@ -154,11 +155,17 @@ public sealed interface ClientPacket {
     record ExperienceGained(int seq, SkillType skill, int amount) implements ClientPacket {
     }
 
-    /**
-     * An NPC the player fought died where it stood. The game still runs fights itself for now; the server rolls the
-     * drop from its own table, so the client can claim a kill but not choose the loot.
-     */
-    record NpcKilled(int npcId, TilePoint tile) implements ClientPacket {
+    /** The player means to fight the NPC: the game walks them up to it, and the server attacks once in reach. */
+    record Attack(int npcIndex) implements ClientPacket {
+    }
+
+    /** The style the player fights with, for the kind of weapon it is for. */
+    record ChooseCombatStyle(CombatStyle style) implements ClientPacket {
+    }
+
+    /** @param spellId the spell to cast on every attack, or {@link #NO_SPELL} to fight with the weapon */
+    record Autocast(int spellId) implements ClientPacket {
+        public static final int NO_SPELL = -1;
     }
 
     PacketRegistry<ClientPacket> REGISTRY = new PacketRegistry<>(
@@ -233,19 +240,17 @@ public sealed interface ClientPacket {
             in -> new ItemsChanged(in.readInt(), Bytes.readEnum(in, ContainerKind.class),
                 Bytes.readList(in, MAX_CHANGED_ITEMS, ClientPacket::readAmount),
                 Bytes.readList(in, MAX_CHANGED_ITEMS, ClientPacket::readAmount))),
-        new PacketCodec<>(16, NpcKilled.class,
-            (packet, out) -> {
-                out.writeInt(packet.npcId());
-                Bytes.writeTile(out, packet.tile());
-            },
-            in -> new NpcKilled(in.readInt(), Bytes.readTile(in))),
         new PacketCodec<>(17, ExperienceGained.class,
             (packet, out) -> {
                 out.writeInt(packet.seq());
                 Bytes.writeEnum(out, packet.skill());
                 out.writeInt(packet.amount());
             },
-            in -> new ExperienceGained(in.readInt(), Bytes.readEnum(in, SkillType.class), in.readInt()))
+            in -> new ExperienceGained(in.readInt(), Bytes.readEnum(in, SkillType.class), in.readInt())),
+        new PacketCodec<>(18, Attack.class, (packet, out) -> out.writeInt(packet.npcIndex()), in -> new Attack(in.readInt())),
+        new PacketCodec<>(19, ChooseCombatStyle.class, (packet, out) -> Bytes.writeEnum(out, packet.style()),
+            in -> new ChooseCombatStyle(Bytes.readEnum(in, CombatStyle.class))),
+        new PacketCodec<>(20, Autocast.class, (packet, out) -> out.writeInt(packet.spellId()), in -> new Autocast(in.readInt()))
     );
 
     private static void writeAmount(ByteBuf out, ItemAmount amount) {

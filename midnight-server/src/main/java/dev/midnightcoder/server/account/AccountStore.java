@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 /**
  * The accounts database: each account's name, password hash and saved game. One connection, used only by the
@@ -79,6 +80,11 @@ public final class AccountStore implements AutoCloseable {
                     skill TEXT NOT NULL,
                     experience INTEGER NOT NULL,
                     PRIMARY KEY (account_id, skill)
+                )""");
+            statement.execute("""
+                CREATE TABLE IF NOT EXISTS health (
+                    account_id INTEGER PRIMARY KEY REFERENCES accounts(id),
+                    current INTEGER NOT NULL
                 )""");
         } catch (SQLException e) {
             connection.close();
@@ -238,6 +244,25 @@ public final class AccountStore implements AutoCloseable {
             throw e;
         } finally {
             connection.setAutoCommit(true);
+        }
+    }
+
+    /** @return the account's health when it last left the game; empty if it never did */
+    public OptionalInt loadHealth(long accountId) throws SQLException {
+        try (var select = connection.prepareStatement("SELECT current FROM health WHERE account_id = ?")) {
+            select.setLong(1, accountId);
+            try (var row = select.executeQuery()) {
+                return row.next() ? OptionalInt.of(row.getInt("current")) : OptionalInt.empty();
+            }
+        }
+    }
+
+    public void storeHealth(long accountId, int health) throws SQLException {
+        try (var upsert = connection.prepareStatement(
+            "INSERT INTO health (account_id, current) VALUES (?, ?) ON CONFLICT(account_id) DO UPDATE SET current = excluded.current")) {
+            upsert.setLong(1, accountId);
+            upsert.setInt(2, health);
+            upsert.executeUpdate();
         }
     }
 

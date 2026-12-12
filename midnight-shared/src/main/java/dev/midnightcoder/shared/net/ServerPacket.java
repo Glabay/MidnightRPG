@@ -128,7 +128,7 @@ public sealed interface ServerPacket {
     }
 
     /** @param index the player's number on the server, the same for as long as they're logged in */
-    record OtherPlayer(int index, String username, TilePoint tile) {
+    record OtherPlayer(int index, String username, TilePoint tile, int health, int maxHealth) {
     }
 
     /**
@@ -184,6 +184,39 @@ public sealed interface ServerPacket {
         public static final int MAX_DIALOGUE_BYTES = 64;
     }
 
+    /** What a mob in a fight is to the player told of it. */
+    enum MobKind {
+        /** The player told; the index means nothing. */
+        YOU,
+        /** Another player, by their number on the server. */
+        PLAYER,
+        /** An NPC, by its number on the server. */
+        NPC
+    }
+
+    record MobRef(MobKind kind, int index) {
+    }
+
+    /** A hit landed in the player's region, a miss being one of 0. */
+    record HitShown(MobRef target, int damage) implements ServerPacket {
+    }
+
+    /** An arrow or spell set off in the player's region. */
+    record ProjectileShown(MobRef source, MobRef target, int textureId) implements ServerPacket {
+    }
+
+    /** The player's own health, sent when it changed. */
+    record HealthUpdate(int health, int maxHealth) implements ServerPacket {
+    }
+
+    /** An NPC the player fought died. */
+    record Killed(int npcId) implements ServerPacket {
+    }
+
+    /** The player died; the server has them at full health again, and the game takes them home. */
+    record Died() implements ServerPacket {
+    }
+
     /** A line for the chat box, such as why something can't be done. */
     record GameMessage(String text) implements ServerPacket {
     }
@@ -205,7 +238,18 @@ public sealed interface ServerPacket {
             out.writeInt(other.index());
             Bytes.writeString(out, other.username(), ClientPacket.MAX_USERNAME_BYTES);
             Bytes.writeTile(out, other.tile());
+            out.writeInt(other.health());
+            out.writeInt(other.maxHealth());
         }
+    }
+
+    private static void writeMob(ByteBuf out, MobRef mob) {
+        Bytes.writeEnum(out, mob.kind());
+        out.writeInt(mob.index());
+    }
+
+    private static MobRef readMob(ByteBuf in) {
+        return new MobRef(Bytes.readEnum(in, MobKind.class), in.readInt());
     }
 
     private static void writeNpc(ByteBuf out, NpcState npc) {
@@ -230,7 +274,8 @@ public sealed interface ServerPacket {
         var count = in.readUnsignedByte();
         var others = new ArrayList<OtherPlayer>(count);
         for (var i = 0; i < count; i++) {
-            others.add(new OtherPlayer(in.readInt(), Bytes.readString(in, ClientPacket.MAX_USERNAME_BYTES), Bytes.readTile(in)));
+            others.add(new OtherPlayer(in.readInt(), Bytes.readString(in, ClientPacket.MAX_USERNAME_BYTES), Bytes.readTile(in),
+                in.readInt(), in.readInt()));
         }
         return new PlayerSync(ack, regionId, tile, walking, others);
     }
@@ -310,7 +355,28 @@ public sealed interface ServerPacket {
                 out.writeInt(packet.regionId());
                 Bytes.writeList(out, packet.npcs(), NpcUpdate.MAX_NPCS, ServerPacket::writeNpc);
             },
-            in -> new NpcUpdate(in.readInt(), Bytes.readList(in, NpcUpdate.MAX_NPCS, ServerPacket::readNpc)))
+            in -> new NpcUpdate(in.readInt(), Bytes.readList(in, NpcUpdate.MAX_NPCS, ServerPacket::readNpc))),
+        new PacketCodec<>(16, HitShown.class,
+            (packet, out) -> {
+                writeMob(out, packet.target());
+                out.writeInt(packet.damage());
+            },
+            in -> new HitShown(readMob(in), in.readInt())),
+        new PacketCodec<>(17, ProjectileShown.class,
+            (packet, out) -> {
+                writeMob(out, packet.source());
+                writeMob(out, packet.target());
+                out.writeInt(packet.textureId());
+            },
+            in -> new ProjectileShown(readMob(in), readMob(in), in.readInt())),
+        new PacketCodec<>(18, HealthUpdate.class,
+            (packet, out) -> {
+                out.writeInt(packet.health());
+                out.writeInt(packet.maxHealth());
+            },
+            in -> new HealthUpdate(in.readInt(), in.readInt())),
+        new PacketCodec<>(19, Killed.class, (packet, out) -> out.writeInt(packet.npcId()), in -> new Killed(in.readInt())),
+        PacketCodec.empty(20, Died.class, new Died())
     );
 
     private static void writeSlot(ByteBuf out, SlotContents slot) {

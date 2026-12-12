@@ -25,6 +25,8 @@ public final class Presence {
     private final Deque<TilePoint> route = new ArrayDeque<>();
     private int ack;
     private ServerPacket.PlayerSync lastSync;
+    private int health;
+    private int maxHealth;
 
     Presence(int index, String username) {
         this.index = index;
@@ -95,7 +97,13 @@ public final class Presence {
         lastSync = sync;
     }
 
+    /** Sets the health others see over the player's head. */
+    public void showHealth(int health, int maxHealth) {
+        this.health = health;
+        this.maxHealth = maxHealth;
+    }
+
     ServerPacket.OtherPlayer asOther() {
-        return new ServerPacket.OtherPlayer(index, username, tile);
+        return new ServerPacket.OtherPlayer(index, username, tile, health, maxHealth);
     }
 }
