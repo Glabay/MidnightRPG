@@ -76,6 +76,7 @@ public class Player extends Mob {
     private ServerItems serverItems;
     private ServerFights serverFights;
     private ServerSkilling serverSkilling;
+    private ServerWindows serverWindows;
     private ServerPacket.Skilling serverSkillingShown = ServerPacket.Skilling.NONE;
     private SkillingAction skillingAction;
     private StepRule extraStepRule = (fromX, fromY, toX, toY) -> true;
@@ -356,6 +357,15 @@ public class Player extends Mob {
 
     public void setServerSkilling(ServerSkilling serverSkilling) {
         this.serverSkilling = serverSkilling;
+    }
+
+    /** @return where the player's bank and shop requests go, once the server runs them */
+    public Optional<ServerWindows> serverWindows() {
+        return Optional.ofNullable(serverWindows);
+    }
+
+    public void setServerWindows(ServerWindows serverWindows) {
+        this.serverWindows = serverWindows;
     }
 
     /** @return what the server says the player is training, shown when the game runs no skilling of its own */

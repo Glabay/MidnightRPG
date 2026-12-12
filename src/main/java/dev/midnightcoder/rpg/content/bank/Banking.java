@@ -3,6 +3,7 @@ package dev.midnightcoder.rpg.content.bank;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.util.AmountOption;
 import dev.midnightcoder.cache.model.ItemDefinition;
+import dev.midnightcoder.shared.net.ClientPacket;
 
 import java.util.List;
 import java.util.Locale;
@@ -42,6 +43,11 @@ public final class Banking {
             return;
         }
         var itemId = stack.getId();
+        var server = player.serverWindows();
+        if (server.isPresent()) {
+            withAmount(player, option, amount -> server.get().bankTransfer(ClientPacket.BankMove.WITHDRAW, bankSlot, itemId, amount));
+            return;
+        }
         withAmount(player, option, amount -> withdrawItem(player, itemId, amount));
     }
 
@@ -66,6 +72,12 @@ public final class Banking {
             return;
         }
         var definition = item.getDefinition();
+        var server = player.serverWindows();
+        if (server.isPresent()) {
+            withAmount(player, option, amount ->
+                server.get().bankTransfer(ClientPacket.BankMove.DEPOSIT, backpackSlot, definition.getId(), amount));
+            return;
+        }
         withAmount(player, option, amount -> depositItem(player, definition, amount));
     }
 
@@ -78,6 +90,11 @@ public final class Banking {
 
     public void depositBackpack(Player player) {
         if (!player.getInterfaces().isBankOpen()) {
+            return;
+        }
+        var server = player.serverWindows();
+        if (server.isPresent()) {
+            server.get().depositBackpack();
             return;
         }
         var full = false;

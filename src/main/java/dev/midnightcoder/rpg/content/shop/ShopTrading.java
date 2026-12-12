@@ -1,6 +1,7 @@
 package dev.midnightcoder.rpg.content.shop;
 
 import dev.midnightcoder.rpg.entity.mob.player.Player;
+import dev.midnightcoder.shared.net.ClientPacket;
 import dev.midnightcoder.shared.shop.Shop;
 import dev.midnightcoder.rpg.util.AmountOption;
 
@@ -47,6 +48,11 @@ public final class ShopTrading {
             return;
         }
         var itemId = item.getId();
+        var server = player.serverWindows();
+        if (server.isPresent()) {
+            withAmount(player, option, amount -> server.get().shopTrade(ClientPacket.ShopMove.BUY, slot, itemId, amount));
+            return;
+        }
         withAmount(player, option, amount -> {
             var current = indexOf(shop, itemId);
             if (current >= 0) {
@@ -66,6 +72,11 @@ public final class ShopTrading {
             player.sendMessage(shop.buys(item)
                 ? "%s: the shop will buy it for %s.".formatted(item.getName(), coins(Shop.sellPrice(item)))
                 : "The shop won't buy that.");
+            return;
+        }
+        var server = player.serverWindows();
+        if (server.isPresent()) {
+            withAmount(player, option, amount -> server.get().shopTrade(ClientPacket.ShopMove.SELL, slot, item.getId(), amount));
             return;
         }
         withAmount(player, option, amount ->

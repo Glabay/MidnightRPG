@@ -30,11 +30,13 @@ import dev.midnightcoder.rpg.GameServices;
 import dev.midnightcoder.rpg.assets.audio.MusicTrack;
 import dev.midnightcoder.rpg.content.bank.Banking;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
+import dev.midnightcoder.rpg.entity.mob.player.ServerWindows;
 import dev.midnightcoder.rpg.item.ItemOptionHandler;
 import dev.midnightcoder.rpg.entity.object.GameObject;
 import dev.midnightcoder.rpg.net.ConnectionFights;
 import dev.midnightcoder.rpg.net.ConnectionItems;
 import dev.midnightcoder.rpg.net.ConnectionSkilling;
+import dev.midnightcoder.rpg.net.ConnectionWindows;
 import dev.midnightcoder.rpg.net.ItemSync;
 import dev.midnightcoder.rpg.net.MovementSync;
 import dev.midnightcoder.rpg.net.NpcSync;
@@ -153,6 +155,7 @@ public class GameScreen extends Scene {
         var fights = new ConnectionFights(connection::requestItems);
         player.setServerFights(fights);
         player.setServerSkilling(new ConnectionSkilling(connection::requestItems));
+        player.setServerWindows(new ConnectionWindows(connection::requestItems));
         ((PlayerCombat) player.getCombat()).sendSettings(fights);
         playerContainers = new PlayerContainers(player, gameServices.cacheReader());
         tutorialOverlay = new TutorialOverlay(scene);
@@ -215,11 +218,24 @@ public class GameScreen extends Scene {
                 case ServerPacket.SkillDone done -> skillDone(done);
                 case ServerPacket.GroundItemUpdate ground -> gameServices.groundItemManager().show(ground);
                 case ServerPacket.GameMessage message -> player.sendMessage(message.text());
+                case ServerPacket.WindowOpened opened -> windowOpened(opened);
+                case ServerPacket.WindowClosed _ -> player.getInterfaces().closeWindow();
+                case ServerPacket.ShopStock stock -> player.getInterfaces().getOpenShop()
+                    .ifPresent(shop -> shop.replaceStock(stock.stock()));
                 default -> { }
             }
         }
         items.update(playerContainers);
         skills.update(new PlayerExperience(player));
+    }
+
+    /** Shows the bank or shop the server opened, beside the NPC it names if that is shown. */
+    private void windowOpened(ServerPacket.WindowOpened opened) {
+        var npc = npcs.find(opened.npcIndex()).orElse(null);
+        switch (opened.kind()) {
+            case BANK -> gameWorld.showBank(player, npc);
+            case SHOP -> gameWorld.showShop(player, opened.shopName(), opened.generalStore(), npc);
+        }
     }
 
     /** Tells the tutorial what the server's skilling did, and steps the player off a fire they lit. */
@@ -524,7 +540,10 @@ public class GameScreen extends Scene {
                 shopHUD.open(name);
                 showBackpack();
             }
-            case ClientEvent.WindowClosed _ -> closeWindows();
+            case ClientEvent.WindowClosed _ -> {
+                closeWindows();
+                player.serverWindows().ifPresent(ServerWindows::closeWindow);
+            }
             case ClientEvent.AmountRequested _ -> amountPrompt.open();
             case ClientEvent.MakeMenuShown(var verb, var recipes) -> makeMenuHUD.open(verb, recipes);
         }

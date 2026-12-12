@@ -1,10 +1,12 @@
 package dev.midnightcoder.rpg.world;
 
 import dev.midnightcoder.cache.model.ItemDefinition;
+import dev.midnightcoder.cache.model.ShopDefinition;
 import dev.midnightcoder.engine.world.GameMap;
 import dev.midnightcoder.rpg.GameContext;
 import dev.midnightcoder.rpg.GameServices;
 import dev.midnightcoder.rpg.content.shop.ShopManager;
+import dev.midnightcoder.shared.shop.Shop;
 import dev.midnightcoder.rpg.content.skills.ResourceRespawns;
 import dev.midnightcoder.rpg.content.skills.firemaking.FireManager;
 import dev.midnightcoder.rpg.content.tutorial.Tutorial;
@@ -263,18 +265,54 @@ public class GameWorld implements GameContext {
         }
     }
 
+    /** Opens the bank, or asks the server to when it runs the NPC. */
     @Override
     public void openBank(Player player, NPC banker) {
+        if (askServer(player, banker, "Bank")) {
+            return;
+        }
+        showBank(player, banker);
+    }
+
+    /** Shows the bank beside the backpack. */
+    public void showBank(Player player, NPC banker) {
         player.stopSkilling();
         player.getInterfaces().openBank(banker);
         tutorial.onEvent(player, new TutorialEvent.BankOpened());
     }
 
     /**
-     * Opens the shop the NPC runs, beside the backpack.
+     * Shows a shop the server opened, beside the backpack, empty until the server sends its stock.
+     *
+     * @param shopkeeper who runs it, if the game shows them
+     */
+    public void showShop(Player player, String name, boolean generalStore, NPC shopkeeper) {
+        var definition = new ShopDefinition(-1);
+        definition.setName(name);
+        definition.setGeneralStore(generalStore);
+        var shop = new Shop(definition, itemId -> gameServices.cacheReader().getItemDefinition(itemId).orElse(null));
+        player.stopSkilling();
+        player.getInterfaces().openShop(shop, shopkeeper);
+    }
+
+    /** @return true when the server runs the NPC and the player's windows, and has been asked to open one */
+    private static boolean askServer(Player player, NPC npc, String option) {
+        var server = player.serverWindows();
+        if (server.isEmpty() || !npc.isRunByServer()) {
+            return false;
+        }
+        server.get().npcOption(npc.getServerIndex(), option);
+        return true;
+    }
+
+    /**
+     * Opens the shop the NPC runs, beside the backpack, or asks the server to when it runs the NPC.
      */
     @Override
     public void openShop(Player player, NPC shopkeeper) {
+        if (askServer(player, shopkeeper, "Trade")) {
+            return;
+        }
         var shop = shopManager.forNpc(shopkeeper.getId());
         if (shop.isEmpty()) {
             player.sendMessage("They have nothing to trade.");

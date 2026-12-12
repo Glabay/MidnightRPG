@@ -5,6 +5,7 @@ import dev.midnightcoder.cache.model.ShopDefinition;
 import dev.midnightcoder.shared.inventory.Inventory;
 import dev.midnightcoder.shared.item.Item;
 import dev.midnightcoder.shared.item.ItemId;
+import dev.midnightcoder.shared.net.ServerPacket;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -63,11 +64,13 @@ public class Shop {
 
     private final ShopDefinition definition;
     private final ItemDefinition coins;
+    private final IntFunction<ItemDefinition> items;
     private final List<StockItem> stock = new ArrayList<>();
 
     public Shop(ShopDefinition definition, IntFunction<ItemDefinition> items) {
         this.definition = definition;
         this.coins = items.apply(ItemId.COINS);
+        this.items = items;
         for (var entry : definition.parseStock()) {
             stock.add(new StockItem(items.apply(entry.itemId()), entry.amount(), entry.amount()));
         }
@@ -79,6 +82,17 @@ public class Shop {
 
     public List<StockItem> getStock() {
         return Collections.unmodifiableList(stock);
+    }
+
+    /** Puts the stock the server has in place of this one's; lines of items it can't find are left out. */
+    public void replaceStock(List<ServerPacket.StockLine> lines) {
+        stock.clear();
+        for (var line : lines) {
+            var definition = items.apply(line.itemId());
+            if (definition != null) {
+                stock.add(new StockItem(definition, line.baseAmount(), line.amount()));
+            }
+        }
     }
 
     public static int buyPrice(ItemDefinition item) {
