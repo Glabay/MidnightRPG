@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.world;
+package dev.midnightcoder.shared.world;
 
 import java.util.Optional;
 

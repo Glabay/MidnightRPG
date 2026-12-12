@@ -1,6 +1,7 @@
 package dev.midnightcoder.rpg.world;
 
 import dev.midnightcoder.cache.model.RegionDefinition;
+import dev.midnightcoder.shared.world.EdgeCrossing;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

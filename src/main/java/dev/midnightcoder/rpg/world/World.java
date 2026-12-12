@@ -4,6 +4,7 @@ import dev.midnightcoder.cache.model.RegionDefinition;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.rpg.GameServices;
 import dev.midnightcoder.rpg.GameContext;
+import dev.midnightcoder.shared.world.EdgeCrossing;
 
 import java.util.HashMap;
 import java.util.Map;
