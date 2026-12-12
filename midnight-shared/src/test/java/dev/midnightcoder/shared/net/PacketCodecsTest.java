@@ -1,5 +1,6 @@
 package dev.midnightcoder.shared.net;
 
+import dev.midnightcoder.shared.world.TilePoint;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -48,7 +49,10 @@ class PacketCodecsTest {
         return List.of(new ClientPacket.Handshake(Protocol.VERSION, "dev-ü"), new ClientPacket.Heartbeat(),
             new ClientPacket.CacheCheck(tables), new ClientPacket.CacheCheck(List.of()), new ClientPacket.CacheVerified(tables),
             new ClientPacket.Register("Zezima", "correct horse"), new ClientPacket.Login("zezima", "pässwörd"),
-            new ClientPacket.SaveGame(new byte[ClientPacket.MAX_SAVE_BYTES]), new ClientPacket.Logout());
+            new ClientPacket.SaveGame(new byte[ClientPacket.MAX_SAVE_BYTES]), new ClientPacket.Logout(),
+            new ClientPacket.WalkRoute(7, new TilePoint(10, 12), List.of(new TilePoint(11, 12), new TilePoint(12, 13))),
+            new ClientPacket.WalkRoute(8, new TilePoint(0, 65535), List.of()),
+            new ClientPacket.Place(9, 3, new TilePoint(51, 60)));
     }
 
     static List<ServerPacket> serverPackets() {
@@ -63,7 +67,11 @@ class PacketCodecsTest {
             new ServerPacket.CacheReady(),
             new ServerPacket.LoginAccepted("Zezima", true, new byte[0]),
             new ServerPacket.LoginAccepted("Zezima", false, new byte[]{9, 8, 7}),
-            new ServerPacket.LoginRefused("That username is taken."));
+            new ServerPacket.LoginRefused("That username is taken."),
+            new ServerPacket.PlayerSync(7, 1, new TilePoint(40, 41), true, List.of(
+                new ServerPacket.OtherPlayer(2, "Zezima", new TilePoint(42, 41)),
+                new ServerPacket.OtherPlayer(5, "Woox", new TilePoint(1, 1)))),
+            new ServerPacket.PlayerSync(0, 0, new TilePoint(37, 50), false, List.of()));
     }
 
     @ParameterizedTest
@@ -95,6 +103,15 @@ class PacketCodecsTest {
         joined.release();
         assertEquals(new ClientPacket.Handshake(1, "a"), server.readInbound());
         assertEquals(new ClientPacket.Heartbeat(), server.readInbound());
+    }
+
+    @Test
+    @DisplayName("a route longer than any real one isn't sent")
+    void longRoute() {
+        var client = new EmbeddedChannel();
+        PacketCodecs.install(client.pipeline(), ServerPacket.REGISTRY, ClientPacket.REGISTRY, ClientPacket.class);
+        var steps = java.util.Collections.nCopies(ClientPacket.MAX_ROUTE_STEPS + 1, new TilePoint(1, 1));
+        assertThrows(Exception.class, () -> client.writeOutbound(new ClientPacket.WalkRoute(1, new TilePoint(1, 1), steps)));
     }
 
     @Test

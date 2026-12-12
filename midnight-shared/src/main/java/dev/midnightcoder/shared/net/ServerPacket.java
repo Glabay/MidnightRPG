@@ -1,5 +1,10 @@
 package dev.midnightcoder.shared.net;
 
+import dev.midnightcoder.shared.world.TilePoint;
+import io.netty.buffer.ByteBuf;
+import io.netty.handler.codec.EncoderException;
+
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -95,8 +100,60 @@ public sealed interface ServerPacket {
         }
     }
 
+    /**
+     * Where the player and everyone else in their region stand, sent after a tick that changed any of it.
+     *
+     * @param ack      the last movement request the server has acted on; the client trusts the rest only once it
+     *                 matches the last one it sent
+     * @param regionId the player's region
+     * @param tile     the player's tile
+     * @param walking  whether the player has more of a route to walk
+     * @param others   the other players in the region
+     */
+    record PlayerSync(int ack, int regionId, TilePoint tile, boolean walking, List<OtherPlayer> others)
+        implements ServerPacket {
+        public static final int MAX_OTHERS = 255;
+
+        public PlayerSync {
+            others = List.copyOf(others);
+        }
+    }
+
+    /** @param index the player's number on the server, the same for as long as they're logged in */
+    record OtherPlayer(int index, String username, TilePoint tile) {
+    }
+
     /** The login or registration was refused, with what to tell the player. The connection stays open. */
     record LoginRefused(String reason) implements ServerPacket {
+    }
+
+    private static void writeSync(PlayerSync sync, ByteBuf out) {
+        out.writeInt(sync.ack());
+        out.writeInt(sync.regionId());
+        Bytes.writeTile(out, sync.tile());
+        out.writeBoolean(sync.walking());
+        if (sync.others().size() > PlayerSync.MAX_OTHERS) {
+            throw new EncoderException("%d players is more than %d".formatted(sync.others().size(), PlayerSync.MAX_OTHERS));
+        }
+        out.writeByte(sync.others().size());
+        for (var other : sync.others()) {
+            out.writeInt(other.index());
+            Bytes.writeString(out, other.username(), ClientPacket.MAX_USERNAME_BYTES);
+            Bytes.writeTile(out, other.tile());
+        }
+    }
+
+    private static PlayerSync readSync(ByteBuf in) {
+        var ack = in.readInt();
+        var regionId = in.readInt();
+        var tile = Bytes.readTile(in);
+        var walking = in.readBoolean();
+        var count = in.readUnsignedByte();
+        var others = new ArrayList<OtherPlayer>(count);
+        for (var i = 0; i < count; i++) {
+            others.add(new OtherPlayer(in.readInt(), Bytes.readString(in, ClientPacket.MAX_USERNAME_BYTES), Bytes.readTile(in)));
+        }
+        return new PlayerSync(ack, regionId, tile, walking, others);
     }
 
     PacketRegistry<ServerPacket> REGISTRY = new PacketRegistry<>(
@@ -140,6 +197,7 @@ public sealed interface ServerPacket {
                 Bytes.readBytes(in, ClientPacket.MAX_SAVE_BYTES))),
         new PacketCodec<>(9, LoginRefused.class,
             (packet, out) -> Bytes.writeString(out, packet.reason(), MAX_REASON_BYTES),
-            in -> new LoginRefused(Bytes.readString(in, MAX_REASON_BYTES)))
+            in -> new LoginRefused(Bytes.readString(in, MAX_REASON_BYTES))),
+        new PacketCodec<>(10, PlayerSync.class, ServerPacket::writeSync, ServerPacket::readSync)
     );
 }

@@ -1,7 +1,10 @@
 package dev.midnightcoder.shared.net;
 
+import dev.midnightcoder.shared.world.TilePoint;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.CorruptedFrameException;
+import io.netty.handler.codec.DecoderException;
+import io.netty.handler.codec.EncoderException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -69,6 +72,39 @@ public final class Bytes {
             texts.add(readString(in, maxBytes));
         }
         return List.copyOf(texts);
+    }
+
+    /** Writes a tile as two unsigned shorts; maps are far smaller than that. */
+    public static void writeTile(ByteBuf out, TilePoint tile) {
+        if (tile.x() < 0 || tile.y() < 0 || tile.x() > 0xFFFF || tile.y() > 0xFFFF) {
+            throw new EncoderException("Tile %s can't be sent".formatted(tile));
+        }
+        out.writeShort(tile.x());
+        out.writeShort(tile.y());
+    }
+
+    public static TilePoint readTile(ByteBuf in) {
+        return new TilePoint(in.readUnsignedShort(), in.readUnsignedShort());
+    }
+
+    public static void writeTiles(ByteBuf out, List<TilePoint> tiles, int maxCount) {
+        if (tiles.size() > maxCount) {
+            throw new EncoderException("%d tiles is more than %d".formatted(tiles.size(), maxCount));
+        }
+        out.writeShort(tiles.size());
+        tiles.forEach(tile -> writeTile(out, tile));
+    }
+
+    public static List<TilePoint> readTiles(ByteBuf in, int maxCount) {
+        var count = in.readUnsignedShort();
+        if (count > maxCount) {
+            throw new DecoderException("%d tiles is more than %d".formatted(count, maxCount));
+        }
+        var tiles = new ArrayList<TilePoint>(count);
+        for (var i = 0; i < count; i++) {
+            tiles.add(readTile(in));
+        }
+        return List.copyOf(tiles);
     }
 
     public static String readString(ByteBuf in, int maxBytes) {

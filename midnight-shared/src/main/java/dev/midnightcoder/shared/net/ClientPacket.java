@@ -1,5 +1,7 @@
 package dev.midnightcoder.shared.net;
 
+import dev.midnightcoder.shared.world.TilePoint;
+
 import java.util.Arrays;
 import java.util.List;
 
@@ -19,6 +21,8 @@ public sealed interface ClientPacket {
     int MAX_PASSWORD_BYTES = 256;
     /** A saved game, compressed; it must fit in one packet. */
     int MAX_SAVE_BYTES = 64 * 1024;
+    /** Longer than any route the path finder makes within its search radius. */
+    int MAX_ROUTE_STEPS = 512;
 
     /** The first packet on every connection: which protocol, and which build of the client, is talking. */
     record Handshake(int protocolVersion, String clientBuild) implements ClientPacket {
@@ -79,6 +83,27 @@ public sealed interface ClientPacket {
         }
     }
 
+    /**
+     * Walks the player along a route, one tile a tick. The server checks every step against its own map before
+     * taking it, and stops at the first it won't allow.
+     *
+     * @param seq   counts the player's movement requests, so the client knows which the server has seen
+     * @param start the tile the route starts from, where the client last saw the player
+     * @param steps the tiles to step onto in turn; none stops the player
+     */
+    record WalkRoute(int seq, TilePoint start, List<TilePoint> steps) implements ClientPacket {
+        public WalkRoute {
+            steps = List.copyOf(steps);
+        }
+    }
+
+    /**
+     * Puts the player in a region: where their save left them, or where the boat or a respawn takes them. The game
+     * still runs those journeys itself for now; the server only checks the tile is one a player can stand on.
+     */
+    record Place(int seq, int regionId, TilePoint tile) implements ClientPacket {
+    }
+
     /** Leaves the game for the login screen, keeping the connection. */
     record Logout() implements ClientPacket {
     }
@@ -112,6 +137,20 @@ public sealed interface ClientPacket {
         new PacketCodec<>(7, SaveGame.class,
             (packet, out) -> Bytes.writeBytes(out, packet.data(), MAX_SAVE_BYTES),
             in -> new SaveGame(Bytes.readBytes(in, MAX_SAVE_BYTES))),
-        PacketCodec.empty(8, Logout.class, new Logout())
+        PacketCodec.empty(8, Logout.class, new Logout()),
+        new PacketCodec<>(9, WalkRoute.class,
+            (packet, out) -> {
+                out.writeInt(packet.seq());
+                Bytes.writeTile(out, packet.start());
+                Bytes.writeTiles(out, packet.steps(), MAX_ROUTE_STEPS);
+            },
+            in -> new WalkRoute(in.readInt(), Bytes.readTile(in), Bytes.readTiles(in, MAX_ROUTE_STEPS))),
+        new PacketCodec<>(10, Place.class,
+            (packet, out) -> {
+                out.writeInt(packet.seq());
+                out.writeInt(packet.regionId());
+                Bytes.writeTile(out, packet.tile());
+            },
+            in -> new Place(in.readInt(), in.readInt(), Bytes.readTile(in)))
     );
 }

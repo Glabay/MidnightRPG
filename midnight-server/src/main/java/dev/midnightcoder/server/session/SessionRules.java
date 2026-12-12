@@ -58,7 +58,8 @@ public final class SessionRules {
             case ClientPacket.SaveGame save when session.state() == SessionState.IN_GAME -> logins.save(session, save);
             case ClientPacket.Logout _ when session.state() == SessionState.IN_GAME -> logins.logout(session, nowNanos);
             case ClientPacket.Handshake _, ClientPacket.CacheCheck _, ClientPacket.CacheVerified _, ClientPacket.Register _,
-                 ClientPacket.Login _, ClientPacket.SaveGame _, ClientPacket.Logout _ -> refuse(session, packet);
+                 ClientPacket.Login _, ClientPacket.SaveGame _, ClientPacket.Logout _, ClientPacket.WalkRoute _,
+                 ClientPacket.Place _ -> refuse(session, packet);
         }
     }
 
