@@ -56,9 +56,13 @@ final class LoginRules {
         start(session, login.username(), nowNanos, () -> accounts.login(login.username(), login.password()));
     }
 
-    /** Logs the session in to the account of the character it has just taken back. */
+    /**
+     * Logs the session in to the account of the character it has just taken back. It isn't counted as an attempt: the
+     * player already proved who they are, with their password or their token.
+     */
     void resume(Session session, String username, long nowNanos) {
-        start(session, username, nowNanos, () -> accounts.resume(username));
+        session.moveTo(SessionState.AUTHENTICATING, nowNanos);
+        session.startLogin(accounts.resume(username));
     }
 
     /** Turns down a session's attempt to take back a character, counting it as a refused login. */
