@@ -28,6 +28,10 @@ public class NpcCombat extends Combat {
 
     @Override
     public void attack(Mob target) {
+        if (getOwner() instanceof NPC npc && npc.isRunByServer()) {
+            // The server lands this NPC's hits; the game only shows them.
+            return;
+        }
         if (target == null || target.isDead() || (getOwner() != null && getOwner().isDead())) {
             reset();
             return;

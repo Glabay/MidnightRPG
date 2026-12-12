@@ -46,7 +46,10 @@ public final class PlayerView extends MobView {
         this(index, username, tile, false);
     }
 
-    /** @param nameShown whether to draw the name over their head, as for players other than you */
+    /**
+     * @param nameShown whether to draw the name over their head, as for players other than you, who are named by
+     *                  their number on the server
+     */
     public PlayerView(int index, String username, TilePoint tile, boolean nameShown) {
         super(tile, CacheImages.getInstance().walkingFrames(SPRITE_SHEET), FRAME_DURATION);
         this.index = index;
@@ -104,7 +107,7 @@ public final class PlayerView extends MobView {
 
     @Override
     public EntityRef ref() {
-        return new EntityRef.PlayerRef(index);
+        return nameShown ? new EntityRef.OtherPlayerRef(index) : new EntityRef.PlayerRef(index);
     }
 
     @Override

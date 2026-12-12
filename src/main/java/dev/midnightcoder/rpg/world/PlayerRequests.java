@@ -101,6 +101,8 @@ public final class PlayerRequests {
             case EntityRef.PlayerRef(var index) -> world.getPlayersOn(region).stream()
                 .filter(other -> other.getIndex() == index)
                 .findFirst();
+            // Other players have nothing to do yet.
+            case EntityRef.OtherPlayerRef _ -> Optional.<Entity>empty();
         };
     }
 

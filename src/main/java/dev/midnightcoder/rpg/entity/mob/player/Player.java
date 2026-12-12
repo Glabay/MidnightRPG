@@ -13,6 +13,8 @@ import dev.midnightcoder.rpg.entity.combat.PlayerCombat;
 import dev.midnightcoder.rpg.entity.mob.Mob;
 import dev.midnightcoder.rpg.entity.mob.TileMotion;
 import dev.midnightcoder.rpg.entity.skill.SkillSet;
+import dev.midnightcoder.rpg.entity.combat.ServerFights;
+import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.item.ServerItems;
 import dev.midnightcoder.shared.skill.Skill;
 import dev.midnightcoder.shared.skill.SkillType;
@@ -70,6 +72,7 @@ public class Player extends Mob {
     private final StatsSync statsSync = new StatsSync();
     /** Where item requests go once the server owns the player's items; until then the game acts on them itself. */
     private ServerItems serverItems;
+    private ServerFights serverFights;
     private SkillingAction skillingAction;
     private StepRule extraStepRule = (fromX, fromY, toX, toY) -> true;
     private Interaction interaction;
@@ -333,6 +336,15 @@ public class Player extends Mob {
         this.serverItems = serverItems;
     }
 
+    /** @return where the player's fighting goes, once the server runs fights */
+    public Optional<ServerFights> serverFights() {
+        return Optional.ofNullable(serverFights);
+    }
+
+    public void setServerFights(ServerFights serverFights) {
+        this.serverFights = serverFights;
+    }
+
     /** Tells the player's screen what changed in their backpack, equipment, bank, skills and health. */
     public void syncClient() {
         containerSync.sync(this);
@@ -427,6 +439,14 @@ public class Player extends Mob {
     public void attack(Mob target) {
         stopSkilling();
         getCombat().setTarget(target);
+        if (serverFights != null && target instanceof NPC npc && npc.isRunByServer()) {
+            serverFights.attack(npc.getServerIndex());
+        }
+    }
+
+    /** Shows the health the server says the player has. */
+    public void showHealth(int health) {
+        combatStats.setCurrentHealth(health);
     }
 
     /**

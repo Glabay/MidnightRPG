@@ -61,6 +61,10 @@ public class PlayerCombat extends Combat {
             reset();
             return;
         }
+        if (player.serverFights().isPresent()) {
+            // The server lands the player's hits once they are in reach; the game only walks them there.
+            return;
+        }
         switch (getCombatType()) {
             case MELEE -> attackMelee(target);
             case RANGED -> attackRanged(target);
@@ -203,6 +207,7 @@ public class PlayerCombat extends Combat {
             case MELEE -> meleeStyle = style;
             case MAGIC -> throw new IllegalArgumentException("Magic has no combat styles");
         }
+        player.serverFights().ifPresent(fights -> fights.chooseStyle(style));
     }
 
     public SpellDefinition getAutocastSpell() {
@@ -214,5 +219,13 @@ public class PlayerCombat extends Combat {
      */
     public void setAutocastSpell(SpellDefinition spell) {
         this.autocastSpell = spell;
+        player.serverFights().ifPresent(fights -> fights.autocast(spell == null ? -1 : spell.getId()));
+    }
+
+    /** Tells the server the styles and spell the player fights with, as when they log in. */
+    public void sendSettings(ServerFights fights) {
+        fights.chooseStyle(meleeStyle);
+        fights.chooseStyle(rangedStyle);
+        fights.autocast(autocastSpell == null ? -1 : autocastSpell.getId());
     }
 }

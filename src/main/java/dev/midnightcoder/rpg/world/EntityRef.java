@@ -18,6 +18,10 @@ public sealed interface EntityRef {
     record PlayerRef(int index) implements EntityRef {
     }
 
+    /** Another player, by their number on the server. */
+    record OtherPlayerRef(int index) implements EntityRef {
+    }
+
     record ObjectRef(int x, int y) implements EntityRef {
     }
 

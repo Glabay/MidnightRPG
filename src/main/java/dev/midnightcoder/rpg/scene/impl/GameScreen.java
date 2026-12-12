@@ -16,6 +16,9 @@ import dev.midnightcoder.rpg.content.combat.CombatOptions;
 import dev.midnightcoder.rpg.content.shop.ShopTrading;
 import dev.midnightcoder.rpg.MidnightRPG;
 import dev.midnightcoder.rpg.content.tutorial.Tutorial;
+import dev.midnightcoder.rpg.content.tutorial.TutorialEvent;
+import dev.midnightcoder.rpg.entity.combat.PlayerCombat;
+import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.engine.input.keyboard.KeyboardInputManager;
 import dev.midnightcoder.engine.input.mouse.AWTMouseInputHandler;
 import dev.midnightcoder.engine.renderer.Renderer;
@@ -28,6 +31,7 @@ import dev.midnightcoder.rpg.assets.audio.MusicTrack;
 import dev.midnightcoder.rpg.content.bank.Banking;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.rpg.item.ItemOptionHandler;
+import dev.midnightcoder.rpg.net.ConnectionFights;
 import dev.midnightcoder.rpg.net.ConnectionItems;
 import dev.midnightcoder.rpg.net.ItemSync;
 import dev.midnightcoder.rpg.net.MovementSync;
@@ -43,6 +47,7 @@ import dev.midnightcoder.rpg.ui.TutorialOverlay;
 import dev.midnightcoder.rpg.ui.UIManager;
 import dev.midnightcoder.rpg.ui.interfaces.*;
 import dev.midnightcoder.rpg.world.GameWorld;
+import dev.midnightcoder.rpg.world.EntityRef;
 import dev.midnightcoder.rpg.world.NpcFactory;
 import dev.midnightcoder.rpg.world.PlayerRequests;
 import dev.midnightcoder.rpg.world.Region;
@@ -53,6 +58,8 @@ import dev.midnightcoder.shared.world.TilePoint;
 import java.awt.Color;
 import java.awt.event.MouseEvent;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * @author Glabay | Glabay-Studios
@@ -138,6 +145,9 @@ public class GameScreen extends Scene {
         player = gameWorld.start(startMode == GameStartMode.NEW_GAME, username);
         player.setServerItems(new ConnectionItems(connection::requestItems));
         npcs = new NpcSync(new NpcFactory(gameWorld, gameServices)::create);
+        var fights = new ConnectionFights(connection::requestItems);
+        player.setServerFights(fights);
+        ((PlayerCombat) player.getCombat()).sendSettings(fights);
         playerContainers = new PlayerContainers(player, gameServices.cacheReader());
         tutorialOverlay = new TutorialOverlay(scene);
 
@@ -186,6 +196,13 @@ public class GameScreen extends Scene {
                 case ServerPacket.ContainerUpdate container -> items.receive(container);
                 case ServerPacket.SkillUpdate skill -> skills.receive(skill);
                 case ServerPacket.NpcUpdate around -> npcs.receive(around);
+                case ServerPacket.HitShown hit -> ref(hit.target())
+                    .ifPresent(target -> mobOverlays.onEvent(new RegionEvent.Hit(target, hit.damage())));
+                case ServerPacket.ProjectileShown shot -> ref(shot.source()).ifPresent(source -> ref(shot.target())
+                    .ifPresent(target -> scene.launch(new RegionEvent.ProjectileLaunched(source, target, shot.textureId()))));
+                case ServerPacket.HealthUpdate health -> player.showHealth(health.health());
+                case ServerPacket.Killed killed -> gameWorld.getTutorial().onEvent(player, new TutorialEvent.Killed(killed.npcId()));
+                case ServerPacket.Died _ -> player.respawn();
                 case ServerPacket.GroundItemUpdate ground -> gameServices.groundItemManager().show(ground);
                 case ServerPacket.GameMessage message -> player.sendMessage(message.text());
                 default -> { }
@@ -193,6 +210,15 @@ public class GameScreen extends Scene {
         }
         items.update(playerContainers);
         skills.update(new PlayerExperience(player));
+    }
+
+    /** @return how the screen names a mob the server named, if it is shown */
+    private Optional<EntityRef> ref(ServerPacket.MobRef mob) {
+        return switch (mob.kind()) {
+            case YOU -> Optional.of(player.ref());
+            case PLAYER -> Optional.of(new EntityRef.OtherPlayerRef(mob.index()));
+            case NPC -> npcs.find(mob.index()).map(NPC::ref);
+        };
     }
 
     private void handleEntityClicks() {
@@ -266,7 +292,7 @@ public class GameScreen extends Scene {
         scene.render(renderer);
         var map = scene.getMap();
         if (map != null) {
-            scene.views()
+            Stream.concat(scene.views(), scene.others().stream())
                 .filter(MobView.class::isInstance)
                 .map(MobView.class::cast)
                 .forEach(mob -> mobOverlays.render(renderer, mob, map.getCamera()));

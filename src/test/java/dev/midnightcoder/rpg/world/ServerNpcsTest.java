@@ -10,9 +10,12 @@ import dev.midnightcoder.rpg.entity.ground.GroundItemManager;
 import dev.midnightcoder.rpg.entity.mob.npc.NPC;
 import dev.midnightcoder.rpg.entity.mob.npc.NpcManager;
 import dev.midnightcoder.rpg.item.ItemManager;
+import dev.midnightcoder.rpg.entity.mob.player.Player;
+import dev.midnightcoder.rpg.net.ConnectionFights;
 import dev.midnightcoder.rpg.net.NpcSync;
 import dev.midnightcoder.rpg.save.SaveManager;
 import dev.midnightcoder.rpg.util.NpcId;
+import dev.midnightcoder.shared.net.ClientPacket;
 import dev.midnightcoder.shared.net.ServerPacket;
 import dev.midnightcoder.shared.world.TilePoint;
 import dev.midnightcoder.shared.world.WalkGoal;
@@ -20,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -38,7 +42,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @since 2026-12-12
  */
 class ServerNpcsTest {
+    private final List<ClientPacket> requests = new ArrayList<>();
     private NpcSync sync;
+    private Player player;
     private Region region;
     private TilePoint start;
 
@@ -53,7 +59,8 @@ class ServerNpcsTest {
             new ProjectileManager());
         var world = new GameWorld(services);
         dialogues.setContext(world);
-        var player = world.start(true, "Glabay");
+        player = world.start(true, "Glabay");
+        player.setServerFights(new ConnectionFights(requests::add));
         region = (Region) player.getCurrentMap();
         start = player.getTile();
         sync = new NpcSync(new NpcFactory(world, services)::create);
@@ -110,6 +117,28 @@ class ServerNpcsTest {
         sync.receive(new ServerPacket.NpcUpdate(region.getId() + 1, List.of()));
         sync.update(region);
         assertFalse(region.getEntities().isEmpty(), "another region's NPCs aren't this one's");
+    }
+
+    @Test
+    @DisplayName("attacking an NPC the server runs asks the server, which lands the hits, not the game")
+    void attacksThroughServer() {
+        sync.receive(update(new ServerPacket.NpcState(40, NpcId.CHICKEN, start.step(1, 0), 3, 3, "")));
+        sync.update(region);
+        var chicken = region.getEntities().getFirst();
+        player.attack(chicken);
+        for (var update = 0; update < 300; update++) {
+            player.update(1);
+            chicken.update(1);
+        }
+        assertEquals(List.of(new ClientPacket.Attack(40)), requests);
+        assertEquals(3, chicken.getCurrentHealth(), "no hit of the game's own");
+        assertEquals(player.getMaxHealth(), player.getCurrentHealth(), "nor did it hit back");
+
+        sync.receive(update(new ServerPacket.NpcState(40, NpcId.CHICKEN, start.step(1, 0), 0, 3, "")));
+        sync.update(region);
+        chicken.update(1);
+        assertTrue(chicken.isDead());
+        assertFalse(chicken.isDespawned(), "the server says when it is gone");
     }
 
     private ServerPacket.NpcUpdate update(ServerPacket.NpcState... npcs) {

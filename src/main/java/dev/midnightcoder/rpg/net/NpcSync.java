@@ -8,11 +8,13 @@ import dev.midnightcoder.shared.net.ServerPacket;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.BiFunction;
 
 /**
  * Puts the server's NPCs in the region the player is in, in place of those the game would spawn itself, and moves
- * them where the server has them. Talking, banking and trading still run in the game, against these.
+ * them where the server has them, with the health it says they have. Talking, banking and trading still run in the
+ * game, against these; fights run on the server.
  *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
@@ -57,9 +59,15 @@ public final class NpcSync {
                 npc = show(current, state, npc);
             }
             npc.follow(state.tile());
+            npc.showHealth(state.health());
         }
         shown.entrySet().removeIf(entry -> !present.contains(entry.getKey()) && current.getEntities().remove(entry.getValue()));
         latest = null;
+    }
+
+    /** @return the NPC shown for the server's NPC with that number, if it is in the region the player is in */
+    public Optional<NPC> find(int index) {
+        return Optional.ofNullable(shown.get(index));
     }
 
     private NPC show(Region current, ServerPacket.NpcState state, NPC replaced) {
@@ -71,6 +79,7 @@ public final class NpcSync {
         spawn.setTileY(state.tile().y());
         spawn.setDialogueId(state.dialogue());
         var npc = create.apply(spawn, current);
+        npc.runByServer(state.index());
         shown.put(state.index(), npc);
         current.getEntities().add(npc);
         return npc;

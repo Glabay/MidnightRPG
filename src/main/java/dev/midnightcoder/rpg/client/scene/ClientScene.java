@@ -121,8 +121,9 @@ public final class ClientScene {
         shown.forEach(other -> present.put(other.index(), other));
         others.keySet().retainAll(present.keySet());
         for (var other : shown) {
-            others.computeIfAbsent(other.index(), index -> new PlayerView(index, other.username(), other.tile(), true))
-                .moveTo(other.tile());
+            var view = others.computeIfAbsent(other.index(), index -> new PlayerView(index, other.username(), other.tile(), true));
+            view.moveTo(other.tile());
+            view.setHealth(other.health(), other.maxHealth());
         }
     }
 
@@ -177,6 +178,8 @@ public final class ClientScene {
         return Optional.ofNullable(switch (ref) {
             case EntityRef.NpcRef(var index) -> npcs.get(index);
             case EntityRef.PlayerRef(var index) -> players.get(index);
+            case EntityRef.OtherPlayerRef(var index) -> others().stream().filter(view -> view.ref().equals(ref))
+                .findFirst().orElse(null);
             case EntityRef.ObjectRef object -> objects.get(object);
             case EntityRef.GroundItemRef(var uid) -> groundItems.get(uid);
         });

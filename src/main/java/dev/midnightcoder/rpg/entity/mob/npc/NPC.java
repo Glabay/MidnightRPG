@@ -49,6 +49,8 @@ public class NPC extends Mob {
     private boolean despawned = false;
     private int respawnTimer;
     private NPCDropTable dropTable;
+    /** The NPC's number on the server, once the server runs it; -1 while the game runs it itself. */
+    private int serverIndex = -1;
     /** Where the server last had this NPC, once the server runs it; it then walks only where the server says. */
     private TilePoint serverTile;
 
@@ -86,7 +88,7 @@ public class NPC extends Mob {
             return;
         }
 
-        if (dying || isDead()) {
+        if (!isRunByServer() && (dying || isDead())) {
             if (!dying) onDeath();
 
             int ticks = Math.max(1, (int) Math.round(delta));
@@ -116,6 +118,30 @@ public class NPC extends Mob {
     }
 
     /**
+     * Hands the NPC to the server, which from then on moves it, fights with it, and says how much health it has and
+     * when it dies.
+     *
+     * @param index the NPC's number on the server
+     */
+    public void runByServer(int index) {
+        serverIndex = index;
+    }
+
+    public boolean isRunByServer() {
+        return serverIndex >= 0;
+    }
+
+    /** @return the NPC's number on the server, or -1 while the game runs it itself */
+    public int getServerIndex() {
+        return serverIndex;
+    }
+
+    /** Shows the health the server says the NPC has. */
+    public void showHealth(int health) {
+        combatStats.setCurrentHealth(health);
+    }
+
+    /**
      * Moves the NPC to where the server has it: a step when that is next to it, otherwise straight there. From then
      * on it walks only where the server says, not where its own behaviours would take it.
      */
@@ -133,7 +159,7 @@ public class NPC extends Mob {
 
     @Override
     public void walkTo(WalkGoal goal) {
-        if (serverTile == null) {
+        if (!isRunByServer()) {
             super.walkTo(goal);
         }
     }
@@ -144,7 +170,7 @@ public class NPC extends Mob {
      * doesn't.
      */
     public void stepToward(TilePoint target) {
-        if (serverTile != null) {
+        if (isRunByServer()) {
             return;
         }
         var dx = Integer.signum(target.x() - getTile().x());
@@ -177,7 +203,7 @@ public class NPC extends Mob {
 
     /** Drops the NPC's loot for its killer; the server drops it itself for an NPC it runs. */
     public List<GroundItem> dropItems() {
-        if (serverTile != null) {
+        if (isRunByServer()) {
             return List.of();
         }
         Player killer = (lastAttacker instanceof Player p) ? p : null;
