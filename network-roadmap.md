@@ -377,6 +377,27 @@ to see each other move, fight and gather in the same region.
 - A player on the island can't do either.
 - Spamming is throttled.
 
+**Progress:** the code for N7 is in; it waits on a playtest. Public chat (`PublicChat`, answered with
+`PublicChatMessage`) reaches everyone in the speaker's region who has finished the tutorial, the speaker included.
+Private messages (`PrivateMessage`) reach one player anywhere by name, matched as usernames are. The sender gets
+`PrivateMessageSent`, and the recipient `PrivateMessageReceived`. A message to a player who is offline or still on the
+tutorial gets the same "That player is offline." reply, so nobody can tell who is on the island. Players on the
+tutorial can neither send nor receive. A message is at most 80 characters, with control and formatting characters
+taken out. Each player gets a burst of three messages, then one a second, shared between public and private. The
+`muted` flag on the account stops them sending. Nothing said is logged.
+
+The chat box opens and closes from a drawn speech bubble left of the player's name, and takes typing only while open
+and no prompt has the keyboard. Its tabs are All, Public, Private and System, and a dot on the button marks lines that
+came while it was closed. Public chat also shows over the speaker's head for five seconds.
+
+The friends list goes beyond the plan above. It holds up to 100 friends per account, in the server's `friends`
+table, and is added to and cut with `AddFriend` and `RemoveFriend`. The server sends the whole list as a `FriendList`
+whenever it or a friend's status changes. Status is one-way: adding someone shows whether they're online without
+their adding you back, and a friend on the tutorial shows offline. A new tab beside the others shows the list,
+online first and then A to Z, with a dot for status and a scroll bar. Clicking a name asks for a message to send,
+its cross removes them, and "Add friend" asks for a name. The chat and friends icons are drawn in code until the
+cache has sprites for them.
+
 ### N8 – Hardening
 
 **Size:** L, ongoing.
@@ -461,7 +482,8 @@ The server re-checks every intent against its own state and the cache. The clien
 | Shop buy / sell | The shop is open for this player, who stays within three tiles of the keeper; the stock slot or backpack slot holds that item; prices and stock are the server's; coins, room and what the shop buys are checked by the shared `Shop` |
 | Bank transfer | The bank is open for this player, who stays within three tiles of the banker; the bank or backpack slot holds that item; amounts are clamped to what is there and to the room for it |
 | Dialogue choice | The click names the line the server last sent this player, and a choice is one that line offers; actions run only as the server's own conversation reaches them |
-| Chat / PM | Off Tutorial Island; not muted; within length and rate limits; the recipient is online |
+| Chat / PM | The sender has finished the tutorial and isn't muted; at most 80 characters once control and formatting characters are taken out; a burst of three, then one a second; a PM's recipient is online and off the tutorial, or the sender is told they're offline |
+| Friends | At most 100; not yourself, not twice; the name belongs to an account |
 | Logout | Not in combat and not within 5 seconds of it; a player whose connection drops in that time stays in the world until it runs out |
 | Region change | Only through an edge crossing or a server-run action: login, Pokey's boat or a respawn. The client never places the player, and a walk for another region than the server's is ignored |
 
