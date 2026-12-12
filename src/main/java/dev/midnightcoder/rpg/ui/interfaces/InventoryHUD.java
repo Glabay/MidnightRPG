@@ -4,7 +4,7 @@ import dev.midnightcoder.engine.input.mouse.AWTMouseInputHandler;
 import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.engine.renderer.graphics.TextureFactory;
 import dev.midnightcoder.engine.util.Vec2i;
-import dev.midnightcoder.rpg.client.ContainerKind;
+import dev.midnightcoder.shared.inventory.ContainerKind;
 import dev.midnightcoder.rpg.content.bank.Banking;
 import dev.midnightcoder.rpg.content.shop.ShopTrading;
 import dev.midnightcoder.rpg.entity.mob.player.Player;

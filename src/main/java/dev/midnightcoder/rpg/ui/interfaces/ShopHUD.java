@@ -5,7 +5,7 @@ import dev.midnightcoder.engine.renderer.Renderer;
 import dev.midnightcoder.engine.renderer.ui.components.UIPanel;
 import dev.midnightcoder.engine.util.Vec2i;
 import dev.midnightcoder.rpg.client.ClientContainers;
-import dev.midnightcoder.rpg.client.ContainerKind;
+import dev.midnightcoder.shared.inventory.ContainerKind;
 import dev.midnightcoder.rpg.content.shop.ShopTrading;
 import dev.midnightcoder.rpg.entity.mob.player.Player;
 import dev.midnightcoder.shared.item.Item;

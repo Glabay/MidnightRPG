@@ -1,5 +1,6 @@
 package dev.midnightcoder.rpg.client;
 
+import dev.midnightcoder.shared.inventory.ContainerKind;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

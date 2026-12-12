@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.client;
+package dev.midnightcoder.shared.inventory;
 
 /**
  * What one slot of a container holds.

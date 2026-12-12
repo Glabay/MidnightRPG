@@ -1,5 +1,7 @@
 package dev.midnightcoder.rpg.client;
 
+import dev.midnightcoder.shared.inventory.ContainerKind;
+import dev.midnightcoder.shared.inventory.SlotContents;
 import dev.midnightcoder.cache.model.SkillRecipeDefinition;
 import dev.midnightcoder.rpg.content.tutorial.TutorialTarget;
 import dev.midnightcoder.rpg.content.tutorial.TutorialZone;

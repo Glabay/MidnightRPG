@@ -1,4 +1,4 @@
-package dev.midnightcoder.rpg.client;
+package dev.midnightcoder.shared.inventory;
 
 /**
  * The item containers a player's screen shows. Equipment slots are numbered in {@code EquipmentSlot} order.

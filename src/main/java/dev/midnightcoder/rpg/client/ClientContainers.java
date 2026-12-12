@@ -1,5 +1,6 @@
 package dev.midnightcoder.rpg.client;
 
+import dev.midnightcoder.shared.inventory.ContainerKind;
 import dev.midnightcoder.shared.combat.CombatBonuses;
 import dev.midnightcoder.shared.item.EquipmentSlot;
 import dev.midnightcoder.shared.item.Item;

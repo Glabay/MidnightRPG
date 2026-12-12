@@ -1,8 +1,8 @@
 package dev.midnightcoder.rpg.entity.mob.player;
 
 import dev.midnightcoder.rpg.client.ClientEvent;
-import dev.midnightcoder.rpg.client.ContainerKind;
-import dev.midnightcoder.rpg.client.SlotContents;
+import dev.midnightcoder.shared.inventory.ContainerKind;
+import dev.midnightcoder.shared.inventory.SlotContents;
 import dev.midnightcoder.rpg.content.shop.Shop;
 import dev.midnightcoder.shared.item.EquipmentSlot;
 import dev.midnightcoder.shared.item.Item;

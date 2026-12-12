@@ -1,7 +1,7 @@
 package dev.midnightcoder.rpg.ui.interfaces;
 
 import dev.midnightcoder.rpg.client.ClientContainers;
-import dev.midnightcoder.rpg.client.ContainerKind;
+import dev.midnightcoder.shared.inventory.ContainerKind;
 import dev.midnightcoder.rpg.ui.container.TextButtons;
 import dev.midnightcoder.engine.input.mouse.AWTMouseInputHandler;
 import dev.midnightcoder.engine.renderer.Renderer;
