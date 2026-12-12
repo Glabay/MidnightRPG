@@ -25,6 +25,7 @@ import javax.net.ssl.SSLException;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Queue;
@@ -63,6 +64,8 @@ public final class ServerConnection implements AutoCloseable {
     private ServerPacket loginResult;
     /** Where the server last said the player and those around them stand, until the game takes it. */
     private ServerPacket.PlayerSync playerSync;
+    /** What the server said of the player's items since the game last looked, in the order it said it. */
+    private final List<ServerPacket> itemUpdates = new ArrayList<>();
 
     private ServerConnection(Queue<ConnectionEvent> events, EventLoopGroup group, Channel channel, ClientCache cache,
                              ConnectionStatus status) {
@@ -183,6 +186,7 @@ public final class ServerConnection implements AutoCloseable {
             send(new ClientPacket.Logout());
             status = new ConnectionStatus.Connected(false);
             playerSync = null;
+            itemUpdates.clear();
         }
     }
 
@@ -196,11 +200,37 @@ public final class ServerConnection implements AutoCloseable {
         }
     }
 
+    /** Sends what the player asks of their items, or what the game's own rules did to them, if they're logged in. */
+    public void requestItems(ClientPacket request) {
+        switch (request) {
+            case ClientPacket.DropItem _, ClientPacket.TakeGroundItem _, ClientPacket.Equip _, ClientPacket.Unequip _,
+                 ClientPacket.ItemsChanged _, ClientPacket.NpcKilled _ -> {
+                if (status instanceof ConnectionStatus.LoggedIn) {
+                    send(request);
+                }
+            }
+            default -> throw new IllegalArgumentException("Not an item request: " + request);
+        }
+    }
+
+    /** @return what the server said of the player's containers, ground items and messages since the last call */
+    public List<ServerPacket> takeItemUpdates() {
+        var updates = List.copyOf(itemUpdates);
+        itemUpdates.clear();
+        return updates;
+    }
+
     /** @return the latest word from the server on where the player and those around them stand, once */
     public Optional<ServerPacket.PlayerSync> takePlayerSync() {
         var sync = Optional.ofNullable(playerSync);
         playerSync = null;
         return sync;
+    }
+
+    private void keepItemUpdate(ServerPacket update) {
+        if (status instanceof ConnectionStatus.LoggedIn) {
+            itemUpdates.add(update);
+        }
     }
 
     private void handle(ConnectionEvent event) {
@@ -242,8 +272,10 @@ public final class ServerConnection implements AutoCloseable {
                     playerSync = sync;
                 }
             }
-            case ConnectionEvent.Received(ServerPacket.Heartbeat _), ConnectionEvent.Received(ServerPacket.ContainerUpdate _),
-                 ConnectionEvent.Received(ServerPacket.GroundItemUpdate _), ConnectionEvent.Received(ServerPacket.GameMessage _) -> { }
+            case ConnectionEvent.Received(ServerPacket.ContainerUpdate update) -> keepItemUpdate(update);
+            case ConnectionEvent.Received(ServerPacket.GroundItemUpdate update) -> keepItemUpdate(update);
+            case ConnectionEvent.Received(ServerPacket.GameMessage message) -> keepItemUpdate(message);
+            case ConnectionEvent.Received(ServerPacket.Heartbeat _) -> { }
             case ConnectionEvent.Received(ServerPacket.Disconnect disconnect) ->
                 end(new ConnectionStatus.Offline(disconnect.reason(), true));
             case ConnectionEvent.Failed(var message) -> end(new ConnectionStatus.Offline(message, true));

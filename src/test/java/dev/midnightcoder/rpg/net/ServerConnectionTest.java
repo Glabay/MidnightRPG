@@ -3,6 +3,9 @@ package dev.midnightcoder.rpg.net;
 import dev.midnightcoder.server.GameServer;
 import dev.midnightcoder.server.TestServers;
 import dev.midnightcoder.server.net.DevCertificate;
+import dev.midnightcoder.shared.inventory.ContainerKind;
+import dev.midnightcoder.shared.inventory.SlotContents;
+import dev.midnightcoder.shared.item.ItemId;
 import dev.midnightcoder.shared.net.ClientPacket;
 import dev.midnightcoder.shared.net.Protocol;
 import dev.midnightcoder.shared.net.ServerPacket;
@@ -187,6 +190,40 @@ class ServerConnectionTest {
         connection.login("zezima", "correct horse");
         assertEquals(new ConnectionStatus.LoggedIn("Zezima"), await(ConnectionStatus.LoggedIn.class::isInstance));
         assertEquals(new ServerPacket.LoginAccepted("Zezima", false, save), connection.takeLoginResult().orElseThrow());
+    }
+
+    @Test
+    @DisplayName("a new player is sent their starter items, and what they drop lies at their feet")
+    void items() {
+        connection = ServerConnection.open(config(server.port(), certificate), CURRENT, cache);
+        await(ConnectionStatus.Connected.class::isInstance);
+        connection.register("Zezima", "correct horse");
+        await(ConnectionStatus.LoggedIn.class::isInstance);
+        connection.move(new ClientPacket.Place(1, TestServers.WEST_REGION, TestServers.SPAWN));
+        var backpack = awaitItems(ServerPacket.ContainerUpdate.class,
+            update -> update.container() == ContainerKind.BACKPACK);
+        var coins = backpack.slots().getFirst();
+        assertEquals(new SlotContents(0, ItemId.COINS, 25), coins);
+
+        connection.requestItems(new ClientPacket.DropItem(0, ItemId.COINS));
+        var ground = awaitItems(ServerPacket.GroundItemUpdate.class, update -> !update.shown().isEmpty());
+        var dropped = ground.shown().getFirst();
+        assertEquals(new ServerPacket.GroundStack(dropped.uid(), ItemId.COINS, 25, TestServers.SPAWN), dropped);
+    }
+
+    /** Updates the connection until the server says something of the player's items that matches. */
+    private <P extends ServerPacket> P awaitItems(Class<P> type, Predicate<P> wanted) {
+        var deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        while (System.nanoTime() < deadline) {
+            connection.update();
+            var match = connection.takeItemUpdates().stream().filter(type::isInstance).map(type::cast)
+                .filter(wanted).findFirst();
+            if (match.isPresent()) {
+                return match.get();
+            }
+            Thread.onSpinWait();
+        }
+        throw new AssertionError("The server never sent a matching " + type.getSimpleName());
     }
 
     private static byte[] deflate(String text) {
