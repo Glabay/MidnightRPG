@@ -166,7 +166,8 @@ public final class ServerConnection implements AutoCloseable {
                     download.install();
                 }
             }
-            case ConnectionEvent.Received(ServerPacket.Heartbeat _) -> { }
+            case ConnectionEvent.Received(ServerPacket.Heartbeat _), ConnectionEvent.Received(ServerPacket.LoginAccepted _),
+                 ConnectionEvent.Received(ServerPacket.LoginRefused _) -> { }
             case ConnectionEvent.Received(ServerPacket.Disconnect disconnect) ->
                 end(new ConnectionStatus.Offline(disconnect.reason(), true));
             case ConnectionEvent.Failed(var message) -> end(new ConnectionStatus.Offline(message, true));

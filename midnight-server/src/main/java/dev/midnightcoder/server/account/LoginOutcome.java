@@ -1,0 +1,32 @@
+package dev.midnightcoder.server.account;
+
+/**
+ * How an attempt to log in or register turned out.
+ *
+ * @author Glabay | The Midnight Coder
+ * @project MidnightRPG
+ * @social Discord: Glabay
+ * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
+ * @since 2026-12-11
+ */
+public sealed interface LoginOutcome {
+    String WRONG_DETAILS = "Invalid username or password.";
+
+    /**
+     * @param save the account's saved game, compressed; empty when it has none
+     */
+    record LoggedIn(long accountId, String username, boolean newAccount, byte[] save) implements LoginOutcome {
+        @Override
+        public String toString() {
+            return "LoggedIn[accountId=%d, username=%s, newAccount=%s]".formatted(accountId, username, newAccount);
+        }
+    }
+
+    /** The name or password didn't match an account; counted against the name, to slow down guessing. */
+    record WrongDetails(String usernameKey) implements LoginOutcome {
+    }
+
+    /** Refused for a reason the player can act on, such as a taken name. */
+    record Refused(String reason) implements LoginOutcome {
+    }
+}

@@ -1,6 +1,7 @@
 package dev.midnightcoder.server.session;
 
 import dev.midnightcoder.server.ServerConfig;
+import dev.midnightcoder.server.account.Accounts;
 import dev.midnightcoder.server.cache.CacheTransfer;
 import dev.midnightcoder.server.cache.ServerCache;
 import dev.midnightcoder.shared.net.ClientPacket;
@@ -26,16 +27,19 @@ public final class SessionRules {
     static final String OUT_OF_DATE = "Your game is out of date. Please download the latest version to play.";
     static final String TOO_NEW = "The server hasn't been updated for your version of the game yet. Please try again later.";
     static final String TOO_SLOW = "The connection took too long to start.";
+    static final String LOGIN_TOO_SLOW = "You took too long to log in.";
     static final String UPDATE_FAILED = "Your game's data didn't update correctly. Please try again.";
     /** Caps how much of a cache update one session sends per update, so one download can't hog the game thread. */
     private static final int MAX_CHUNKS_PER_UPDATE = 16;
 
     private final ServerConfig.Timeouts timeouts;
     private final ServerCache cache;
+    private final LoginRules logins;
 
-    public SessionRules(ServerConfig.Timeouts timeouts, ServerCache cache) {
+    public SessionRules(ServerConfig.Timeouts timeouts, ServerCache cache, Accounts accounts) {
         this.timeouts = timeouts;
         this.cache = cache;
+        this.logins = new LoginRules(accounts);
     }
 
     public void handle(Session session, ClientPacket packet, long nowNanos) {
@@ -48,8 +52,24 @@ public final class SessionRules {
             case ClientPacket.CacheVerified verified
                 when session.state() == SessionState.CACHE_UPDATE && session.transfer().isEmpty() ->
                 verifyCache(session, verified, nowNanos);
-            case ClientPacket.Handshake _, ClientPacket.CacheCheck _, ClientPacket.CacheVerified _ -> refuse(session, packet);
+            case ClientPacket.Register register when session.state() == SessionState.LOGIN ->
+                logins.register(session, register, nowNanos);
+            case ClientPacket.Login login when session.state() == SessionState.LOGIN -> logins.login(session, login, nowNanos);
+            case ClientPacket.SaveGame save when session.state() == SessionState.IN_GAME -> logins.save(session, save);
+            case ClientPacket.Logout _ when session.state() == SessionState.IN_GAME -> logins.logout(session, nowNanos);
+            case ClientPacket.Handshake _, ClientPacket.CacheCheck _, ClientPacket.CacheVerified _, ClientPacket.Register _,
+                 ClientPacket.Login _, ClientPacket.SaveGame _, ClientPacket.Logout _ -> refuse(session, packet);
         }
+    }
+
+    /** Acts on a login the accounts thread has finished checking. */
+    public void collectLogin(Session session, long nowNanos) {
+        logins.collect(session, nowNanos);
+    }
+
+    /** Lets go of what a closed session held, such as its account. */
+    public void forget(Session session) {
+        logins.forget(session);
     }
 
     /** Sends the next chunks of the session's cache update, as many as the connection takes and the cap allows. */
@@ -66,10 +86,11 @@ public final class SessionRules {
 
     /** Closes sessions that have stayed too long in a state with a deadline. */
     public void checkDeadline(Session session, long nowNanos) {
-        deadline(session.state()).ifPresent(deadline -> {
+        var state = session.state();
+        deadline(state).ifPresent(deadline -> {
             if (session.timeInState(nowNanos).compareTo(deadline) > 0) {
                 log.debug("{} ran out of time", session);
-                session.disconnect(TOO_SLOW);
+                session.disconnect(state == SessionState.LOGIN ? LOGIN_TOO_SLOW : TOO_SLOW);
             }
         });
     }
@@ -79,8 +100,9 @@ public final class SessionRules {
             case HANDSHAKE -> Optional.of(timeouts.handshake());
             case CACHE_CHECK -> Optional.of(timeouts.cacheCheck());
             case CACHE_UPDATE -> Optional.of(timeouts.cacheUpdate());
-            // Logging in gets its deadline with accounts.
-            case LOGIN, IN_GAME -> Optional.empty();
+            case LOGIN -> Optional.of(timeouts.login());
+            // Checking a password takes as long as it takes; playing has no end.
+            case AUTHENTICATING, IN_GAME -> Optional.empty();
         };
     }
 

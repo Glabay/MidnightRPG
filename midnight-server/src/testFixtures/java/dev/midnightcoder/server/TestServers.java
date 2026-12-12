@@ -2,14 +2,15 @@ package dev.midnightcoder.server;
 
 import dev.midnightcoder.server.net.DevCertificate;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.time.Duration;
 import java.util.Random;
 
 /**
- * Makes what a test server needs in a folder: a certificate, and a small cache with one table larger than a chunk
- * and one table only the server keeps.
+ * Makes what a test server needs in a folder: a certificate, a small cache with one table larger than a chunk and
+ * one table only the server keeps, and room for an accounts database.
  *
  * @author Glabay | The Midnight Coder
  * @project MidnightRPG
@@ -19,17 +20,24 @@ import java.util.Random;
  */
 public final class TestServers {
     public static final String CACHE_FILE = "cache.db";
+    public static final String ACCOUNTS_FILE = "accounts.db";
+    /** Far fewer rounds than a real server uses, so tests don't wait on hashing. */
+    public static final int PASSWORD_ITERATIONS = 1000;
 
     private TestServers() {
     }
 
     public static ServerConfig config(Path folder, Duration handshakeTimeout) throws Exception {
-        DevCertificate.write(folder);
-        writeCache(folder.resolve(CACHE_FILE));
+        // A server restarted on the same folder keeps its certificate, cache and accounts.
+        if (!Files.exists(folder.resolve(CACHE_FILE))) {
+            DevCertificate.write(folder);
+            writeCache(folder.resolve(CACHE_FILE));
+        }
         return new ServerConfig("127.0.0.1", 0, folder.resolve(DevCertificate.CERTIFICATE_FILE),
             folder.resolve(DevCertificate.KEY_FILE), folder.resolve(CACHE_FILE),
+            new ServerConfig.Accounts(folder.resolve(ACCOUNTS_FILE), PASSWORD_ITERATIONS),
             new ServerConfig.Timeouts(handshakeTimeout, Duration.ofSeconds(10), Duration.ofSeconds(30),
-                Duration.ofSeconds(30), Duration.ofSeconds(10)));
+                Duration.ofSeconds(60), Duration.ofSeconds(30), Duration.ofSeconds(10)));
     }
 
     public static void writeCache(Path file) throws Exception {

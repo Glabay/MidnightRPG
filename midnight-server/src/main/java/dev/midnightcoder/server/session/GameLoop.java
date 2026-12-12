@@ -49,14 +49,19 @@ public final class GameLoop implements AutoCloseable {
         // An exception escaping here would cancel every later update and stop the game.
         try {
             var now = System.nanoTime();
-            sessions.removeIf(Session::isClosed);
             for (var session : sessions) {
-                for (var packet = session.nextPacket(); packet != null && !session.isClosing(); packet = session.nextPacket()) {
+                // A connection that has gone may still have packets waiting, such as the save sent before it closed.
+                for (var packet = session.nextPacket(); packet != null && !session.closeRequested(); packet = session.nextPacket()) {
                     rules.handle(session, packet, now);
                 }
                 if (!session.isClosing()) {
+                    rules.collectLogin(session, now);
                     rules.sendChunks(session);
                     rules.checkDeadline(session, now);
+                }
+                if (session.isClosed()) {
+                    sessions.remove(session);
+                    rules.forget(session);
                 }
             }
         } catch (RuntimeException e) {
@@ -64,8 +69,24 @@ public final class GameLoop implements AutoCloseable {
         }
     }
 
+    /**
+     * Stops the updates, then runs one last update here to act on what the closed connections sent, such as their
+     * last saves. Waiting for the game thread to end first means nothing else touches the sessions meanwhile.
+     */
     @Override
     public void close() {
-        thread.shutdownNow();
+        thread.shutdown();
+        try {
+            if (!thread.awaitTermination(5, TimeUnit.SECONDS)) {
+                log.warn("The game thread didn't stop; skipping the last update");
+                thread.shutdownNow();
+                return;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            thread.shutdownNow();
+            return;
+        }
+        update();
     }
 }

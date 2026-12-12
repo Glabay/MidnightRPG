@@ -7,7 +7,7 @@ import java.time.Duration;
 import java.util.Properties;
 
 /**
- * Where the server listens, its TLS certificate and key, its cache, and how long it waits on clients.
+ * Where the server listens, its TLS certificate and key, its cache and accounts, and how long it waits on clients.
  *
  * @param host        the address to listen on
  * @param port        the port to listen on; 0 picks a free one
@@ -20,16 +20,25 @@ import java.util.Properties;
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-11
  */
-public record ServerConfig(String host, int port, Path certificate, Path privateKey, Path cache, Timeouts timeouts) {
+public record ServerConfig(String host, int port, Path certificate, Path privateKey, Path cache, Accounts accounts,
+                           Timeouts timeouts) {
+
+    /**
+     * @param database           the accounts database, made if it isn't there
+     * @param passwordIterations how many PBKDF2 rounds a new password is hashed with
+     */
+    public record Accounts(Path database, int passwordIterations) {
+    }
 
     /**
      * @param handshake         how long a new connection has to complete the handshake
+     * @param login             how long the player has to log in once the cache is ready
      * @param cacheCheck        how long the client has to send its cache checksums
      * @param cacheUpdate       how long the client has to receive and confirm a cache update
      * @param idle              how long a connection may send nothing, not even a heartbeat, before it's closed
      * @param heartbeatInterval how long the server stays quiet before sending a heartbeat
      */
-    public record Timeouts(Duration handshake, Duration cacheCheck, Duration cacheUpdate, Duration idle,
+    public record Timeouts(Duration handshake, Duration cacheCheck, Duration cacheUpdate, Duration login, Duration idle,
                            Duration heartbeatInterval) {
     }
 
@@ -48,10 +57,13 @@ public record ServerConfig(String host, int port, Path certificate, Path private
             folder.resolve(required(properties, file, "tls.certificate")),
             folder.resolve(required(properties, file, "tls.privateKey")),
             folder.resolve(required(properties, file, "cache.path")).normalize(),
+            new Accounts(folder.resolve(required(properties, file, "accounts.path")).normalize(),
+                Integer.parseInt(required(properties, file, "password.iterations"))),
             new Timeouts(
                 seconds(properties, file, "handshake.timeoutSeconds"),
                 seconds(properties, file, "cacheCheck.timeoutSeconds"),
                 seconds(properties, file, "cacheUpdate.timeoutSeconds"),
+                seconds(properties, file, "login.timeoutSeconds"),
                 seconds(properties, file, "idle.timeoutSeconds"),
                 seconds(properties, file, "heartbeat.intervalSeconds")));
     }

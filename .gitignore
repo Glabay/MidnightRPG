@@ -46,3 +46,5 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+# The server's accounts and saves
+/data/

@@ -1,0 +1,143 @@
+package dev.midnightcoder.server.account;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.io.IOException;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.Optional;
+
+/**
+ * The accounts database: each account's name, password hash and saved game. One connection, used only by the
+ * accounts thread.
+ *
+ * @author Glabay | The Midnight Coder
+ * @project MidnightRPG
+ * @social Discord: Glabay
+ * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
+ * @since 2026-12-11
+ */
+public final class AccountStore implements AutoCloseable {
+    private static final String SQLITE_UNIQUE_CONSTRAINT = "SQLITE_CONSTRAINT_UNIQUE";
+    private final Connection connection;
+
+    private AccountStore(Connection connection) {
+        this.connection = connection;
+    }
+
+    public static AccountStore open(Path file) throws IOException, SQLException {
+        var folder = file.toAbsolutePath().getParent();
+        if (folder != null) {
+            Files.createDirectories(folder);
+        }
+        var connection = DriverManager.getConnection("jdbc:sqlite:" + file.toAbsolutePath());
+        try (var statement = connection.createStatement()) {
+            statement.execute("""
+                CREATE TABLE IF NOT EXISTS accounts (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    username TEXT NOT NULL,
+                    username_key TEXT NOT NULL UNIQUE,
+                    password_hash BLOB NOT NULL,
+                    salt BLOB NOT NULL,
+                    iterations INTEGER NOT NULL,
+                    created_at INTEGER NOT NULL,
+                    last_login INTEGER,
+                    banned INTEGER NOT NULL DEFAULT 0,
+                    muted INTEGER NOT NULL DEFAULT 0
+                )""");
+            statement.execute("""
+                CREATE TABLE IF NOT EXISTS saves (
+                    account_id INTEGER PRIMARY KEY REFERENCES accounts(id),
+                    data BLOB NOT NULL,
+                    saved_at INTEGER NOT NULL
+                )""");
+        } catch (SQLException e) {
+            connection.close();
+            throw e;
+        }
+        return new AccountStore(connection);
+    }
+
+    /** @return the new account, or nothing when the name is taken */
+    public Optional<Account> create(String username, byte[] passwordHash, byte[] salt, int iterations) throws SQLException {
+        try (var insert = connection.prepareStatement("""
+            INSERT INTO accounts (username, username_key, password_hash, salt, iterations, created_at, last_login)
+            VALUES (?, ?, ?, ?, ?, ?, ?)""")) {
+            var now = Instant.now().getEpochSecond();
+            insert.setString(1, username);
+            insert.setString(2, Usernames.key(username));
+            insert.setBytes(3, passwordHash);
+            insert.setBytes(4, salt);
+            insert.setInt(5, iterations);
+            insert.setLong(6, now);
+            insert.setLong(7, now);
+            insert.executeUpdate();
+        } catch (SQLException e) {
+            if (e.getMessage() != null && e.getMessage().contains(SQLITE_UNIQUE_CONSTRAINT)) {
+                return Optional.empty();
+            }
+            throw e;
+        }
+        return find(username);
+    }
+
+    public Optional<Account> find(String username) throws SQLException {
+        try (var select = connection.prepareStatement("""
+            SELECT id, username, password_hash, salt, iterations, banned FROM accounts WHERE username_key = ?""")) {
+            select.setString(1, Usernames.key(username));
+            try (var row = select.executeQuery()) {
+                return row.next() ? Optional.of(account(row)) : Optional.empty();
+            }
+        }
+    }
+
+    public void recordLogin(long accountId) throws SQLException {
+        try (var update = connection.prepareStatement("UPDATE accounts SET last_login = ? WHERE id = ?")) {
+            update.setLong(1, Instant.now().getEpochSecond());
+            update.setLong(2, accountId);
+            update.executeUpdate();
+        }
+    }
+
+    public void setBanned(long accountId, boolean banned) throws SQLException {
+        try (var update = connection.prepareStatement("UPDATE accounts SET banned = ? WHERE id = ?")) {
+            update.setInt(1, banned ? 1 : 0);
+            update.setLong(2, accountId);
+            update.executeUpdate();
+        }
+    }
+
+    /** @return the account's saved game, compressed; empty when it has none */
+    public byte[] loadSave(long accountId) throws SQLException {
+        try (var select = connection.prepareStatement("SELECT data FROM saves WHERE account_id = ?")) {
+            select.setLong(1, accountId);
+            try (var row = select.executeQuery()) {
+                return row.next() ? row.getBytes(1) : new byte[0];
+            }
+        }
+    }
+
+    public void storeSave(long accountId, byte[] data) throws SQLException {
+        try (var upsert = connection.prepareStatement("""
+            INSERT INTO saves (account_id, data, saved_at) VALUES (?, ?, ?)
+            ON CONFLICT (account_id) DO UPDATE SET data = excluded.data, saved_at = excluded.saved_at""")) {
+            upsert.setLong(1, accountId);
+            upsert.setBytes(2, data);
+            upsert.setLong(3, Instant.now().getEpochSecond());
+            upsert.executeUpdate();
+        }
+    }
+
+    private static Account account(ResultSet row) throws SQLException {
+        return new Account(row.getLong("id"), row.getString("username"), row.getBytes("password_hash"),
+            row.getBytes("salt"), row.getInt("iterations"), row.getInt("banned") != 0);
+    }
+
+    @Override
+    public void close() throws SQLException {
+        connection.close();
+    }
+}

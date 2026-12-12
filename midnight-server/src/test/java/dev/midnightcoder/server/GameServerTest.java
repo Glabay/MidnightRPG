@@ -153,6 +153,9 @@ class GameServerTest {
         properties.setProperty("tls.certificate", "tls/cert.pem");
         properties.setProperty("tls.privateKey", "tls/key.pem");
         properties.setProperty("cache.path", "../midnight_cache/cache.db");
+        properties.setProperty("accounts.path", "../data/accounts.db");
+        properties.setProperty("password.iterations", "600000");
+        properties.setProperty("login.timeoutSeconds", "900");
         properties.setProperty("handshake.timeoutSeconds", "10");
         properties.setProperty("cacheCheck.timeoutSeconds", "60");
         properties.setProperty("cacheUpdate.timeoutSeconds", "900");
@@ -167,6 +170,8 @@ class GameServerTest {
         assertEquals(folder.resolve("tls/key.pem"), config.privateKey());
         assertEquals(Duration.ofSeconds(5), config.timeouts().heartbeatInterval());
         assertEquals(folder.getParent().resolve("midnight_cache/cache.db"), config.cache());
+        assertEquals(new ServerConfig.Accounts(folder.getParent().resolve("data/accounts.db"), 600_000), config.accounts());
+        assertEquals(Duration.ofSeconds(900), config.timeouts().login());
 
         properties.remove("port");
         try (var writer = java.nio.file.Files.newBufferedWriter(file)) {

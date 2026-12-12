@@ -1,0 +1,120 @@
+package dev.midnightcoder.server.account;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.zip.Deflater;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * @author Glabay | The Midnight Coder
+ * @project MidnightRPG
+ * @social Discord: Glabay
+ * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
+ * @since 2026-12-11
+ */
+class AccountsTest {
+    @TempDir
+    Path folder;
+    private AccountStore store;
+    private Accounts accounts;
+
+    @BeforeEach
+    void open() throws Exception {
+        store = AccountStore.open(folder.resolve("data/accounts.db"));
+        accounts = new Accounts(store, 1000);
+    }
+
+    @AfterEach
+    void close() {
+        accounts.close();
+    }
+
+    @Test
+    @DisplayName("a new account logs straight in, and its name is taken in any case or spacing")
+    void register() {
+        var loggedIn = assertInstanceOf(LoginOutcome.LoggedIn.class, accounts.register("Iron Man", "correct horse").join());
+        assertEquals("Iron Man", loggedIn.username());
+        assertTrue(loggedIn.newAccount());
+        assertEquals(0, loggedIn.save().length);
+        assertEquals(new LoginOutcome.Refused("That username is taken."), accounts.register("iron_MAN", "another one").join());
+    }
+
+    @Test
+    @DisplayName("bad names and short passwords are refused before anything is stored")
+    void badRegistration() throws Exception {
+        assertInstanceOf(LoginOutcome.Refused.class, accounts.register("Zez!ma", "correct horse").join());
+        assertInstanceOf(LoginOutcome.Refused.class, accounts.register("Zezima", "short").join());
+        assertTrue(store.find("Zezima").isEmpty());
+    }
+
+    @Test
+    @DisplayName("logging in takes the right password, in the name's any case")
+    void login() {
+        var registered = (LoginOutcome.LoggedIn) accounts.register("Zezima", "correct horse").join();
+        var loggedIn = assertInstanceOf(LoginOutcome.LoggedIn.class, accounts.login("ZEZIMA", "correct horse").join());
+        assertEquals(registered.accountId(), loggedIn.accountId());
+        assertEquals("Zezima", loggedIn.username(), "the name shows as it was registered");
+        assertFalse(loggedIn.newAccount());
+        assertEquals(new LoginOutcome.WrongDetails("zezima"), accounts.login("Zezima", "wrong horse").join());
+        assertEquals(new LoginOutcome.WrongDetails("nobody"), accounts.login("Nobody", "correct horse").join(),
+            "an unknown name is refused just like a wrong password");
+    }
+
+    @Test
+    @DisplayName("a banned account can't log in")
+    void banned() throws Exception {
+        var registered = (LoginOutcome.LoggedIn) accounts.register("Zezima", "correct horse").join();
+        store.setBanned(registered.accountId(), true);
+        assertEquals(new LoginOutcome.Refused("This account has been banned."), accounts.login("Zezima", "correct horse").join());
+    }
+
+    @Test
+    @DisplayName("a save is kept with its account and comes back at the next login")
+    void saves() {
+        var registered = (LoginOutcome.LoggedIn) accounts.register("Zezima", "correct horse").join();
+        var save = save("first");
+        accounts.save(registered.accountId(), save).join();
+        accounts.save(registered.accountId(), new byte[]{1, 2, 3}).join();
+        var loggedIn = (LoginOutcome.LoggedIn) accounts.login("Zezima", "correct horse").join();
+        assertArrayEquals(save, loggedIn.save(), "something that isn't a save doesn't replace one");
+    }
+
+    @Test
+    @DisplayName("only compressed SQLite files of a sane size count as saves")
+    void looksLikeSave() {
+        assertTrue(Accounts.looksLikeSave(save("ok")));
+        assertFalse(Accounts.looksLikeSave(new byte[]{1, 2, 3}));
+        assertFalse(Accounts.looksLikeSave(deflate("not a database".getBytes(StandardCharsets.US_ASCII))));
+        assertFalse(Accounts.looksLikeSave(deflate(new byte[9 * 1024 * 1024])), "a compression bomb is refused");
+    }
+
+    /** A compressed file that starts as SQLite files do. */
+    static byte[] save(String content) {
+        return deflate(("SQLite format 3\0" + content).getBytes(StandardCharsets.US_ASCII));
+    }
+
+    static byte[] deflate(byte[] bytes) {
+        var deflater = new Deflater();
+        deflater.setInput(bytes);
+        deflater.finish();
+        var out = new ByteArrayOutputStream();
+        var buffer = new byte[8192];
+        while (!deflater.finished()) {
+            out.write(buffer, 0, deflater.deflate(buffer));
+        }
+        deflater.end();
+        return out.toByteArray();
+    }
+}

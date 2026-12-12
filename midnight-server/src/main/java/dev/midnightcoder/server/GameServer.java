@@ -1,5 +1,7 @@
 package dev.midnightcoder.server;
 
+import dev.midnightcoder.server.account.AccountStore;
+import dev.midnightcoder.server.account.Accounts;
 import dev.midnightcoder.server.cache.ServerCache;
 import dev.midnightcoder.server.net.ServerChannels;
 import dev.midnightcoder.server.session.GameLoop;
@@ -35,20 +37,26 @@ public final class GameServer implements AutoCloseable {
     private final EventLoopGroup acceptor;
     private final EventLoopGroup workers;
     private final GameLoop loop;
+    private final Accounts accounts;
     private final Channel channel;
     private final AtomicBoolean closed = new AtomicBoolean();
 
-    private GameServer(EventLoopGroup acceptor, EventLoopGroup workers, GameLoop loop, Channel channel) {
+    private GameServer(EventLoopGroup acceptor, EventLoopGroup workers, GameLoop loop, Accounts accounts, Channel channel) {
         this.acceptor = acceptor;
         this.workers = workers;
         this.loop = loop;
+        this.accounts = accounts;
         this.channel = channel;
     }
 
-    /** Loads the cache, starts the game loop and listens for clients, returning once the port is bound. */
+    /**
+     * Loads the cache, opens the accounts, starts the game loop and listens for clients, returning once the port is
+     * bound.
+     */
     public static GameServer start(ServerConfig config) throws IOException, SQLException, InterruptedException {
         var cache = ServerCache.load(config.cache());
-        var loop = new GameLoop(new SessionRules(config.timeouts(), cache));
+        var accounts = new Accounts(AccountStore.open(config.accounts().database()), config.accounts().passwordIterations());
+        var loop = new GameLoop(new SessionRules(config.timeouts(), cache, accounts));
         var channels = new ServerChannels(config, loop);
         var acceptor = new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory());
         var workers = new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory());
@@ -63,11 +71,12 @@ public final class GameServer implements AutoCloseable {
                 .sync()
                 .channel();
             loop.start();
-            return new GameServer(acceptor, workers, loop, channel);
+            return new GameServer(acceptor, workers, loop, accounts, channel);
         } catch (InterruptedException | RuntimeException e) {
             acceptor.shutdownGracefully();
             workers.shutdownGracefully();
             loop.close();
+            accounts.close();
             throw e;
         }
     }
@@ -89,5 +98,7 @@ public final class GameServer implements AutoCloseable {
         workers.shutdownGracefully(SHUTDOWN_QUIET_MILLIS, SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).syncUninterruptibly();
         acceptor.shutdownGracefully(SHUTDOWN_QUIET_MILLIS, SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).syncUninterruptibly();
         loop.close();
+        // After the game loop, so the saves it handed over are written before the database closes.
+        accounts.close();
     }
 }

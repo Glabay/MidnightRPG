@@ -1,0 +1,158 @@
+package dev.midnightcoder.server.account;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
+import java.util.Arrays;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.zip.DataFormatException;
+import java.util.zip.Inflater;
+
+/**
+ * Registers, logs in and saves on a thread of its own: hashing a password takes long enough on purpose that doing it
+ * on the game thread would stall every player. Each call returns at once with a future the game thread checks.
+ *
+ * @author Glabay | The Midnight Coder
+ * @project MidnightRPG
+ * @social Discord: Glabay
+ * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
+ * @since 2026-12-11
+ */
+public final class Accounts implements AutoCloseable {
+    private static final Logger log = LoggerFactory.getLogger(Accounts.class);
+    private static final String FAILED = "Something went wrong on the server. Please try again.";
+    /** How large a save may be once uncompressed; a real one is tens of kilobytes. */
+    private static final int MAX_SAVE_INFLATED_BYTES = 8 * 1024 * 1024;
+    private static final byte[] SQLITE_HEADER = "SQLite format 3\0".getBytes(StandardCharsets.US_ASCII);
+
+    private final AccountStore store;
+    private final int iterations;
+    /** Hashed against when a name has no account, so a missing account takes as long to refuse as a wrong password. */
+    private final byte[] decoySalt = Passwords.newSalt();
+    private final ExecutorService thread =
+        Executors.newSingleThreadExecutor(task -> Thread.ofPlatform().name("accounts").unstarted(task));
+
+    public Accounts(AccountStore store, int iterations) {
+        if (iterations < 1) {
+            throw new IllegalArgumentException("Password hashing needs at least one iteration");
+        }
+        this.store = store;
+        this.iterations = iterations;
+    }
+
+    public CompletableFuture<LoginOutcome> register(String username, String password) {
+        return CompletableFuture.supplyAsync(() -> {
+            var problem = Usernames.problemWith(username);
+            if (problem == null) {
+                problem = Passwords.problemWith(password);
+            }
+            if (problem != null) {
+                return new LoginOutcome.Refused(problem);
+            }
+            try {
+                var salt = Passwords.newSalt();
+                return store.create(username, Passwords.hash(password, salt, iterations), salt, iterations)
+                    .<LoginOutcome>map(account -> {
+                        log.info("Registered {}", account);
+                        return new LoginOutcome.LoggedIn(account.id(), account.username(), true, new byte[0]);
+                    })
+                    .orElseGet(() -> new LoginOutcome.Refused("That username is taken."));
+            } catch (SQLException e) {
+                log.error("Couldn't register an account", e);
+                return new LoginOutcome.Refused(FAILED);
+            }
+        }, thread);
+    }
+
+    public CompletableFuture<LoginOutcome> login(String username, String password) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                var found = store.find(username);
+                if (found.isEmpty()) {
+                    Passwords.hash(password, decoySalt, iterations);
+                    return new LoginOutcome.WrongDetails(Usernames.key(username));
+                }
+                var account = found.get();
+                if (!Passwords.matches(password, account.salt(), account.iterations(), account.passwordHash())) {
+                    return new LoginOutcome.WrongDetails(Usernames.key(username));
+                }
+                if (account.banned()) {
+                    return new LoginOutcome.Refused("This account has been banned.");
+                }
+                store.recordLogin(account.id());
+                return new LoginOutcome.LoggedIn(account.id(), account.username(), false, store.loadSave(account.id()));
+            } catch (SQLException e) {
+                log.error("Couldn't check a login", e);
+                return new LoginOutcome.Refused(FAILED);
+            }
+        }, thread);
+    }
+
+    /** Keeps the account's saved game, if it is one: compressed, of a sane size, and a SQLite file. */
+    public CompletableFuture<Void> save(long accountId, byte[] data) {
+        return CompletableFuture.runAsync(() -> {
+            if (!looksLikeSave(data)) {
+                log.warn("Account {} sent a save that isn't one ({} bytes); kept the last one", accountId, data.length);
+                return;
+            }
+            try {
+                store.storeSave(accountId, data);
+            } catch (SQLException e) {
+                log.error("Couldn't store the save of account {}", accountId, e);
+            }
+        }, thread);
+    }
+
+    static boolean looksLikeSave(byte[] data) {
+        var inflater = new Inflater();
+        try {
+            inflater.setInput(data);
+            var out = new ByteArrayOutputStream();
+            var buffer = new byte[8192];
+            while (!inflater.finished()) {
+                var read = inflater.inflate(buffer);
+                if (read == 0 && (inflater.needsInput() || inflater.needsDictionary())) {
+                    return false;
+                }
+                out.write(buffer, 0, read);
+                if (out.size() > MAX_SAVE_INFLATED_BYTES) {
+                    return false;
+                }
+            }
+            var bytes = out.toByteArray();
+            return bytes.length >= SQLITE_HEADER.length
+                && Arrays.equals(bytes, 0, SQLITE_HEADER.length, SQLITE_HEADER, 0, SQLITE_HEADER.length);
+        } catch (DataFormatException e) {
+            return false;
+        } finally {
+            inflater.end();
+        }
+    }
+
+    /** Finishes the saves already asked for, then closes the database. */
+    @Override
+    public void close() {
+        thread.shutdown();
+        try {
+            if (!thread.awaitTermination(10, TimeUnit.SECONDS)) {
+                log.warn("Gave up waiting for the accounts thread; the last saves may be lost");
+                thread.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            thread.shutdownNow();
+        }
+        try {
+            store.close();
+        } catch (SQLException e) {
+            log.error("Couldn't close the accounts database", e);
+        }
+    }
+}

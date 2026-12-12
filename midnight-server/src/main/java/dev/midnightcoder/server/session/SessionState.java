@@ -19,6 +19,8 @@ public enum SessionState {
     CACHE_UPDATE,
     /** Waiting for the player to log in or register. */
     LOGIN,
+    /** Checking the player's name and password. */
+    AUTHENTICATING,
     /** Playing. */
     IN_GAME
 }

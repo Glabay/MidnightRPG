@@ -1,14 +1,18 @@
 package dev.midnightcoder.server.session;
 
+import dev.midnightcoder.server.account.LoginOutcome;
 import dev.midnightcoder.server.cache.CacheTransfer;
 import dev.midnightcoder.shared.net.ClientPacket;
 import dev.midnightcoder.shared.net.ServerPacket;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFutureListener;
 
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.Queue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
@@ -28,6 +32,9 @@ public final class Session {
     private long stateEnteredNanos;
     private boolean closing;
     private CacheTransfer transfer;
+    private CompletableFuture<LoginOutcome> login;
+    private int refusedLogins;
+    private LoginOutcome.LoggedIn account;
 
     public Session(Channel channel, long nowNanos) {
         this.channel = channel;
@@ -78,6 +85,37 @@ public final class Session {
         transfer = null;
     }
 
+    /** @return the address the client connects from, for limits on logging in */
+    InetAddress address() {
+        return channel.remoteAddress() instanceof InetSocketAddress socket ? socket.getAddress() : InetAddress.getLoopbackAddress();
+    }
+
+    Optional<CompletableFuture<LoginOutcome>> login() {
+        return Optional.ofNullable(login);
+    }
+
+    void startLogin(CompletableFuture<LoginOutcome> login) {
+        this.login = login;
+    }
+
+    void endLogin() {
+        login = null;
+    }
+
+    /** @return how many logins this connection has had refused, counting this one */
+    int refuseLogin() {
+        return ++refusedLogins;
+    }
+
+    /** @return the account logged in on this session, if any */
+    Optional<LoginOutcome.LoggedIn> account() {
+        return Optional.ofNullable(account);
+    }
+
+    void setAccount(LoginOutcome.LoggedIn account) {
+        this.account = account;
+    }
+
     /** Sends a last packet, then closes the connection once it has gone; nothing more from the client is read. */
     void sendAndClose(ServerPacket packet) {
         closing = true;
@@ -86,6 +124,11 @@ public final class Session {
 
     void disconnect(String reason) {
         sendAndClose(new ServerPacket.Disconnect(reason));
+    }
+
+    /** @return whether the server has decided to close the session */
+    boolean closeRequested() {
+        return closing;
     }
 
     /** @return whether the session has been told to close, or its connection has gone */
@@ -99,6 +142,8 @@ public final class Session {
 
     @Override
     public String toString() {
-        return "Session[%s, %s]".formatted(channel.remoteAddress(), state);
+        return account == null
+            ? "Session[%s, %s]".formatted(channel.remoteAddress(), state)
+            : "Session[%s, %s, %s]".formatted(channel.remoteAddress(), state, account.username());
     }
 }
