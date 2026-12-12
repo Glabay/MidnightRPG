@@ -160,6 +160,11 @@ public class CacheReader {
         return cacheManager.getRegions().stream().filter(def -> def.getId() == id).findFirst();
     }
 
+    /** @return every kind of tile the regions' maps are painted with */
+    public List<TileDefinition> getTiles() {
+        return cacheManager.getTiles();
+    }
+
     public List<NpcSpawnDefinition> getNpcSpawns(int regionId) {
         return cacheManager.getNpcSpawns().stream().filter(def -> def.getRegionId() == regionId).toList();
     }

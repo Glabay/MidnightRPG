@@ -34,6 +34,7 @@ public class CacheManager {
     private final List<AmmunitionDefinition> ammunition = new ArrayList<>();
     private final List<SpellDefinition> spells = new ArrayList<>();
     private final List<RegionDefinition> regions = new ArrayList<>();
+    private final List<TileDefinition> tiles = new ArrayList<>();
     private final List<NpcSpawnDefinition> npcSpawns = new ArrayList<>();
     private final List<ShopDefinition> shops = new ArrayList<>();
 
@@ -134,6 +135,7 @@ public class CacheManager {
             databaseManager.saveAmmunition(ammunition);
             databaseManager.saveSpells(spells);
             databaseManager.saveRegions(regions);
+            databaseManager.saveTiles(tiles);
             databaseManager.saveNpcSpawns(npcSpawns);
             databaseManager.saveShops(shops);
         } catch (SQLException e) {
@@ -163,6 +165,8 @@ public class CacheManager {
     private void loadWorldDefinitions() throws SQLException {
         regions.clear();
         regions.addAll(databaseManager.loadRegions());
+        tiles.clear();
+        tiles.addAll(databaseManager.loadTiles());
         npcSpawns.clear();
         npcSpawns.addAll(databaseManager.loadNpcSpawns());
         shops.clear();
@@ -397,6 +401,15 @@ public class CacheManager {
 
     public void addRegion() {
         regions.add(new RegionDefinition(regions.size()));
+    }
+
+    // Tiles
+    public List<TileDefinition> getTiles() {
+        return tiles;
+    }
+
+    public void addTile() {
+        tiles.add(new TileDefinition(tiles.size()));
     }
 
     // NPC spawns

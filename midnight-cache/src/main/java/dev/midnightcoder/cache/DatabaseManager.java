@@ -681,6 +681,8 @@ public class DatabaseManager {
                 " tile_x INTEGER, tile_y INTEGER, wander INTEGER, dialogue_id TEXT)");
             stmt.execute("CREATE TABLE IF NOT EXISTS shops (id INTEGER PRIMARY KEY, name TEXT, npc_id INTEGER," +
                 " general_store INTEGER, stock TEXT)");
+            stmt.execute("CREATE TABLE IF NOT EXISTS tiles (id INTEGER PRIMARY KEY, name TEXT, color_hex TEXT, layer TEXT," +
+                " walkable INTEGER, texture_id INTEGER, object_id INTEGER)");
 
             addColumnIfMissing(conn, "items", "stackable", "INTEGER DEFAULT 0");
             addColumnIfMissing(conn, "items", "heal_amount", "INTEGER DEFAULT 0");
@@ -892,6 +894,33 @@ public class DatabaseManager {
                 ps.setInt(7, def.isConnected() ? 1 : 0);
                 ps.setInt(8, def.getSpawnX());
                 ps.setInt(9, def.getSpawnY());
+            });
+    }
+
+    public List<TileDefinition> loadTiles() throws SQLException {
+        return loadAll("tiles", rs -> {
+            var def = new TileDefinition(rs.getInt("id"));
+            def.setName(rs.getString("name"));
+            def.setColorHex(rs.getString("color_hex"));
+            def.setLayer(TileLayer.valueOf(rs.getString("layer")));
+            def.setWalkable(rs.getInt("walkable") == 1);
+            def.setTextureId(rs.getInt("texture_id"));
+            def.setObjectId(rs.getInt("object_id"));
+            return def;
+        });
+    }
+
+    public void saveTiles(List<TileDefinition> tiles) throws SQLException {
+        replaceAll("tiles", "INSERT INTO tiles (id, name, color_hex, layer, walkable, texture_id, object_id)"
+                + " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            tiles, (ps, def) -> {
+                ps.setInt(1, def.getId());
+                ps.setString(2, def.getName());
+                ps.setString(3, def.getColorHex());
+                ps.setString(4, def.getLayer().name());
+                ps.setInt(5, def.isWalkable() ? 1 : 0);
+                ps.setInt(6, def.getTextureId());
+                ps.setInt(7, def.getObjectId());
             });
     }
 
