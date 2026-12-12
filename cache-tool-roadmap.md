@@ -42,6 +42,19 @@ The cache tool should let you view the whole world, and draw regions tile by til
 
 **Done when:** the cache describes every tile the maps use, and the tool can show and edit them.
 
+**Progress:** done.
+- The `tiles` table holds 56 tiles: 34 ground and 22 objects, filled from `TileColor`, `TileLoader` and `MapColors`.
+- Orange and yellow tree stumps shared a colour, which the game reads as yellow, so there is one tile for it: the
+  yellow stump. The orange stump (object 8) and the player-lit fire (object 21) have no tile, as no map paints them.
+- The seven tile pictures kept as files (walls, wall tops, stone path, wooden floor, farm plot) are now sprites
+  133–139. Each tile's picture is a texture: textures 28–61.
+- The server's `TilesTableTest` checks three things against the real cache:
+  - every tile means what its colour means in `MapColors`;
+  - every colour the maps are painted with has a tile on that layer;
+  - every tile's texture or object exists.
+- The tool has a `tile` list and editor. A colour another tile uses is refused.
+- `TileImages` cuts tile, texture and object pictures from the cache; the canvas and world map will use it too.
+
 ## C2 – Region canvas
 
 **Size:** L.
