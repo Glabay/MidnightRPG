@@ -1,5 +1,7 @@
 package dev.midnightcoder.shared.net;
 
+import dev.midnightcoder.shared.inventory.ContainerKind;
+import dev.midnightcoder.shared.inventory.SlotContents;
 import dev.midnightcoder.shared.world.TilePoint;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.EncoderException;
@@ -22,6 +24,11 @@ public sealed interface ServerPacket {
     int MAX_REASON_BYTES = 512;
     /** The most of a table one chunk carries; the frame limit leaves room for the rest of the packet. */
     int MAX_CHUNK_BYTES = 64 * 1024;
+    /** The largest container, the bank. */
+    int MAX_CONTAINER_SLOTS = 500;
+    /** More ground items than a region shows at once; past it, the rest wait for the next update. */
+    int MAX_GROUND_ITEMS = 1024;
+    int MAX_MESSAGE_BYTES = 512;
 
     /** The client speaks this server's protocol; the connection moves on to checking the cache. */
     record HandshakeAccepted() implements ServerPacket {
@@ -123,6 +130,37 @@ public sealed interface ServerPacket {
     record OtherPlayer(int index, String username, TilePoint tile) {
     }
 
+    /**
+     * What a container holds now, as the server has it.
+     *
+     * @param size  how many slots it has, which for the bank grows and shrinks with its stacks
+     * @param slots the slots that changed, or every slot when the client hasn't been sent the container before
+     */
+    record ContainerUpdate(ContainerKind container, int size, List<SlotContents> slots) implements ServerPacket {
+        public ContainerUpdate {
+            slots = List.copyOf(slots);
+        }
+    }
+
+    /**
+     * The ground items the player can now see in their region, and those they no longer can, by uid. A new region
+     * starts with nothing shown.
+     */
+    record GroundItemUpdate(int regionId, List<GroundStack> shown, List<Integer> hidden) implements ServerPacket {
+        public GroundItemUpdate {
+            shown = List.copyOf(shown);
+            hidden = List.copyOf(hidden);
+        }
+    }
+
+    /** A pile of one item on a tile. */
+    record GroundStack(int uid, int itemId, int amount, TilePoint tile) {
+    }
+
+    /** A line for the chat box, such as why something can't be done. */
+    record GameMessage(String text) implements ServerPacket {
+    }
+
     /** The login or registration was refused, with what to tell the player. The connection stays open. */
     record LoginRefused(String reason) implements ServerPacket {
     }
@@ -198,6 +236,46 @@ public sealed interface ServerPacket {
         new PacketCodec<>(9, LoginRefused.class,
             (packet, out) -> Bytes.writeString(out, packet.reason(), MAX_REASON_BYTES),
             in -> new LoginRefused(Bytes.readString(in, MAX_REASON_BYTES))),
-        new PacketCodec<>(10, PlayerSync.class, ServerPacket::writeSync, ServerPacket::readSync)
+        new PacketCodec<>(10, PlayerSync.class, ServerPacket::writeSync, ServerPacket::readSync),
+        new PacketCodec<>(11, ContainerUpdate.class,
+            (packet, out) -> {
+                Bytes.writeEnum(out, packet.container());
+                out.writeShort(packet.size());
+                Bytes.writeList(out, packet.slots(), MAX_CONTAINER_SLOTS, ServerPacket::writeSlot);
+            },
+            in -> new ContainerUpdate(Bytes.readEnum(in, ContainerKind.class), in.readUnsignedShort(),
+                Bytes.readList(in, MAX_CONTAINER_SLOTS, ServerPacket::readSlot))),
+        new PacketCodec<>(12, GroundItemUpdate.class,
+            (packet, out) -> {
+                out.writeInt(packet.regionId());
+                Bytes.writeList(out, packet.shown(), MAX_GROUND_ITEMS, ServerPacket::writeStack);
+                Bytes.writeList(out, packet.hidden(), MAX_GROUND_ITEMS, ByteBuf::writeInt);
+            },
+            in -> new GroundItemUpdate(in.readInt(), Bytes.readList(in, MAX_GROUND_ITEMS, ServerPacket::readStack),
+                Bytes.readList(in, MAX_GROUND_ITEMS, ByteBuf::readInt))),
+        new PacketCodec<>(13, GameMessage.class,
+            (packet, out) -> Bytes.writeString(out, packet.text(), MAX_MESSAGE_BYTES),
+            in -> new GameMessage(Bytes.readString(in, MAX_MESSAGE_BYTES)))
     );
+
+    private static void writeSlot(ByteBuf out, SlotContents slot) {
+        out.writeShort(slot.slot());
+        out.writeInt(slot.itemId());
+        out.writeInt(slot.amount());
+    }
+
+    private static SlotContents readSlot(ByteBuf in) {
+        return new SlotContents(in.readUnsignedShort(), in.readInt(), in.readInt());
+    }
+
+    private static void writeStack(ByteBuf out, GroundStack stack) {
+        out.writeInt(stack.uid());
+        out.writeInt(stack.itemId());
+        out.writeInt(stack.amount());
+        Bytes.writeTile(out, stack.tile());
+    }
+
+    private static GroundStack readStack(ByteBuf in) {
+        return new GroundStack(in.readInt(), in.readInt(), in.readInt(), Bytes.readTile(in));
+    }
 }

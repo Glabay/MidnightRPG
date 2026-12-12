@@ -1,6 +1,9 @@
 package dev.midnightcoder.shared.net;
 
+import dev.midnightcoder.shared.inventory.ContainerKind;
+import dev.midnightcoder.shared.item.EquipmentSlot;
 import dev.midnightcoder.shared.world.TilePoint;
+import io.netty.buffer.ByteBuf;
 
 import java.util.Arrays;
 import java.util.List;
@@ -23,6 +26,8 @@ public sealed interface ClientPacket {
     int MAX_SAVE_BYTES = 64 * 1024;
     /** Longer than any route the path finder makes within its search radius. */
     int MAX_ROUTE_STEPS = 512;
+    /** More different items than any one action of the game takes or gives. */
+    int MAX_CHANGED_ITEMS = 64;
 
     /** The first packet on every connection: which protocol, and which build of the client, is talking. */
     record Handshake(int protocolVersion, String clientBuild) implements ClientPacket {
@@ -108,6 +113,45 @@ public sealed interface ClientPacket {
     record Logout() implements ClientPacket {
     }
 
+    /** Drops the item in a backpack slot where the player stands. The item id must match what the server has there. */
+    record DropItem(int slot, int itemId) implements ClientPacket {
+    }
+
+    /** Picks up a ground item the player can see; the client has already walked them to it. */
+    record TakeGroundItem(int uid) implements ClientPacket {
+    }
+
+    /** Wears or wields the item in a backpack slot. The item id must match what the server has there. */
+    record Equip(int slot, int itemId) implements ClientPacket {
+    }
+
+    /** Takes off what is worn in an equipment slot, into the backpack. */
+    record Unequip(EquipmentSlot slot) implements ClientPacket {
+    }
+
+    /**
+     * Items one of the game's own rules took from or put in a container, such as logs cut, arrows fired or coins
+     * paid. Those rules still run on the client for now: the server checks only that what was taken is there and
+     * what was given fits, and then sends the container as it has it.
+     */
+    record ItemsChanged(ContainerKind container, List<ItemAmount> removed, List<ItemAmount> added) implements ClientPacket {
+        public ItemsChanged {
+            removed = List.copyOf(removed);
+            added = List.copyOf(added);
+        }
+    }
+
+    /** How many of an item. */
+    record ItemAmount(int itemId, int amount) {
+    }
+
+    /**
+     * An NPC the player fought died where it stood. The game still runs fights itself for now; the server rolls the
+     * drop from its own table, so the client can claim a kill but not choose the loot.
+     */
+    record NpcKilled(int npcId, TilePoint tile) implements ClientPacket {
+    }
+
     PacketRegistry<ClientPacket> REGISTRY = new PacketRegistry<>(
         new PacketCodec<>(1, Handshake.class,
             (packet, out) -> {
@@ -151,6 +195,48 @@ public sealed interface ClientPacket {
                 out.writeInt(packet.regionId());
                 Bytes.writeTile(out, packet.tile());
             },
-            in -> new Place(in.readInt(), in.readInt(), Bytes.readTile(in)))
+            in -> new Place(in.readInt(), in.readInt(), Bytes.readTile(in))),
+        new PacketCodec<>(11, DropItem.class,
+            (packet, out) -> {
+                out.writeInt(packet.slot());
+                out.writeInt(packet.itemId());
+            },
+            in -> new DropItem(in.readInt(), in.readInt())),
+        new PacketCodec<>(12, TakeGroundItem.class,
+            (packet, out) -> out.writeInt(packet.uid()),
+            in -> new TakeGroundItem(in.readInt())),
+        new PacketCodec<>(13, Equip.class,
+            (packet, out) -> {
+                out.writeInt(packet.slot());
+                out.writeInt(packet.itemId());
+            },
+            in -> new Equip(in.readInt(), in.readInt())),
+        new PacketCodec<>(14, Unequip.class,
+            (packet, out) -> Bytes.writeEnum(out, packet.slot()),
+            in -> new Unequip(Bytes.readEnum(in, EquipmentSlot.class))),
+        new PacketCodec<>(15, ItemsChanged.class,
+            (packet, out) -> {
+                Bytes.writeEnum(out, packet.container());
+                Bytes.writeList(out, packet.removed(), MAX_CHANGED_ITEMS, ClientPacket::writeAmount);
+                Bytes.writeList(out, packet.added(), MAX_CHANGED_ITEMS, ClientPacket::writeAmount);
+            },
+            in -> new ItemsChanged(Bytes.readEnum(in, ContainerKind.class),
+                Bytes.readList(in, MAX_CHANGED_ITEMS, ClientPacket::readAmount),
+                Bytes.readList(in, MAX_CHANGED_ITEMS, ClientPacket::readAmount))),
+        new PacketCodec<>(16, NpcKilled.class,
+            (packet, out) -> {
+                out.writeInt(packet.npcId());
+                Bytes.writeTile(out, packet.tile());
+            },
+            in -> new NpcKilled(in.readInt(), Bytes.readTile(in)))
     );
+
+    private static void writeAmount(ByteBuf out, ItemAmount amount) {
+        out.writeInt(amount.itemId());
+        out.writeInt(amount.amount());
+    }
+
+    private static ItemAmount readAmount(ByteBuf in) {
+        return new ItemAmount(in.readInt(), in.readInt());
+    }
 }

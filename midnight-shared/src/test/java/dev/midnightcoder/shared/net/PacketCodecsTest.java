@@ -1,5 +1,8 @@
 package dev.midnightcoder.shared.net;
 
+import dev.midnightcoder.shared.inventory.ContainerKind;
+import dev.midnightcoder.shared.inventory.SlotContents;
+import dev.midnightcoder.shared.item.EquipmentSlot;
 import dev.midnightcoder.shared.world.TilePoint;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -52,7 +55,13 @@ class PacketCodecsTest {
             new ClientPacket.SaveGame(new byte[ClientPacket.MAX_SAVE_BYTES]), new ClientPacket.Logout(),
             new ClientPacket.WalkRoute(7, new TilePoint(10, 12), List.of(new TilePoint(11, 12), new TilePoint(12, 13))),
             new ClientPacket.WalkRoute(8, new TilePoint(0, 65535), List.of()),
-            new ClientPacket.Place(9, 3, new TilePoint(51, 60)));
+            new ClientPacket.Place(9, 3, new TilePoint(51, 60)),
+            new ClientPacket.DropItem(19, 74), new ClientPacket.TakeGroundItem(1234), new ClientPacket.Equip(0, 15),
+            new ClientPacket.Unequip(EquipmentSlot.QUIVER),
+            new ClientPacket.ItemsChanged(ContainerKind.BACKPACK, List.of(new ClientPacket.ItemAmount(74, 10)),
+                List.of(new ClientPacket.ItemAmount(10, 1), new ClientPacket.ItemAmount(11, 2))),
+            new ClientPacket.ItemsChanged(ContainerKind.EQUIPMENT, List.of(), List.of()),
+            new ClientPacket.NpcKilled(3, new TilePoint(20, 21)));
     }
 
     static List<ServerPacket> serverPackets() {
@@ -71,7 +80,13 @@ class PacketCodecsTest {
             new ServerPacket.PlayerSync(7, 1, new TilePoint(40, 41), true, List.of(
                 new ServerPacket.OtherPlayer(2, "Zezima", new TilePoint(42, 41)),
                 new ServerPacket.OtherPlayer(5, "Woox", new TilePoint(1, 1)))),
-            new ServerPacket.PlayerSync(0, 0, new TilePoint(37, 50), false, List.of()));
+            new ServerPacket.PlayerSync(0, 0, new TilePoint(37, 50), false, List.of()),
+            new ServerPacket.ContainerUpdate(ContainerKind.BANK, 500, List.of(new SlotContents(499, 74, Integer.MAX_VALUE),
+                SlotContents.empty(0))),
+            new ServerPacket.ContainerUpdate(ContainerKind.BACKPACK, 20, List.of()),
+            new ServerPacket.GroundItemUpdate(4, List.of(new ServerPacket.GroundStack(7, 74, 100, new TilePoint(3, 4))),
+                List.of(1, 2)),
+            new ServerPacket.GameMessage("You don't have enough inventory space."));
     }
 
     @ParameterizedTest
@@ -112,6 +127,13 @@ class PacketCodecsTest {
         PacketCodecs.install(client.pipeline(), ServerPacket.REGISTRY, ClientPacket.REGISTRY, ClientPacket.class);
         var steps = java.util.Collections.nCopies(ClientPacket.MAX_ROUTE_STEPS + 1, new TilePoint(1, 1));
         assertThrows(Exception.class, () -> client.writeOutbound(new ClientPacket.WalkRoute(1, new TilePoint(1, 1), steps)));
+    }
+
+    @Test
+    @DisplayName("a container or slot that doesn't exist is refused")
+    void unknownEnum() {
+        var payload = Unpooled.buffer().writeByte(14).writeByte(EquipmentSlot.values().length);
+        assertThrows(DecoderException.class, () -> server.writeInbound(lengthPrefixed(payload)));
     }
 
     @Test

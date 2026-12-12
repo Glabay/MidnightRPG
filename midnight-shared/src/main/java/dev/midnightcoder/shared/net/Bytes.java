@@ -9,6 +9,8 @@ import io.netty.handler.codec.EncoderException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 
 /**
  * Field encodings the packets share.
@@ -105,6 +107,41 @@ public final class Bytes {
             tiles.add(readTile(in));
         }
         return List.copyOf(tiles);
+    }
+
+    /** Writes a list after its size, as an unsigned short, each entry as the writer puts it. */
+    public static <T> void writeList(ByteBuf out, List<T> entries, int maxCount, BiConsumer<ByteBuf, T> writer) {
+        if (entries.size() > maxCount) {
+            throw new EncoderException("%d entries is more than %d".formatted(entries.size(), maxCount));
+        }
+        out.writeShort(entries.size());
+        entries.forEach(entry -> writer.accept(out, entry));
+    }
+
+    public static <T> List<T> readList(ByteBuf in, int maxCount, Function<ByteBuf, T> reader) {
+        var count = in.readUnsignedShort();
+        if (count > maxCount) {
+            throw new CorruptedFrameException("%d entries is more than %d".formatted(count, maxCount));
+        }
+        var entries = new ArrayList<T>(count);
+        for (var i = 0; i < count; i++) {
+            entries.add(reader.apply(in));
+        }
+        return List.copyOf(entries);
+    }
+
+    /** Writes one of an enum's constants as its position, in a byte. */
+    public static void writeEnum(ByteBuf out, Enum<?> constant) {
+        out.writeByte(constant.ordinal());
+    }
+
+    public static <E extends Enum<E>> E readEnum(ByteBuf in, Class<E> type) {
+        var constants = type.getEnumConstants();
+        var ordinal = in.readUnsignedByte();
+        if (ordinal >= constants.length) {
+            throw new CorruptedFrameException("%d isn't a %s".formatted(ordinal, type.getSimpleName()));
+        }
+        return constants[ordinal];
     }
 
     public static String readString(ByteBuf in, int maxBytes) {

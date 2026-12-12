@@ -79,7 +79,8 @@ public final class SessionRules {
             }
             case ClientPacket.Handshake _, ClientPacket.CacheCheck _, ClientPacket.CacheVerified _, ClientPacket.Register _,
                  ClientPacket.Login _, ClientPacket.SaveGame _, ClientPacket.Logout _, ClientPacket.WalkRoute _,
-                 ClientPacket.Place _ -> refuse(session, packet);
+                 ClientPacket.Place _, ClientPacket.DropItem _, ClientPacket.TakeGroundItem _, ClientPacket.Equip _,
+                 ClientPacket.Unequip _, ClientPacket.ItemsChanged _, ClientPacket.NpcKilled _ -> refuse(session, packet);
         }
     }
 

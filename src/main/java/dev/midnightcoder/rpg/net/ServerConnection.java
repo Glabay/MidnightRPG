@@ -242,7 +242,8 @@ public final class ServerConnection implements AutoCloseable {
                     playerSync = sync;
                 }
             }
-            case ConnectionEvent.Received(ServerPacket.Heartbeat _) -> { }
+            case ConnectionEvent.Received(ServerPacket.Heartbeat _), ConnectionEvent.Received(ServerPacket.ContainerUpdate _),
+                 ConnectionEvent.Received(ServerPacket.GroundItemUpdate _), ConnectionEvent.Received(ServerPacket.GameMessage _) -> { }
             case ConnectionEvent.Received(ServerPacket.Disconnect disconnect) ->
                 end(new ConnectionStatus.Offline(disconnect.reason(), true));
             case ConnectionEvent.Failed(var message) -> end(new ConnectionStatus.Offline(message, true));
