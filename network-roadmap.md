@@ -338,6 +338,16 @@ shop, a briefing heard, and leaving the island, which finishes the tutorial and 
 arrival point. The server checks every conversation when it starts. No conversation gives items, so item claims are
 left for item-on-item.
 
+6g is done. The server saves every player's items, skills, health and place once a minute, as they leave, and when it
+shuts down. It keeps each account's region and tile in its own `places` table, copied from the game's save at the
+account's first login. At login it puts the player there, or a new player at Tutorial Island's arrival point. `Place`
+is gone: every `WalkRoute` names its region, and the server ignores one for a region the player has left. The game
+follows the server's place with the fade it shows on any journey. A player who dies is sent home by the server,
+Highmoor once their tutorial is done and the island before. Logging out is a request: the server answers `LoggedOut`,
+or `LogoutRefused` with the seconds left while the player has hit or been hit in the last 5 seconds, to the tick. The
+game saves before it asks, and leaves for the login screen only on the server's word. A player whose connection drops
+in that time stays in the world until it runs out, and only then leaves and frees the account.
+
 **Done when:** every row of the [parity checklist](#parity-checklist) works against the server, with two clients able
 to see each other move, fight and gather in the same region.
 
@@ -452,8 +462,8 @@ The server re-checks every intent against its own state and the cache. The clien
 | Bank transfer | The bank is open for this player, who stays within three tiles of the banker; the bank or backpack slot holds that item; amounts are clamped to what is there and to the room for it |
 | Dialogue choice | The click names the line the server last sent this player, and a choice is one that line offers; actions run only as the server's own conversation reaches them |
 | Chat / PM | Off Tutorial Island; not muted; within length and rate limits; the recipient is online |
-| Logout | Not in combat and not within 5 seconds of it |
-| Region change | Only through an edge crossing or a server-run action such as Pokey's boat. Pokey's boat runs on the server since 6f. *For now:* the client also sends `Place` for its save and respawns, and the server only checks the tile can be stood on; this goes once the server runs respawns (6g) |
+| Logout | Not in combat and not within 5 seconds of it; a player whose connection drops in that time stays in the world until it runs out |
+| Region change | Only through an edge crossing or a server-run action: login, Pokey's boat or a respawn. The client never places the player, and a walk for another region than the server's is ignored |
 
 ---
 
