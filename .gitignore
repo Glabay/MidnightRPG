@@ -48,3 +48,6 @@ bin/
 .DS_Store
 # The server's accounts and saves
 /data/
+
+### Local save the game unpacks from the server ###
+saves/
