@@ -51,6 +51,14 @@ public final class TestServers {
     public static final int COOK_FISH_RECIPE = 1;
     /** Lives in the west region, at (5, 5), and always drops three coins. */
     public static final int COW = 1;
+    public static final int BANKER = 6;
+    public static final int SHOPKEEPER = 10;
+    /** Where the banker and the shopkeeper stand, two tiles north and south of the spawn. */
+    public static final TilePoint BANKER_TILE = new TilePoint(6, 4);
+    public static final TilePoint SHOPKEEPER_TILE = new TilePoint(6, 8);
+    /** The shopkeeper's shop, which sells logs. */
+    public static final int SHOP = 0;
+    public static final int SHOP_LOGS = 5;
     private static final int GRASS = 0xFF00FF00;
     private static final int WATER = 0xFF0000FF;
     private static final int COPPER_ROCK = 0xFFA2A2A2;
@@ -85,6 +93,10 @@ public final class TestServers {
                 respawn_ticks INTEGER)""");
             statement.execute("INSERT INTO npcs VALUES (%d, 'Cow', 'Moo.', 1, 1, 2, 'Attack||||Examine', 4, 8, 1, 1, 1, 1, 1, 4, 30)"
                 .formatted(COW));
+            statement.execute("INSERT INTO npcs VALUES (%d, 'Banker', '', 1, 1, 2, 'Talk-to|Bank|||Examine', 4, 8, 1, 1, 1, 1, 1, 4, 30)"
+                .formatted(BANKER));
+            statement.execute("INSERT INTO npcs VALUES (%d, 'Shopkeeper', '', 1, 1, 2, 'Talk-to|Trade|||Examine', 4, 8, 1, 1, 1, 1, 1, 4, 30)"
+                .formatted(SHOPKEEPER));
             statement.execute("""
                 CREATE TABLE npc_drops (id INTEGER PRIMARY KEY, npc_id INTEGER, item_id INTEGER, rarity TEXT,
                 min_amount INTEGER, max_amount INTEGER, weight INTEGER)""");
@@ -93,6 +105,15 @@ public final class TestServers {
                 CREATE TABLE npc_spawns (id INTEGER PRIMARY KEY, region_id INTEGER, npc_id INTEGER, tile_x INTEGER,
                 tile_y INTEGER, wander INTEGER, dialogue_id TEXT)""");
             statement.execute("INSERT INTO npc_spawns VALUES (1, %d, %d, 5, 5, 0, '')".formatted(WEST_REGION, COW));
+            statement.execute("INSERT INTO npc_spawns VALUES (2, %d, %d, %d, %d, 0, '')"
+                .formatted(WEST_REGION, BANKER, BANKER_TILE.x(), BANKER_TILE.y()));
+            statement.execute("INSERT INTO npc_spawns VALUES (3, %d, %d, %d, %d, 0, '')"
+                .formatted(WEST_REGION, SHOPKEEPER, SHOPKEEPER_TILE.x(), SHOPKEEPER_TILE.y()));
+            statement.execute("""
+                CREATE TABLE shops (id INTEGER PRIMARY KEY, name TEXT, npc_id INTEGER, general_store INTEGER,
+                stock TEXT)""");
+            statement.execute("INSERT INTO shops VALUES (%d, 'Log Shop', %d, 0, '%d:%d')"
+                .formatted(SHOP, SHOPKEEPER, ItemId.NORMAL_LOGS, SHOP_LOGS));
             writeSkilling(statement);
             writeCombat(statement);
             statement.execute("CREATE TABLE maps (id TEXT PRIMARY KEY, png_data BLOB)");

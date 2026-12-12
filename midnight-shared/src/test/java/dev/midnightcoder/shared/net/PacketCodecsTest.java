@@ -72,7 +72,12 @@ class PacketCodecsTest {
             new ClientPacket.ObjectOption(new TilePoint(9, 3), 14, "Chop"),
             new ClientPacket.Light(2, 10),
             new ClientPacket.Make(7, Optional.of(new TilePoint(4, 4))),
-            new ClientPacket.Make(8, Optional.empty()));
+            new ClientPacket.Make(8, Optional.empty()),
+            new ClientPacket.NpcOption(12, "Bank"),
+            new ClientPacket.BankTransfer(ClientPacket.BankMove.WITHDRAW, 3, 10, Integer.MAX_VALUE),
+            new ClientPacket.DepositBackpack(),
+            new ClientPacket.ShopTrade(ClientPacket.ShopMove.SELL, 27, 54, 5),
+            new ClientPacket.CloseWindow());
     }
 
     static List<ServerPacket> serverPackets() {
@@ -109,7 +114,11 @@ class PacketCodecsTest {
             new ServerPacket.Died(),
             new ServerPacket.SkillDone(ServerPacket.SkillDoneKind.FIRE_LIT, 10),
             new ServerPacket.ObjectUpdate(2, List.of(new ServerPacket.ObjectChange(new TilePoint(3, 4), 6),
-                new ServerPacket.ObjectChange(new TilePoint(5, 1), ServerPacket.ObjectChange.NONE))));
+                new ServerPacket.ObjectChange(new TilePoint(5, 1), ServerPacket.ObjectChange.NONE))),
+            new ServerPacket.WindowOpened(ServerPacket.WindowKind.SHOP, 9, "Highmoor Général Store", true),
+            new ServerPacket.WindowOpened(ServerPacket.WindowKind.BANK, 4, "", false),
+            new ServerPacket.WindowClosed(),
+            new ServerPacket.ShopStock(List.of(new ServerPacket.StockLine(0, 10, 10), new ServerPacket.StockLine(29, 3, 0))));
     }
 
     @ParameterizedTest

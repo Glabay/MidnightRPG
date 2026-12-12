@@ -184,6 +184,51 @@ public sealed interface ClientPacket {
         public static final int NO_SPELL = -1;
     }
 
+    /** Chooses an option of the NPC, such as Bank or Trade, from where the player stands. */
+    record NpcOption(int npcIndex, String option) implements ClientPacket {
+        public static final int MAX_OPTION_BYTES = 32;
+    }
+
+    /** Which way items go between the bank and the backpack. */
+    enum BankMove {
+        /** Out of a bank slot into the backpack. */
+        WITHDRAW,
+        /** Out of a backpack slot into the bank. */
+        DEPOSIT
+    }
+
+    /**
+     * Moves up to {@code amount} of the item in the slot between the open bank and the backpack.
+     *
+     * @param slot a bank slot to withdraw from, or a backpack slot to deposit from
+     */
+    record BankTransfer(BankMove move, int slot, int itemId, int amount) implements ClientPacket {
+    }
+
+    /** Puts everything in the backpack into the open bank. */
+    record DepositBackpack() implements ClientPacket {
+    }
+
+    /** Which way items go between the open shop and the backpack. */
+    enum ShopMove {
+        /** The player buys from a stock slot. */
+        BUY,
+        /** The player sells from a backpack slot. */
+        SELL
+    }
+
+    /**
+     * Trades up to {@code amount} of the item in the slot with the open shop.
+     *
+     * @param slot a stock slot to buy from, or a backpack slot to sell from
+     */
+    record ShopTrade(ShopMove move, int slot, int itemId, int amount) implements ClientPacket {
+    }
+
+    /** The player closed the bank or shop. */
+    record CloseWindow() implements ClientPacket {
+    }
+
     PacketRegistry<ClientPacket> REGISTRY = new PacketRegistry<>(
         new PacketCodec<>(1, Handshake.class,
             (packet, out) -> {
@@ -285,8 +330,34 @@ public sealed interface ClientPacket {
                 out.writeBoolean(packet.station().isPresent());
                 packet.station().ifPresent(tile -> Bytes.writeTile(out, tile));
             },
-            in -> new Make(in.readInt(), in.readBoolean() ? Optional.of(Bytes.readTile(in)) : Optional.empty()))
+            in -> new Make(in.readInt(), in.readBoolean() ? Optional.of(Bytes.readTile(in)) : Optional.empty())),
+        new PacketCodec<>(25, NpcOption.class,
+            (packet, out) -> {
+                out.writeInt(packet.npcIndex());
+                Bytes.writeString(out, packet.option(), NpcOption.MAX_OPTION_BYTES);
+            },
+            in -> new NpcOption(in.readInt(), Bytes.readString(in, NpcOption.MAX_OPTION_BYTES))),
+        new PacketCodec<>(26, BankTransfer.class,
+            (packet, out) -> {
+                Bytes.writeEnum(out, packet.move());
+                writeMove(out, packet.slot(), packet.itemId(), packet.amount());
+            },
+            in -> new BankTransfer(Bytes.readEnum(in, BankMove.class), in.readInt(), in.readInt(), in.readInt())),
+        PacketCodec.empty(27, DepositBackpack.class, new DepositBackpack()),
+        new PacketCodec<>(28, ShopTrade.class,
+            (packet, out) -> {
+                Bytes.writeEnum(out, packet.move());
+                writeMove(out, packet.slot(), packet.itemId(), packet.amount());
+            },
+            in -> new ShopTrade(Bytes.readEnum(in, ShopMove.class), in.readInt(), in.readInt(), in.readInt())),
+        PacketCodec.empty(29, CloseWindow.class, new CloseWindow())
     );
+
+    private static void writeMove(ByteBuf out, int slot, int itemId, int amount) {
+        out.writeInt(slot);
+        out.writeInt(itemId);
+        out.writeInt(amount);
+    }
 
     private static void writeAmount(ByteBuf out, ItemAmount amount) {
         out.writeInt(amount.itemId());

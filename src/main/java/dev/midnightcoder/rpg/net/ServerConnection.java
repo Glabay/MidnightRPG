@@ -289,6 +289,9 @@ public final class ServerConnection implements AutoCloseable {
             case ConnectionEvent.Received(ServerPacket.HealthUpdate health) -> keepItemUpdate(health);
             case ConnectionEvent.Received(ServerPacket.Killed killed) -> keepItemUpdate(killed);
             case ConnectionEvent.Received(ServerPacket.Died died) -> keepItemUpdate(died);
+            case ConnectionEvent.Received(ServerPacket.WindowOpened opened) -> keepItemUpdate(opened);
+            case ConnectionEvent.Received(ServerPacket.WindowClosed closed) -> keepItemUpdate(closed);
+            case ConnectionEvent.Received(ServerPacket.ShopStock stock) -> keepItemUpdate(stock);
             case ConnectionEvent.Received(ServerPacket.Heartbeat _) -> { }
             case ConnectionEvent.Received(ServerPacket.Disconnect disconnect) ->
                 end(new ConnectionStatus.Offline(disconnect.reason(), true));

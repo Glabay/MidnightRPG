@@ -2,6 +2,7 @@ package dev.midnightcoder.shared.net;
 
 import dev.midnightcoder.shared.inventory.ContainerKind;
 import dev.midnightcoder.shared.inventory.SlotContents;
+import dev.midnightcoder.shared.shop.Shop;
 import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.shared.world.TilePoint;
 import io.netty.buffer.ByteBuf;
@@ -257,6 +258,38 @@ public sealed interface ServerPacket {
         public static final int NONE = -1;
     }
 
+    /** Which window beside the backpack the server opened. */
+    enum WindowKind {
+        BANK,
+        SHOP
+    }
+
+    /**
+     * The server opened the bank or a shop for the player, who keeps it open while they stay near the NPC. The
+     * shop's stock follows in a {@link ShopStock}.
+     *
+     * @param shopName     the shop's name; empty for the bank
+     * @param generalStore whether the shop buys anything tradeable; false for the bank
+     */
+    record WindowOpened(WindowKind kind, int npcIndex, String shopName, boolean generalStore) implements ServerPacket {
+        public static final int MAX_NAME_BYTES = 64;
+    }
+
+    /** The server closed the player's bank or shop, such as when they walked away from it. */
+    record WindowClosed() implements ServerPacket {
+    }
+
+    /** The whole stock of the shop the player has open, sent when it opens and whenever it changes. */
+    record ShopStock(List<StockLine> stock) implements ServerPacket {
+        public ShopStock {
+            stock = List.copyOf(stock);
+        }
+    }
+
+    /** @param baseAmount how many the shop keeps when nobody trades; 0 for something sold to a general store */
+    record StockLine(int itemId, int amount, int baseAmount) {
+    }
+
     /** A line for the chat box, such as why something can't be done. */
     record GameMessage(String text) implements ServerPacket {
     }
@@ -444,7 +477,25 @@ public sealed interface ServerPacket {
                 Bytes.writeEnum(out, packet.kind());
                 out.writeInt(packet.itemId());
             },
-            in -> new SkillDone(Bytes.readEnum(in, SkillDoneKind.class), in.readInt()))
+            in -> new SkillDone(Bytes.readEnum(in, SkillDoneKind.class), in.readInt())),
+        new PacketCodec<>(23, WindowOpened.class,
+            (packet, out) -> {
+                Bytes.writeEnum(out, packet.kind());
+                out.writeInt(packet.npcIndex());
+                Bytes.writeString(out, packet.shopName(), WindowOpened.MAX_NAME_BYTES);
+                out.writeBoolean(packet.generalStore());
+            },
+            in -> new WindowOpened(Bytes.readEnum(in, WindowKind.class), in.readInt(),
+                Bytes.readString(in, WindowOpened.MAX_NAME_BYTES), in.readBoolean())),
+        PacketCodec.empty(24, WindowClosed.class, new WindowClosed()),
+        new PacketCodec<>(25, ShopStock.class,
+            (packet, out) -> Bytes.writeList(out, packet.stock(), Shop.CAPACITY, (buf, line) -> {
+                buf.writeInt(line.itemId());
+                buf.writeInt(line.amount());
+                buf.writeInt(line.baseAmount());
+            }),
+            in -> new ShopStock(Bytes.readList(in, Shop.CAPACITY,
+                buf -> new StockLine(buf.readInt(), buf.readInt(), buf.readInt()))))
     );
 
     private static void writeSlot(ByteBuf out, SlotContents slot) {

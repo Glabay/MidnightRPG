@@ -11,6 +11,7 @@ import dev.midnightcoder.server.npc.NpcRules;
 import dev.midnightcoder.server.object.ObjectRules;
 import dev.midnightcoder.server.skill.SkillRules;
 import dev.midnightcoder.server.skill.SkillingRules;
+import dev.midnightcoder.server.window.WindowRules;
 import dev.midnightcoder.server.world.WorldRules;
 import dev.midnightcoder.shared.net.ClientPacket;
 import dev.midnightcoder.shared.net.Protocol;
@@ -54,6 +55,7 @@ public final class SessionRules {
     private final CombatRules<Session> combat;
     private final ObjectRules<Session> objects;
     private final SkillingRules<Session> skilling;
+    private final WindowRules<Session> windows;
 
     public SessionRules(ServerConfig.Timeouts timeouts, ServerCache cache, Accounts accounts, GameData data) {
         this.timeouts = timeouts;
@@ -68,6 +70,7 @@ public final class SessionRules {
         this.objects = new ObjectRules<>(data.world());
         this.skilling = new SkillingRules<>(data.skilling(), data.items(), objects,
             new SessionSkillers(world, items, skills), new Random());
+        this.windows = new WindowRules<>(npcs, data.shops(), new SessionTraders(world, items));
     }
 
     public void handle(Session session, ClientPacket packet, long nowNanos) {
@@ -89,10 +92,12 @@ public final class SessionRules {
             }
             case ClientPacket.WalkRoute walk when session.state() == SessionState.IN_GAME -> {
                 skilling.stop(session);
+                windows.stop(session);
                 world.walk(session, walk);
             }
             case ClientPacket.Place place when session.state() == SessionState.IN_GAME -> {
                 skilling.stop(session);
+                windows.stop(session);
                 world.place(session, place);
             }
             case ClientPacket.ObjectOption option when session.state() == SessionState.IN_GAME ->
@@ -115,6 +120,16 @@ public final class SessionRules {
             case ClientPacket.ChooseCombatStyle choice when session.state() == SessionState.IN_GAME ->
                 combat.chooseStyle(session, choice);
             case ClientPacket.Autocast autocast when session.state() == SessionState.IN_GAME -> combat.autocast(session, autocast);
+            case ClientPacket.NpcOption option when session.state() == SessionState.IN_GAME -> {
+                skilling.stop(session);
+                windows.npcOption(session, option);
+            }
+            case ClientPacket.BankTransfer transfer when session.state() == SessionState.IN_GAME ->
+                windows.bankTransfer(session, transfer);
+            case ClientPacket.DepositBackpack _ when session.state() == SessionState.IN_GAME ->
+                windows.depositBackpack(session);
+            case ClientPacket.ShopTrade trade when session.state() == SessionState.IN_GAME -> windows.shopTrade(session, trade);
+            case ClientPacket.CloseWindow _ when session.state() == SessionState.IN_GAME -> windows.close(session);
             case ClientPacket.Logout _ when session.state() == SessionState.IN_GAME -> {
                 keepProgress(session);
                 leaveWorld(session);
@@ -126,7 +141,9 @@ public final class SessionRules {
                  ClientPacket.Unequip _, ClientPacket.ItemsChanged _,
                  ClientPacket.Attack _, ClientPacket.ChooseCombatStyle _, ClientPacket.Autocast _,
                  ClientPacket.Consume _, ClientPacket.ObjectOption _, ClientPacket.Light _,
-                 ClientPacket.Make _ -> refuse(session, packet);
+                 ClientPacket.Make _, ClientPacket.NpcOption _, ClientPacket.BankTransfer _,
+                 ClientPacket.DepositBackpack _, ClientPacket.ShopTrade _, ClientPacket.CloseWindow _ ->
+                    refuse(session, packet);
         }
     }
 
@@ -153,6 +170,7 @@ public final class SessionRules {
 
     private void leaveWorld(Session session) {
         skilling.stop(session);
+        windows.leave(session);
         world.leave(session);
         npcs.leave(session);
         objects.leave(session);
@@ -187,9 +205,11 @@ public final class SessionRules {
         npcs.tick(world.occupiedRegions(), combat::gone);
         skilling.tick();
         objects.tick();
+        windows.tick();
         items.tick(world::presence);
         items.sync(world::presence, Session::send);
         skills.sync(Session::send);
+        windows.sync(Session::send);
         world.forEachPlaced((session, presence) -> {
             npcs.sync(session, presence, Session::send);
             objects.sync(session, presence, Session::send);
