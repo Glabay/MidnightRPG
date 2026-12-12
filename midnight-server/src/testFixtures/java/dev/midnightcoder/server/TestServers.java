@@ -43,11 +43,18 @@ public final class TestServers {
     public static final TilePoint SPAWN = new TilePoint(6, 6);
     public static final TilePoint POND = new TilePoint(3, 3);
     public static final TilePoint ROCK = new TilePoint(8, 8);
+    public static final TilePoint TREE = new TilePoint(2, 9);
+    public static final int TREE_OBJECT = 14;
+    public static final int STUMP_OBJECT = 6;
+    public static final int FIRE_OBJECT = 21;
+    /** Cooking raw fish on a fire, which never burns it at level 20 and above. */
+    public static final int COOK_FISH_RECIPE = 1;
     /** Lives in the west region, at (5, 5), and always drops three coins. */
     public static final int COW = 1;
     private static final int GRASS = 0xFF00FF00;
     private static final int WATER = 0xFF0000FF;
     private static final int COPPER_ROCK = 0xFFA2A2A2;
+    private static final int TREE_COLOUR = 0xFF4A883A;
 
     private TestServers() {
     }
@@ -97,22 +104,34 @@ public final class TestServers {
         }
     }
 
-    /** Cutting a tree gives 25 Woodcutting experience, and burning its logs 40 Firemaking; nothing is made yet. */
+    /**
+     * Cutting the tree, with the stone hatchet, gives logs and 25 Woodcutting experience, and runs it out to a stump
+     * one time in ten; burning the logs, with the tinderbox, gives 40 Firemaking; cooking fish on a fire gives 30
+     * Cooking.
+     */
     private static void writeSkilling(java.sql.Statement statement) throws Exception {
         statement.execute("""
             CREATE TABLE skill_resources (id INTEGER PRIMARY KEY, object_id INTEGER, skill TEXT, level_required INTEGER,
             experience INTEGER, product_item_id INTEGER, depletion_chance INTEGER, respawn_ticks INTEGER,
             depleted_object_id INTEGER)""");
-        statement.execute("INSERT INTO skill_resources VALUES (1, 5, 'WOODCUTTING', 1, 25, 10, 10, 10, -1)");
+        statement.execute("INSERT INTO skill_resources VALUES (1, %d, 'WOODCUTTING', 1, 25, %d, 10, 10, %d)"
+            .formatted(TREE_OBJECT, ItemId.NORMAL_LOGS, STUMP_OBJECT));
+        statement.execute("""
+            CREATE TABLE skill_tools (id INTEGER PRIMARY KEY, item_id INTEGER, skill TEXT, power INTEGER,
+            level_required INTEGER)""");
+        statement.execute("INSERT INTO skill_tools VALUES (1, %d, 'WOODCUTTING', 1, 1), (2, %d, 'FIREMAKING', 1, 1)"
+            .formatted(ItemId.STONE_HATCHET, ItemId.TINDERBOX));
         statement.execute("""
             CREATE TABLE skill_recipes (id INTEGER PRIMARY KEY, skill TEXT, station_object_id INTEGER,
             input_item_id INTEGER, secondary_item_id INTEGER, output_item_id INTEGER, fail_item_id INTEGER,
             level_required INTEGER, experience INTEGER, no_fail_level INTEGER, input_amount INTEGER,
             secondary_amount INTEGER, output_amount INTEGER, tool_item_id INTEGER)""");
+        statement.execute("INSERT INTO skill_recipes VALUES (%d, 'COOKING', %d, %d, -1, %d, %d, 1, 30, 20, 1, 0, 1, -1)"
+            .formatted(COOK_FISH_RECIPE, FIRE_OBJECT, ItemId.RAW_FISH, ItemId.COOKED_FISH, ItemId.BURNT_FISH));
         statement.execute("""
             CREATE TABLE fire_logs (id INTEGER PRIMARY KEY, item_id INTEGER, level_required INTEGER, experience INTEGER,
             burn_ticks INTEGER, fire_object_id INTEGER)""");
-        statement.execute("INSERT INTO fire_logs VALUES (1, 10, 1, 40, 50, -1)");
+        statement.execute("INSERT INTO fire_logs VALUES (1, %d, 1, 40, 50, %d)".formatted(ItemId.NORMAL_LOGS, FIRE_OBJECT));
     }
 
     /** No weapon, ammunition or spell yet: players fight with their fists. */
@@ -149,13 +168,24 @@ public final class TestServers {
                 insert.setInt(3, entry.amount() > 1 ? 1 : 0);
                 insert.executeUpdate();
             }
+            for (var itemId : List.of(ItemId.NORMAL_LOGS, ItemId.RAW_FISH, ItemId.COOKED_FISH, ItemId.BURNT_FISH)) {
+                insert.setInt(1, itemId);
+                insert.setString(2, "Item " + itemId);
+                insert.setInt(3, 0);
+                insert.executeUpdate();
+            }
         }
     }
 
     private static void writeWorld(Connection connection) throws Exception {
         try (var statement = connection.createStatement()) {
-            statement.execute("CREATE TABLE objects (id INTEGER PRIMARY KEY, name TEXT, size INTEGER)");
-            statement.execute("INSERT INTO objects VALUES (1, 'Copper rock', 1)");
+            statement.execute("""
+                CREATE TABLE objects (id INTEGER PRIMARY KEY, name TEXT, description TEXT, texture_id INTEGER,
+                actions TEXT, size INTEGER)""");
+            statement.execute("""
+                INSERT INTO objects VALUES (1, 'Copper rock', '', 0, 'Mine||||Examine', 1),
+                (%d, 'Tree stump', '', 0, '||||Examine', 1), (%d, 'Tree', '', 0, 'Chop||||Examine', 1),
+                (%d, 'Fire', '', 0, 'Cook|Add-logs|||Examine', 1)""".formatted(STUMP_OBJECT, TREE_OBJECT, FIRE_OBJECT));
             statement.execute("""
                 CREATE TABLE regions (id INTEGER PRIMARY KEY, name TEXT, landscape_map_id TEXT, object_map_id TEXT,
                 grid_x INTEGER, grid_y INTEGER, connected INTEGER, spawn_x INTEGER, spawn_y INTEGER)""");
@@ -174,6 +204,7 @@ public final class TestServers {
         }
         land.setRGB(POND.x(), POND.y(), WATER);
         things.setRGB(ROCK.x(), ROCK.y(), COPPER_ROCK);
+        things.setRGB(TREE.x(), TREE.y(), TREE_COLOUR);
         try (var insert = connection.prepareStatement("INSERT INTO maps VALUES (?, ?)")) {
             for (var map : List.of(Map.entry("land", land), Map.entry("things", things))) {
                 var png = new ByteArrayOutputStream();

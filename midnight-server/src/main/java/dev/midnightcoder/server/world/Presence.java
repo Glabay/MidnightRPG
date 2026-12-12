@@ -27,6 +27,7 @@ public final class Presence {
     private ServerPacket.PlayerSync lastSync;
     private int health;
     private int maxHealth;
+    private ServerPacket.Skilling skilling = ServerPacket.Skilling.NONE;
 
     Presence(int index, String username) {
         this.index = index;
@@ -103,7 +104,16 @@ public final class Presence {
         this.maxHealth = maxHealth;
     }
 
+    /** Sets what the player is shown training, or {@link ServerPacket.Skilling#NONE}. */
+    public void showSkilling(ServerPacket.Skilling skilling) {
+        this.skilling = skilling;
+    }
+
+    ServerPacket.Skilling skilling() {
+        return skilling;
+    }
+
     ServerPacket.OtherPlayer asOther() {
-        return new ServerPacket.OtherPlayer(index, username, tile, health, maxHealth);
+        return new ServerPacket.OtherPlayer(index, username, tile, health, maxHealth, skilling);
     }
 }

@@ -134,7 +134,7 @@ public final class WorldRules<K> {
                 continue;
             }
             var sync = new ServerPacket.PlayerSync(presence.ack(), presence.region().id(), presence.tile(),
-                presence.isWalking(), othersAround(presence));
+                presence.isWalking(), presence.skilling(), othersAround(presence));
             if (!sync.equals(presence.lastSync())) {
                 presence.synced(sync);
                 send.accept(entry.getKey(), sync);

@@ -61,7 +61,7 @@ class MovementTest {
         syncWhere(alice, sync -> sync.tile().equals(new TilePoint(4, 5)));
         bob.send(new ClientPacket.Place(1, TestServers.WEST_REGION, new TilePoint(2, 8)));
         var seen = syncWhere(bob, sync -> sync.others().size() == 1);
-        assertEquals(new ServerPacket.OtherPlayer(1, "Alice", new TilePoint(4, 5), 10, 10), seen.others().getFirst());
+        assertEquals(new ServerPacket.OtherPlayer(1, "Alice", new TilePoint(4, 5), 10, 10, ServerPacket.Skilling.NONE), seen.others().getFirst());
 
         alice.send(new ClientPacket.WalkRoute(2, new TilePoint(4, 5), List.of(new TilePoint(5, 5), new TilePoint(6, 5))));
         var started = System.nanoTime();

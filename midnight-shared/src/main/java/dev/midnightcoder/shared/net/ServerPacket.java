@@ -118,7 +118,8 @@ public sealed interface ServerPacket {
      * @param walking  whether the player has more of a route to walk
      * @param others   the other players in the region
      */
-    record PlayerSync(int ack, int regionId, TilePoint tile, boolean walking, List<OtherPlayer> others)
+    /** @param skilling what the player is training, shown over their head */
+    record PlayerSync(int ack, int regionId, TilePoint tile, boolean walking, Skilling skilling, List<OtherPlayer> others)
         implements ServerPacket {
         public static final int MAX_OTHERS = 255;
 
@@ -128,7 +129,30 @@ public sealed interface ServerPacket {
     }
 
     /** @param index the player's number on the server, the same for as long as they're logged in */
-    record OtherPlayer(int index, String username, TilePoint tile, int health, int maxHealth) {
+    record OtherPlayer(int index, String username, TilePoint tile, int health, int maxHealth, Skilling skilling) {
+    }
+
+    /**
+     * What a player is training, shown over their head with a bar that fills over each attempt.
+     *
+     * @param iconItemId    the item shown, such as their tool, or {@link #NO_ICON} when they aren't skilling
+     * @param cycleTicks    how many ticks one attempt takes
+     * @param cyclesStarted how many attempts have begun; the bar starts again when this changes
+     */
+    record Skilling(int iconItemId, int cycleTicks, int cyclesStarted) {
+        public static final int NO_ICON = -1;
+        public static final Skilling NONE = new Skilling(NO_ICON, 0, 0);
+    }
+
+    /** Something the player's skilling did, for the tutorial. */
+    enum SkillDoneKind {
+        GATHERED,
+        MADE,
+        FIRE_LIT
+    }
+
+    /** @param itemId what was gathered or made; for a fire, the logs burnt */
+    record SkillDone(SkillDoneKind kind, int itemId) implements ServerPacket {
     }
 
     /**
@@ -250,6 +274,7 @@ public sealed interface ServerPacket {
         out.writeInt(sync.regionId());
         Bytes.writeTile(out, sync.tile());
         out.writeBoolean(sync.walking());
+        writeSkilling(out, sync.skilling());
         if (sync.others().size() > PlayerSync.MAX_OTHERS) {
             throw new EncoderException("%d players is more than %d".formatted(sync.others().size(), PlayerSync.MAX_OTHERS));
         }
@@ -260,7 +285,18 @@ public sealed interface ServerPacket {
             Bytes.writeTile(out, other.tile());
             out.writeInt(other.health());
             out.writeInt(other.maxHealth());
+            writeSkilling(out, other.skilling());
         }
+    }
+
+    private static void writeSkilling(ByteBuf out, Skilling skilling) {
+        out.writeInt(skilling.iconItemId());
+        out.writeInt(skilling.cycleTicks());
+        out.writeInt(skilling.cyclesStarted());
+    }
+
+    private static Skilling readSkilling(ByteBuf in) {
+        return new Skilling(in.readInt(), in.readInt(), in.readInt());
     }
 
     private static void writeMob(ByteBuf out, MobRef mob) {
@@ -291,13 +327,14 @@ public sealed interface ServerPacket {
         var regionId = in.readInt();
         var tile = Bytes.readTile(in);
         var walking = in.readBoolean();
+        var skilling = readSkilling(in);
         var count = in.readUnsignedByte();
         var others = new ArrayList<OtherPlayer>(count);
         for (var i = 0; i < count; i++) {
             others.add(new OtherPlayer(in.readInt(), Bytes.readString(in, ClientPacket.MAX_USERNAME_BYTES), Bytes.readTile(in),
-                in.readInt(), in.readInt()));
+                in.readInt(), in.readInt(), readSkilling(in)));
         }
-        return new PlayerSync(ack, regionId, tile, walking, others);
+        return new PlayerSync(ack, regionId, tile, walking, skilling, others);
     }
 
     PacketRegistry<ServerPacket> REGISTRY = new PacketRegistry<>(
@@ -406,7 +443,13 @@ public sealed interface ServerPacket {
                 });
             },
             in -> new ObjectUpdate(in.readInt(), Bytes.readList(in, ObjectUpdate.MAX_CHANGES,
-                buf -> new ObjectChange(Bytes.readTile(buf), buf.readInt()))))
+                buf -> new ObjectChange(Bytes.readTile(buf), buf.readInt())))),
+        new PacketCodec<>(22, SkillDone.class,
+            (packet, out) -> {
+                Bytes.writeEnum(out, packet.kind());
+                out.writeInt(packet.itemId());
+            },
+            in -> new SkillDone(Bytes.readEnum(in, SkillDoneKind.class), in.readInt()))
     );
 
     private static void writeSlot(ByteBuf out, SlotContents slot) {

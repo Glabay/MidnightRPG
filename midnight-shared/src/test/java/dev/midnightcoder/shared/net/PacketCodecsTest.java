@@ -20,6 +20,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -68,7 +69,11 @@ class PacketCodecsTest {
             new ClientPacket.Attack(3),
             new ClientPacket.ChooseCombatStyle(CombatStyle.RAPID),
             new ClientPacket.Autocast(ClientPacket.Autocast.NO_SPELL),
-            new ClientPacket.Consume(4, 315));
+            new ClientPacket.Consume(4, 315),
+            new ClientPacket.ObjectOption(new TilePoint(9, 3), 14, "Chop"),
+            new ClientPacket.Light(2, 10),
+            new ClientPacket.Make(7, Optional.of(new TilePoint(4, 4))),
+            new ClientPacket.Make(8, Optional.empty()));
     }
 
     static List<ServerPacket> serverPackets() {
@@ -84,10 +89,10 @@ class PacketCodecsTest {
             new ServerPacket.LoginAccepted("Zezima", true, new byte[0]),
             new ServerPacket.LoginAccepted("Zezima", false, new byte[]{9, 8, 7}),
             new ServerPacket.LoginRefused("That username is taken."),
-            new ServerPacket.PlayerSync(7, 1, new TilePoint(40, 41), true, List.of(
-                new ServerPacket.OtherPlayer(2, "Zezima", new TilePoint(42, 41), 7, 10),
-                new ServerPacket.OtherPlayer(5, "Woox", new TilePoint(1, 1), 99, 99))),
-            new ServerPacket.PlayerSync(0, 0, new TilePoint(37, 50), false, List.of()),
+            new ServerPacket.PlayerSync(7, 1, new TilePoint(40, 41), true, new ServerPacket.Skilling(4, 3, 2), List.of(
+                new ServerPacket.OtherPlayer(2, "Zezima", new TilePoint(42, 41), 7, 10, ServerPacket.Skilling.NONE),
+                new ServerPacket.OtherPlayer(5, "Woox", new TilePoint(1, 1), 99, 99, new ServerPacket.Skilling(7, 4, 9)))),
+            new ServerPacket.PlayerSync(0, 0, new TilePoint(37, 50), false, ServerPacket.Skilling.NONE, List.of()),
             new ServerPacket.ContainerUpdate(9, ContainerKind.BANK, 500, List.of(new SlotContents(499, 74, Integer.MAX_VALUE),
                 SlotContents.empty(0))),
             new ServerPacket.ContainerUpdate(0, ContainerKind.BACKPACK, 20, List.of()),
@@ -103,6 +108,7 @@ class PacketCodecsTest {
             new ServerPacket.HealthUpdate(6, 10),
             new ServerPacket.Killed(4),
             new ServerPacket.Died(),
+            new ServerPacket.SkillDone(ServerPacket.SkillDoneKind.FIRE_LIT, 10),
             new ServerPacket.ObjectUpdate(2, List.of(new ServerPacket.ObjectChange(new TilePoint(3, 4), 6),
                 new ServerPacket.ObjectChange(new TilePoint(5, 1), ServerPacket.ObjectChange.NONE))));
     }

@@ -87,13 +87,13 @@ class MovementSyncTest {
     void correction() {
         standing(5, 5);
         movement.update(REGION, tile(5, 5), List.of(tile(6, 5)));
-        movement.receive(new ServerPacket.PlayerSync(1, REGION, tile(5, 5), false, List.of()));
+        movement.receive(new ServerPacket.PlayerSync(1, REGION, tile(5, 5), false, ServerPacket.Skilling.NONE, List.of()));
         assertTrue(movement.correction(REGION, tile(6, 5), false).isEmpty(), "the server hasn't had the route yet");
 
-        movement.receive(new ServerPacket.PlayerSync(2, REGION, tile(5, 5), true, List.of()));
+        movement.receive(new ServerPacket.PlayerSync(2, REGION, tile(5, 5), true, ServerPacket.Skilling.NONE, List.of()));
         assertTrue(movement.correction(REGION, tile(6, 5), false).isEmpty(), "the server is still walking");
 
-        movement.receive(new ServerPacket.PlayerSync(2, REGION, tile(5, 5), false, List.of()));
+        movement.receive(new ServerPacket.PlayerSync(2, REGION, tile(5, 5), false, ServerPacket.Skilling.NONE, List.of()));
         assertTrue(movement.correction(REGION, tile(6, 5), true).isEmpty(), "the game is still walking");
         assertEquals(Optional.of(new MovementSync.Correction(REGION, tile(5, 5))), movement.correction(REGION, tile(6, 5), false));
         assertTrue(movement.correction(REGION, tile(5, 5), false).isEmpty(), "they agree");

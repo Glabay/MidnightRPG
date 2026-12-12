@@ -10,6 +10,7 @@ import dev.midnightcoder.server.item.ItemRules;
 import dev.midnightcoder.server.npc.NpcRules;
 import dev.midnightcoder.server.object.ObjectRules;
 import dev.midnightcoder.server.skill.SkillRules;
+import dev.midnightcoder.server.skill.SkillingRules;
 import dev.midnightcoder.server.world.WorldRules;
 import dev.midnightcoder.shared.net.ClientPacket;
 import dev.midnightcoder.shared.net.Protocol;
@@ -52,6 +53,7 @@ public final class SessionRules {
     private final NpcRules<Session> npcs;
     private final CombatRules<Session> combat;
     private final ObjectRules<Session> objects;
+    private final SkillingRules<Session> skilling;
 
     public SessionRules(ServerConfig.Timeouts timeouts, ServerCache cache, Accounts accounts, GameData data) {
         this.timeouts = timeouts;
@@ -64,6 +66,8 @@ public final class SessionRules {
         this.npcs = new NpcRules<>(data.world(), data.npcSpawns(), data.npcs(), new Random());
         this.combat = new CombatRules<>(npcs, data.combat(), new SessionFighters(world, items, skills), new Random());
         this.objects = new ObjectRules<>(data.world());
+        this.skilling = new SkillingRules<>(data.skilling(), data.items(), objects,
+            new SessionSkillers(world, items, skills), new Random());
     }
 
     public void handle(Session session, ClientPacket packet, long nowNanos) {
@@ -83,8 +87,18 @@ public final class SessionRules {
                 logins.save(session, save);
                 saveProgress(session);
             }
-            case ClientPacket.WalkRoute walk when session.state() == SessionState.IN_GAME -> world.walk(session, walk);
-            case ClientPacket.Place place when session.state() == SessionState.IN_GAME -> world.place(session, place);
+            case ClientPacket.WalkRoute walk when session.state() == SessionState.IN_GAME -> {
+                skilling.stop(session);
+                world.walk(session, walk);
+            }
+            case ClientPacket.Place place when session.state() == SessionState.IN_GAME -> {
+                skilling.stop(session);
+                world.place(session, place);
+            }
+            case ClientPacket.ObjectOption option when session.state() == SessionState.IN_GAME ->
+                skilling.objectOption(session, option);
+            case ClientPacket.Light light when session.state() == SessionState.IN_GAME -> skilling.light(session, light);
+            case ClientPacket.Make make when session.state() == SessionState.IN_GAME -> skilling.make(session, make);
             case ClientPacket.DropItem drop when session.state() == SessionState.IN_GAME ->
                 world.presence(session).ifPresent(presence -> items.drop(session, presence, drop));
             case ClientPacket.TakeGroundItem take when session.state() == SessionState.IN_GAME -> items.take(session, take);
@@ -93,7 +107,10 @@ public final class SessionRules {
             case ClientPacket.ExperienceGained claim when session.state() == SessionState.IN_GAME -> skills.claim(session, claim);
             case ClientPacket.Unequip unequip when session.state() == SessionState.IN_GAME -> items.unequip(session, unequip);
             case ClientPacket.ItemsChanged claim when session.state() == SessionState.IN_GAME -> items.claim(session, claim);
-            case ClientPacket.Attack attack when session.state() == SessionState.IN_GAME -> combat.attack(session, attack);
+            case ClientPacket.Attack attack when session.state() == SessionState.IN_GAME -> {
+                skilling.stop(session);
+                combat.attack(session, attack);
+            }
             case ClientPacket.Consume consume when session.state() == SessionState.IN_GAME ->
                 items.consume(session, consume).ifPresent(healing -> combat.heal(session, healing));
             case ClientPacket.ChooseCombatStyle choice when session.state() == SessionState.IN_GAME ->
@@ -109,7 +126,8 @@ public final class SessionRules {
                  ClientPacket.Place _, ClientPacket.DropItem _, ClientPacket.TakeGroundItem _, ClientPacket.Equip _,
                  ClientPacket.Unequip _, ClientPacket.ItemsChanged _, ClientPacket.ExperienceGained _,
                  ClientPacket.Attack _, ClientPacket.ChooseCombatStyle _, ClientPacket.Autocast _,
-                 ClientPacket.Consume _ -> refuse(session, packet);
+                 ClientPacket.Consume _, ClientPacket.ObjectOption _, ClientPacket.Light _,
+                 ClientPacket.Make _ -> refuse(session, packet);
         }
     }
 
@@ -135,6 +153,7 @@ public final class SessionRules {
     }
 
     private void leaveWorld(Session session) {
+        skilling.stop(session);
         world.leave(session);
         npcs.leave(session);
         objects.leave(session);
@@ -167,6 +186,7 @@ public final class SessionRules {
         world.tick();
         combat.tick();
         npcs.tick(world.occupiedRegions(), combat::gone);
+        skilling.tick();
         objects.tick();
         items.tick(world::presence);
         items.sync(world::presence, Session::send);

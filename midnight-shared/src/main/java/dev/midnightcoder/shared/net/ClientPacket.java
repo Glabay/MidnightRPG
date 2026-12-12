@@ -10,6 +10,7 @@ import io.netty.buffer.ByteBuf;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * What the client may send the server.
@@ -155,6 +156,26 @@ public sealed interface ClientPacket {
     record ExperienceGained(int seq, SkillType skill, int amount) implements ClientPacket {
     }
 
+    /**
+     * Chooses an option of the object with its top-left on the tile, such as chopping a tree or adding logs to a
+     * fire.
+     */
+    record ObjectOption(TilePoint tile, int objectId, String option) implements ClientPacket {
+        public static final int MAX_OPTION_BYTES = 32;
+    }
+
+    /** Lights the logs in the backpack slot on the tile the player stands on. */
+    record Light(int slot, int itemId) implements ClientPacket {
+    }
+
+    /**
+     * Makes a recipe again and again while there is enough for it.
+     *
+     * @param station the top-left tile of the object it is made at, or nothing for a recipe made anywhere
+     */
+    record Make(int recipeId, Optional<TilePoint> station) implements ClientPacket {
+    }
+
     /** Eats or drinks one of the item in the backpack slot. */
     record Consume(int slot, int itemId) implements ClientPacket {
     }
@@ -260,7 +281,27 @@ public sealed interface ClientPacket {
                 out.writeInt(packet.slot());
                 out.writeInt(packet.itemId());
             },
-            in -> new Consume(in.readInt(), in.readInt()))
+            in -> new Consume(in.readInt(), in.readInt())),
+        new PacketCodec<>(22, ObjectOption.class,
+            (packet, out) -> {
+                Bytes.writeTile(out, packet.tile());
+                out.writeInt(packet.objectId());
+                Bytes.writeString(out, packet.option(), ObjectOption.MAX_OPTION_BYTES);
+            },
+            in -> new ObjectOption(Bytes.readTile(in), in.readInt(), Bytes.readString(in, ObjectOption.MAX_OPTION_BYTES))),
+        new PacketCodec<>(23, Light.class,
+            (packet, out) -> {
+                out.writeInt(packet.slot());
+                out.writeInt(packet.itemId());
+            },
+            in -> new Light(in.readInt(), in.readInt())),
+        new PacketCodec<>(24, Make.class,
+            (packet, out) -> {
+                out.writeInt(packet.recipeId());
+                out.writeBoolean(packet.station().isPresent());
+                packet.station().ifPresent(tile -> Bytes.writeTile(out, tile));
+            },
+            in -> new Make(in.readInt(), in.readBoolean() ? Optional.of(Bytes.readTile(in)) : Optional.empty()))
     );
 
     private static void writeAmount(ByteBuf out, ItemAmount amount) {

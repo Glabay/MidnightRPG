@@ -66,7 +66,7 @@ class CacheSyncTest {
         client.send(new ClientPacket.CacheCheck(List.of()));
         var plan = assertInstanceOf(ServerPacket.CacheUpdatePlan.class, client.next());
         assertEquals(List.of("ammunition", "fire_logs", "items", "maps", "npcs", "objects", "regions", "skill_recipes",
-            "skill_resources", "spells", "weapons"), plan.replace());
+            "skill_resources", "skill_tools", "spells", "weapons"), plan.replace());
         assertEquals(List.of(), plan.drop());
 
         var copy = folder.resolve("client.db");
