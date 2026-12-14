@@ -22,11 +22,11 @@ final class PacketBudget {
 
     /** @return whether a packet arriving now is within the budget, counting it */
     boolean take(long nowNanos) {
-        if (!started || nowNanos - windowStart >= WINDOW_NANOS) {
+        if (! started || nowNanos - windowStart >= WINDOW_NANOS) {
             started = true;
             windowStart = nowNanos;
             count = 0;
         }
-        return ++count <= MAX_PACKETS;
+        return ++ count <= MAX_PACKETS;
     }
 }

@@ -11,5 +11,7 @@ import dev.midnightcoder.shared.skill.SkillType;
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-12
  */
-public record StoredSkill(SkillType skill, int experience) {
-}
+public record StoredSkill(
+    SkillType skill,
+    int experience
+) {}

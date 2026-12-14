@@ -37,15 +37,18 @@ final class Lighting<K> extends Activity<K> {
     @Override
     protected boolean canStart(Presence presence) {
         if (context.level(key, SkillType.FIREMAKING) < log.getLevelRequired()) {
-            message("You need a Firemaking level of %d to light %s.".formatted(log.getLevelRequired(),
-                context.itemName(log.getItemId())));
+            message("You need a Firemaking level of %d to light %s.".formatted(log.getLevelRequired(), context.itemName(log.getItemId())));
             return false;
         }
         if (tool().isEmpty()) {
             message("You need something to light the logs with.");
             return false;
         }
-        if (context.objects().objectAt(region, tile).isPresent() || context.objects().fire(region, tile).isPresent()) {
+        if (context.objects()
+                .objectAt(region, tile)
+                .isPresent() || context.objects()
+                .fire(region, tile)
+                .isPresent()) {
             message("You can't light a fire here.");
             return false;
         }
@@ -55,8 +58,9 @@ final class Lighting<K> extends Activity<K> {
 
     @Override
     protected boolean canContinue(Presence presence) {
-        return presence.region() == region && presence.tile().equals(tile)
-            && context.backpack(key).contains(log.getItemId(), 1);
+        return presence.region() == region && presence.tile()
+            .equals(tile) && context.backpack(key)
+                   .contains(log.getItemId(), 1);
     }
 
     @Override
@@ -66,17 +70,25 @@ final class Lighting<K> extends Activity<K> {
             return false;
         }
         var level = context.level(key, SkillType.FIREMAKING);
-        if (context.random().nextDouble() >= SkillChecks.successChance(level, tool.get().getPower(), log.getLevelRequired())) {
+        if (context.random()
+                .nextDouble() >= SkillChecks.successChance(
+            level, tool.get()
+                .getPower(), log.getLevelRequired()
+        )) {
             return true;
         }
-        if (!context.objects().light(region, tile, log.getFireObjectId(), log.getBurnTicks())) {
+        if (! context.objects()
+            .light(region, tile, log.getFireObjectId(), log.getBurnTicks())) {
             message("You can't light a fire here.");
             return false;
         }
-        context.backpack(key).remove(log.getItemId(), 1);
-        context.players().addExperience(key, SkillType.FIREMAKING, log.getExperience());
+        context.backpack(key)
+            .remove(log.getItemId(), 1);
+        context.players()
+            .addExperience(key, SkillType.FIREMAKING, log.getExperience());
         message("The fire catches and the logs begin to burn.");
-        context.players().done(key, new ServerPacket.SkillDone(ServerPacket.SkillDoneKind.FIRE_LIT, log.getItemId()));
+        context.players()
+            .done(key, new ServerPacket.SkillDone(ServerPacket.SkillDoneKind.FIRE_LIT, log.getItemId()));
         return false;
     }
 
@@ -91,6 +103,7 @@ final class Lighting<K> extends Activity<K> {
 
     @Override
     protected int iconItemId() {
-        return tool().map(SkillToolDefinition::getItemId).orElse(log.getItemId());
+        return tool().map(SkillToolDefinition::getItemId)
+            .orElse(log.getItemId());
     }
 }

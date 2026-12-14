@@ -11,5 +11,7 @@ import dev.midnightcoder.shared.world.TilePoint;
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-12
  */
-public record StoredPlace(int regionId, TilePoint tile) {
-}
+public record StoredPlace(
+    int regionId,
+    TilePoint tile
+) {}

@@ -6,13 +6,7 @@ import dev.midnightcoder.shared.net.ServerPacket;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
 
@@ -77,13 +71,17 @@ public final class FriendRules<K> {
         var wanted = Usernames.key(username.strip());
         if (holder.friends.size() + holder.adding.size() >= ServerPacket.FriendList.MAX_FRIENDS) {
             holder.tell(FULL);
-        } else if (wanted.equals(Usernames.key(holder.username))) {
+        }
+        else if (wanted.equals(Usernames.key(holder.username))) {
             holder.tell(YOURSELF);
-        } else if (holder.has(wanted)) {
+        }
+        else if (holder.has(wanted)) {
             holder.tell(ALREADY);
-        } else if (!wanted.isEmpty() && Usernames.problemWith(username.strip()) == null) {
+        }
+        else if (! wanted.isEmpty() && Usernames.problemWith(username.strip()) == null) {
             holder.adding.add(store.add(holder.accountId, username.strip()));
-        } else {
+        }
+        else {
             holder.tell(NO_SUCH_PLAYER);
         }
     }
@@ -94,7 +92,10 @@ public final class FriendRules<K> {
             return;
         }
         var wanted = Usernames.key(username);
-        holder.friends.stream().filter(friend -> Usernames.key(friend.username()).equals(wanted)).findFirst()
+        holder.friends.stream()
+            .filter(friend -> Usernames.key(friend.username())
+                .equals(wanted))
+            .findFirst()
             .ifPresent(friend -> {
                 holder.friends.remove(friend);
                 store.remove(holder.accountId, friend.accountId());
@@ -103,7 +104,8 @@ public final class FriendRules<K> {
 
     /** Adds the friends whose accounts have been looked up since the last tick. */
     public void tick() {
-        holders.values().forEach(Holder::collect);
+        holders.values()
+            .forEach(Holder::collect);
     }
 
     /** Sends each player their list, and anything they were told, when it changed since it was last sent. */
@@ -118,7 +120,7 @@ public final class FriendRules<K> {
             holder.outbox.forEach(packet -> send.accept(key, packet));
             holder.outbox.clear();
             var list = holder.list(online);
-            if (!list.equals(holder.sent)) {
+            if (! list.equals(holder.sent)) {
                 holder.sent = list;
                 send.accept(key, list);
             }
@@ -141,7 +143,9 @@ public final class FriendRules<K> {
         }
 
         boolean has(String key) {
-            return friends.stream().anyMatch(friend -> Usernames.key(friend.username()).equals(key));
+            return friends.stream()
+                .anyMatch(friend -> Usernames.key(friend.username())
+                    .equals(key));
         }
 
         void tell(String text) {
@@ -150,12 +154,14 @@ public final class FriendRules<K> {
 
         void collect() {
             adding.removeIf(lookup -> {
-                if (!lookup.isDone()) {
+                if (! lookup.isDone()) {
                     return false;
                 }
                 try {
-                    lookup.join().ifPresentOrElse(this::added, () -> tell(NO_SUCH_PLAYER));
-                } catch (RuntimeException e) {
+                    lookup.join()
+                        .ifPresentOrElse(this::added, () -> tell(NO_SUCH_PLAYER));
+                }
+                catch (RuntimeException e) {
                     log.error("Couldn't add a friend for account {}", accountId, e);
                     tell(NOT_NOW);
                 }
@@ -164,15 +170,18 @@ public final class FriendRules<K> {
         }
 
         private void added(Friend friend) {
-            if (!has(Usernames.key(friend.username()))) {
+            if (! has(Usernames.key(friend.username()))) {
                 friends.add(friend);
             }
         }
 
         ServerPacket.FriendList list(Set<Long> online) {
             return new ServerPacket.FriendList(friends.stream()
-                .map(friend -> new ServerPacket.FriendStatus(friend.username(), online.contains(friend.accountId())))
-                .toList());
+                                                   .map(friend -> new ServerPacket.FriendStatus(
+                                                       friend.username(),
+                                                       online.contains(friend.accountId())
+                                                   ))
+                                                   .toList());
         }
     }
 }

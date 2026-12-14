@@ -4,13 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Executors;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
+import java.util.concurrent.*;
 
 /**
  * The one thread that runs the game, 60 updates a second. Each update it reads every session's queued packets and
@@ -33,8 +27,9 @@ public final class GameLoop implements AutoCloseable {
     private final ServerStats stats = new ServerStats();
     private long updates;
     private final Set<Session> sessions = ConcurrentHashMap.newKeySet();
-    private final ScheduledExecutorService thread =
-        Executors.newSingleThreadScheduledExecutor(task -> Thread.ofPlatform().name("game").unstarted(task));
+    private final ScheduledExecutorService thread = Executors.newSingleThreadScheduledExecutor(task -> Thread.ofPlatform()
+        .name("game")
+        .unstarted(task));
 
     public GameLoop(SessionRules rules) {
         this.rules = rules;
@@ -65,16 +60,24 @@ public final class GameLoop implements AutoCloseable {
         runUpdate();
         var end = System.nanoTime();
         if (ServerStats.slow(start, end)) {
-            log.warn("A game update{} took {} ms", tick ? " with a tick" : "", (end - start) / 1_000_000);
+            log.warn("A game update{} took {} ms", tick
+                ? " with a tick"
+                : "", (end - start) / 1_000_000
+            );
         }
-        stats.updated(start, end).ifPresent(this::report);
+        stats.updated(start, end)
+            .ifPresent(this::report);
     }
 
     private void report(ServerStats.Report report) {
-        var inGame = sessions.stream().filter(session -> session.state() == SessionState.IN_GAME).count();
-        log.info("{} in the game, {} connected; updates took {} ms on average and {} ms at most; {} packets in and {} out a second",
-            inGame, sessions.size(), "%.2f".formatted(report.averageMillis()), "%.1f".formatted(report.slowestMillis()),
-            "%.1f".formatted(report.packetsInPerSecond()), "%.1f".formatted(report.packetsOutPerSecond()));
+        var inGame = sessions.stream()
+            .filter(session -> session.state() == SessionState.IN_GAME)
+            .count();
+        log.info(
+            "{} in the game, {} connected; updates took {} ms on average and {} ms at most; {} packets in and {} out a second", inGame,
+            sessions.size(), "%.2f".formatted(report.averageMillis()), "%.1f".formatted(report.slowestMillis()),
+            "%.1f".formatted(report.packetsInPerSecond()), "%.1f".formatted(report.packetsOutPerSecond())
+        );
     }
 
     private void runUpdate() {
@@ -83,10 +86,10 @@ public final class GameLoop implements AutoCloseable {
             var now = System.nanoTime();
             for (var session : sessions) {
                 // A connection that has gone may still have packets waiting, such as the save sent before it closed.
-                for (var packet = session.nextPacket(); packet != null && !session.closeRequested(); packet = session.nextPacket()) {
+                for (var packet = session.nextPacket(); packet != null && ! session.closeRequested(); packet = session.nextPacket()) {
                     rules.handle(session, packet, now);
                 }
-                if (!session.isClosing()) {
+                if (! session.isClosing()) {
                     rules.collectLogin(session, now);
                     rules.sendChunks(session);
                     rules.checkDeadline(session, now);
@@ -97,11 +100,12 @@ public final class GameLoop implements AutoCloseable {
                     rules.forget(session);
                 }
             }
-            if (++updates % UPDATES_PER_TICK == 0) {
+            if (++ updates % UPDATES_PER_TICK == 0) {
                 rules.tick();
             }
             rules.syncWorld();
-        } catch (RuntimeException e) {
+        }
+        catch (RuntimeException e) {
             log.error("A game update failed", e);
         }
     }
@@ -112,11 +116,16 @@ public final class GameLoop implements AutoCloseable {
      */
     public void disconnectAll() {
         try {
-            thread.submit(() -> sessions.stream().filter(session -> !session.isClosing())
-                .forEach(session -> session.shutDown(SHUTTING_DOWN))).get(1, TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        } catch (ExecutionException | TimeoutException | RejectedExecutionException e) {
+            thread.submit(() -> sessions.stream()
+                    .filter(session -> ! session.isClosing())
+                    .forEach(session -> session.shutDown(SHUTTING_DOWN)))
+                .get(1, TimeUnit.SECONDS);
+        }
+        catch (InterruptedException e) {
+            Thread.currentThread()
+                .interrupt();
+        }
+        catch (ExecutionException | TimeoutException | RejectedExecutionException e) {
             log.warn("Couldn't tell every player the server is shutting down", e);
         }
     }
@@ -130,13 +139,15 @@ public final class GameLoop implements AutoCloseable {
     public void close() {
         thread.shutdown();
         try {
-            if (!thread.awaitTermination(5, TimeUnit.SECONDS)) {
+            if (! thread.awaitTermination(5, TimeUnit.SECONDS)) {
                 log.warn("The game thread didn't stop; skipping the last update");
                 thread.shutdownNow();
                 return;
             }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+        }
+        catch (InterruptedException e) {
+            Thread.currentThread()
+                .interrupt();
             thread.shutdownNow();
             return;
         }

@@ -22,9 +22,12 @@ import java.util.Optional;
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-12
  */
-record SessionSkillers(WorldRules<Session> world, ItemRules<Session> items, SkillRules<Session> skills,
-                       TutorialRules<Session> tutorial)
-    implements SkillingRules.Players<Session> {
+record SessionSkillers(
+    WorldRules<Session> world,
+    ItemRules<Session> items,
+    SkillRules<Session> skills,
+    TutorialRules<Session> tutorial
+) implements SkillingRules.Players<Session> {
 
     @Override
     public Optional<Presence> presence(Session key) {
@@ -33,17 +36,23 @@ record SessionSkillers(WorldRules<Session> world, ItemRules<Session> items, Skil
 
     @Override
     public int level(Session key, SkillType skill) {
-        return skills.owned(key).map(owned -> owned.skills().level(skill)).orElse(1);
+        return skills.owned(key)
+            .map(owned -> owned.skills()
+                .level(skill))
+            .orElse(1);
     }
 
     @Override
     public void addExperience(Session key, SkillType skill, int amount) {
-        skills.owned(key).ifPresent(owned -> owned.skills().addExperience(skill, amount));
+        skills.owned(key)
+            .ifPresent(owned -> owned.skills()
+                .addExperience(skill, amount));
     }
 
     @Override
     public Optional<PlayerItems> items(Session key) {
-        return items.owned(key).map(ItemRules.Owned::items);
+        return items.owned(key)
+            .map(ItemRules.Owned::items);
     }
 
     @Override
@@ -54,10 +63,12 @@ record SessionSkillers(WorldRules<Session> world, ItemRules<Session> items, Skil
     @Override
     public void done(Session key, ServerPacket.SkillDone done) {
         key.send(done);
-        tutorial.onEvent(key, switch (done.kind()) {
-            case GATHERED -> new TutorialEvent.Gathered(done.itemId());
-            case MADE -> new TutorialEvent.Made(done.itemId());
-            case FIRE_LIT -> new TutorialEvent.FireLit();
-        });
+        tutorial.onEvent(
+            key, switch (done.kind()) {
+                case GATHERED -> new TutorialEvent.Gathered(done.itemId());
+                case MADE -> new TutorialEvent.Made(done.itemId());
+                case FIRE_LIT -> new TutorialEvent.FireLit();
+            }
+        );
     }
 }

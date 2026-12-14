@@ -22,7 +22,7 @@ final class SaveTimer {
 
     /** @return true on every {@code period}th tick */
     boolean tick() {
-        if (++ticks < period) {
+        if (++ ticks < period) {
             return false;
         }
         ticks = 0;

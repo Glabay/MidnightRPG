@@ -36,26 +36,38 @@ public final class ServerChannels extends ChannelInitializer<SocketChannel> {
     public ServerChannels(ServerConfig config, GameLoop loop) throws SSLException {
         this.config = config;
         this.loop = loop;
-        this.limit = new ConnectionLimit(config.limits().connectionsPerAddress());
-        this.tls = SslContextBuilder.forServer(config.certificate().toFile(), config.privateKey().toFile())
+        this.limit = new ConnectionLimit(config.limits()
+                                             .connectionsPerAddress());
+        this.tls = SslContextBuilder.forServer(
+                config.certificate()
+                    .toFile(), config.privateKey()
+                    .toFile()
+            )
             .protocols("TLSv1.3")
             .build();
     }
 
     @Override
     protected void initChannel(SocketChannel channel) {
-        var address = channel.remoteAddress().getAddress();
-        if (!limit.take(address)) {
+        var address = channel.remoteAddress()
+            .getAddress();
+        if (! limit.take(address)) {
             log.debug("Turned away a connection from {}: it already has {} open", address, limit.openFrom(address));
             channel.close();
             return;
         }
-        channel.closeFuture().addListener(_ -> limit.release(address));
+        channel.closeFuture()
+            .addListener(_ -> limit.release(address));
         var pipeline = channel.pipeline();
         pipeline.addLast("tls", tls.newHandler(channel.alloc()));
         var timeouts = config.timeouts();
-        pipeline.addLast("idle", new IdleStateHandler(
-            timeouts.idle().toMillis(), timeouts.heartbeatInterval().toMillis(), 0, TimeUnit.MILLISECONDS));
+        pipeline.addLast(
+            "idle", new IdleStateHandler(
+                timeouts.idle()
+                    .toMillis(), timeouts.heartbeatInterval()
+                    .toMillis(), 0, TimeUnit.MILLISECONDS
+            )
+        );
         PacketCodecs.install(pipeline, ClientPacket.REGISTRY, ServerPacket.REGISTRY, ServerPacket.class);
         pipeline.addLast("session", new SessionHandler(loop));
     }

@@ -21,8 +21,11 @@ import java.util.Optional;
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-12
  */
-record SessionTalkers(WorldRules<Session> world, TutorialRules<Session> tutorial, WindowRules<Session> windows)
-    implements DialogueRules.Players<Session> {
+record SessionTalkers(
+    WorldRules<Session> world,
+    TutorialRules<Session> tutorial,
+    WindowRules<Session> windows
+) implements DialogueRules.Players<Session> {
     static final String COMPLETED = "You have completed the tutorial!";
     static final String SAILED = "Pokey's boat carries you across to the mainland.";
 

@@ -24,8 +24,8 @@ final class Fighter {
     /** Ticks until the player is out of combat and may log out. */
     int combatTicks;
     int health;
-    int sentHealth = -1;
-    int sentMaxHealth = -1;
+    int sentHealth = - 1;
+    int sentMaxHealth = - 1;
 
     Fighter(int health) {
         this.health = health;
@@ -33,14 +33,17 @@ final class Fighter {
 
     /** @return the style for the kind of attack; magic has none, and defends as the melee style does not */
     CombatStyle style(CombatType type) {
-        return type == CombatType.RANGED ? ranged : melee;
+        return type == CombatType.RANGED
+            ? ranged
+            : melee;
     }
 
     void choose(CombatStyle style) {
         switch (style.getCombatType()) {
             case MELEE -> melee = style;
             case RANGED -> ranged = style;
-            case MAGIC -> { }
+            case MAGIC -> {
+            }
         }
     }
 }

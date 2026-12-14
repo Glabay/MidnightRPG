@@ -25,7 +25,10 @@ public final class ServerMain {
         var configFile = Path.of(System.getProperty("midnight.server.config", "config/server.properties"));
         var config = ServerConfig.load(configFile);
         var server = GameServer.start(config);
-        Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().name("shutdown").unstarted(server::close));
+        Runtime.getRuntime()
+            .addShutdownHook(Thread.ofPlatform()
+                                 .name("shutdown")
+                                 .unstarted(server::close));
         log.info("Listening on {}:{}", config.host(), server.port());
     }
 }

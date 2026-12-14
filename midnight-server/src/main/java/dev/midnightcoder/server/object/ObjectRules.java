@@ -39,7 +39,9 @@ public final class ObjectRules<K> {
     public Optional<Integer> objectAt(ServerRegion region, TilePoint tile) {
         var timed = in(region).get(tile);
         if (timed != null) {
-            return timed.objectId() == ServerPacket.ObjectChange.NONE ? Optional.empty() : Optional.of(timed.objectId());
+            return timed.objectId() == ServerPacket.ObjectChange.NONE
+                ? Optional.empty()
+                : Optional.of(timed.objectId());
         }
         return world.mapObject(region, tile);
     }
@@ -66,7 +68,8 @@ public final class ObjectRules<K> {
      * @return whether it was lit
      */
     public boolean light(ServerRegion region, TilePoint tile, int fireObjectId, int burnTicks) {
-        if (world.mapObject(region, tile).isPresent() || in(region).containsKey(tile)) {
+        if (world.mapObject(region, tile)
+                .isPresent() || in(region).containsKey(tile)) {
             return false;
         }
         block(region, tile, fireObjectId);
@@ -77,30 +80,42 @@ public final class ObjectRules<K> {
 
     /** @return the fire burning on the tile, if one is */
     public Optional<TimedObject> fire(ServerRegion region, TilePoint tile) {
-        return world.mapObject(region, tile).isPresent() ? Optional.empty() : Optional.ofNullable(in(region).get(tile));
+        return world.mapObject(region, tile)
+            .isPresent()
+            ? Optional.empty()
+            : Optional.ofNullable(in(region).get(tile));
     }
 
     /** Burns fires down, and grows back what ran out, one tick on. */
     public void tick() {
-        changed.forEach((region, objects) -> objects.entrySet().removeIf(entry -> {
-            if (!entry.getValue().tick()) {
-                return false;
-            }
-            unblock(region, entry.getKey(), entry.getValue().objectId());
-            world.mapObject(region, entry.getKey()).ifPresent(original -> block(region, entry.getKey(), original));
-            return true;
-        }));
+        changed.forEach((region, objects) -> objects.entrySet()
+            .removeIf(entry -> {
+                if (! entry.getValue()
+                    .tick()) {
+                    return false;
+                }
+                unblock(region, entry.getKey(), entry.getValue()
+                    .objectId()
+                );
+                world.mapObject(region, entry.getKey())
+                    .ifPresent(original -> block(region, entry.getKey(), original));
+                return true;
+            }));
     }
 
     /** Tells the player how their region differs from its map, if that changed since they were last told. */
     public void sync(K key, Presence presence, BiConsumer<K, ServerPacket> send) {
         var region = presence.region();
-        var changes = in(region).entrySet().stream()
+        var changes = in(region).entrySet()
+            .stream()
             .limit(ServerPacket.ObjectUpdate.MAX_CHANGES)
-            .map(entry -> new ServerPacket.ObjectChange(entry.getKey(), entry.getValue().objectId()))
+            .map(entry -> new ServerPacket.ObjectChange(
+                entry.getKey(), entry.getValue()
+                .objectId()
+            ))
             .toList();
         var update = new ServerPacket.ObjectUpdate(region.id(), changes);
-        if (!update.equals(sent.get(key))) {
+        if (! update.equals(sent.get(key))) {
             sent.put(key, update);
             send.accept(key, update);
         }
@@ -117,13 +132,15 @@ public final class ObjectRules<K> {
 
     private void block(ServerRegion region, TilePoint tile, int objectId) {
         if (objectId != ServerPacket.ObjectChange.NONE) {
-            region.collision().addObject(tile.x(), tile.y(), world.objectSize(objectId));
+            region.collision()
+                .addObject(tile.x(), tile.y(), world.objectSize(objectId));
         }
     }
 
     private void unblock(ServerRegion region, TilePoint tile, int objectId) {
         if (objectId != ServerPacket.ObjectChange.NONE) {
-            region.collision().removeObject(tile.x(), tile.y(), world.objectSize(objectId));
+            region.collision()
+                .removeObject(tile.x(), tile.y(), world.objectSize(objectId));
         }
     }
 }

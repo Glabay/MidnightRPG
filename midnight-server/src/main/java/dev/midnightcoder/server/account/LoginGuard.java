@@ -2,12 +2,7 @@ package dev.midnightcoder.server.account;
 
 import java.net.InetAddress;
 import java.time.Duration;
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Limits logging in: so many attempts a minute from one address, a pause on an account after repeated wrong
@@ -32,8 +27,10 @@ public final class LoginGuard {
     private final Map<String, Failures> failures = new HashMap<>();
     private final Set<Long> online = new HashSet<>();
 
-    private record Failures(int count, long lockedUntilNanos) {
-    }
+    private record Failures(
+        int count,
+        long lockedUntilNanos
+    ) {}
 
     /** @param attemptsPerAddress the most logins one address may try in {@link #ATTEMPT_WINDOW} */
     public LoginGuard(int attemptsPerAddress) {
@@ -43,7 +40,7 @@ public final class LoginGuard {
     /** Counts an attempt from the address. @return why it's refused, or {@code null} when it may go ahead */
     public String attempt(InetAddress address, String usernameKey, long nowNanos) {
         var recent = attempts.computeIfAbsent(address, _ -> new ArrayDeque<>());
-        while (!recent.isEmpty() && nowNanos - recent.peekFirst() > ATTEMPT_WINDOW.toNanos()) {
+        while (! recent.isEmpty() && nowNanos - recent.peekFirst() > ATTEMPT_WINDOW.toNanos()) {
             recent.removeFirst();
         }
         if (recent.size() >= attemptsPerAddress) {
@@ -58,10 +55,12 @@ public final class LoginGuard {
     }
 
     public void wrongPassword(String usernameKey, long nowNanos) {
-        var count = failures.getOrDefault(usernameKey, new Failures(0, nowNanos)).count() + 1;
+        var count = failures.getOrDefault(usernameKey, new Failures(0, nowNanos))
+                        .count() + 1;
         if (count >= WRONG_PASSWORDS_BEFORE_LOCK) {
             failures.put(usernameKey, new Failures(0, nowNanos + LOCK_TIME.toNanos()));
-        } else {
+        }
+        else {
             failures.put(usernameKey, new Failures(count, nowNanos));
         }
     }

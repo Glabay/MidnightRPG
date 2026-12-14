@@ -30,11 +30,13 @@ public final class ItemDefinitions {
     private final Map<Integer, ItemDefinition> items;
 
     public ItemDefinitions(List<ItemDefinition> items) {
-        this.items = items.stream().collect(Collectors.toUnmodifiableMap(ItemDefinition::getId, Function.identity()));
+        this.items = items.stream()
+            .collect(Collectors.toUnmodifiableMap(ItemDefinition::getId, Function.identity()));
     }
 
     public static ItemDefinitions load(Path cacheFile) throws IOException, SQLException {
-        var items = DatabaseManager.readOnly(cacheFile).loadItems();
+        var items = DatabaseManager.readOnly(cacheFile)
+            .loadItems();
         log.info("Loaded {} items", items.size());
         return new ItemDefinitions(items);
     }
@@ -45,6 +47,8 @@ public final class ItemDefinitions {
 
     /** @return a stack of the item, or nothing when there's no such item or the amount isn't positive */
     public Optional<Item> stack(int itemId, int amount) {
-        return amount > 0 ? definition(itemId).map(definition -> new Item(definition, amount)) : Optional.empty();
+        return amount > 0
+            ? definition(itemId).map(definition -> new Item(definition, amount))
+            : Optional.empty();
     }
 }

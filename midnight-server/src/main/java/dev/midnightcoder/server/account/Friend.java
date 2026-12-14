@@ -9,5 +9,7 @@ package dev.midnightcoder.server.account;
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-12
  */
-public record Friend(long accountId, String username) {
-}
+public record Friend(
+    long accountId,
+    String username
+) {}

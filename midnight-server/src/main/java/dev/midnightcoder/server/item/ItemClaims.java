@@ -31,17 +31,17 @@ final class ItemClaims {
      * @return whether the whole claim was applied
      */
     static boolean apply(PlayerItems items, ItemDefinitions definitions, ClientPacket.ItemsChanged claim) {
-        if (claim.container() == ContainerKind.SHOP || !positive(claim)) {
+        if (claim.container() == ContainerKind.SHOP || ! positive(claim)) {
             return false;
         }
         for (var removed : claim.removed()) {
-            if (!take(items, claim.container(), removed)) {
+            if (! take(items, claim.container(), removed)) {
                 return false;
             }
         }
         for (var added : claim.added()) {
             var stack = definitions.stack(added.itemId(), added.amount());
-            if (stack.isEmpty() || !give(items, claim.container(), stack.get())) {
+            if (stack.isEmpty() || ! give(items, claim.container(), stack.get())) {
                 return false;
             }
         }
@@ -49,18 +49,24 @@ final class ItemClaims {
     }
 
     private static boolean positive(ClientPacket.ItemsChanged claim) {
-        return claim.removed().stream().allMatch(amount -> amount.amount() > 0)
-            && claim.added().stream().allMatch(amount -> amount.amount() > 0);
+        return claim.removed()
+                   .stream()
+                   .allMatch(amount -> amount.amount() > 0) && claim.added()
+                   .stream()
+                   .allMatch(amount -> amount.amount() > 0);
     }
 
     private static boolean take(PlayerItems items, ContainerKind container, ItemAmount amount) {
         return switch (container) {
-            case BACKPACK -> items.backpack().remove(amount.itemId(), amount.amount());
-            case BANK -> items.bank().remove(amount.itemId(), amount.amount());
+            case BACKPACK -> items.backpack()
+                .remove(amount.itemId(), amount.amount());
+            case BANK -> items.bank()
+                .remove(amount.itemId(), amount.amount());
             case EQUIPMENT -> Arrays.stream(EquipmentSlot.values())
                 .filter(slot -> worn(items, slot, amount.itemId()))
                 .findFirst()
-                .map(slot -> items.equipment().consume(slot, amount.amount()))
+                .map(slot -> items.equipment()
+                    .consume(slot, amount.amount()))
                 .orElse(false);
             case SHOP -> false;
         };
@@ -68,15 +74,18 @@ final class ItemClaims {
 
     private static boolean give(PlayerItems items, ContainerKind container, Item item) {
         return switch (container) {
-            case BACKPACK -> items.backpack().roomFor(item.getDefinition()) >= item.getQuantity()
-                && items.backpack().add(item);
-            case BANK -> items.bank().roomFor(item.getId()) >= item.getQuantity()
-                && items.bank().add(item.getDefinition(), item.getQuantity());
+            case BACKPACK -> items.backpack()
+                                 .roomFor(item.getDefinition()) >= item.getQuantity() && items.backpack()
+                                 .add(item);
+            case BANK -> items.bank()
+                             .roomFor(item.getId()) >= item.getQuantity() && items.bank()
+                             .add(item.getDefinition(), item.getQuantity());
             // Only more of a stack already worn, such as arrows picked back up into the quiver.
             case EQUIPMENT -> Arrays.stream(EquipmentSlot.values())
-                .map(slot -> items.equipment().getEquippedItem(slot))
-                .filter(worn -> worn != null && worn.getId() == item.getId() && worn.isStackable()
-                    && Integer.MAX_VALUE - worn.getQuantity() >= item.getQuantity())
+                .map(slot -> items.equipment()
+                    .getEquippedItem(slot))
+                .filter(worn -> worn != null && worn.getId() == item.getId() && worn.isStackable() &&
+                                Integer.MAX_VALUE - worn.getQuantity() >= item.getQuantity())
                 .findFirst()
                 .map(worn -> worn.add(item.getQuantity()) == 0)
                 .orElse(false);
@@ -85,7 +94,8 @@ final class ItemClaims {
     }
 
     private static boolean worn(PlayerItems items, EquipmentSlot slot, int itemId) {
-        var item = items.equipment().getEquippedItem(slot);
+        var item = items.equipment()
+            .getEquippedItem(slot);
         return item != null && item.getId() == itemId;
     }
 }

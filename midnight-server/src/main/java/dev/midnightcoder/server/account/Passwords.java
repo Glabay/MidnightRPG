@@ -46,11 +46,15 @@ public final class Passwords {
     public static byte[] hash(String password, byte[] salt, int iterations) {
         var spec = new PBEKeySpec(password.toCharArray(), salt, iterations, HASH_BITS);
         try {
-            return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
-        } catch (GeneralSecurityException e) {
+            return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                .generateSecret(spec)
+                .getEncoded();
+        }
+        catch (GeneralSecurityException e) {
             // Every Java runtime must provide PBKDF2WithHmacSHA256, so this means a broken runtime.
             throw new IllegalStateException("PBKDF2WithHmacSHA256 isn't available", e);
-        } finally {
+        }
+        finally {
             spec.clearPassword();
         }
     }

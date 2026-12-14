@@ -1,20 +1,20 @@
 package dev.midnightcoder.server.session;
 
+import dev.midnightcoder.server.GameData;
 import dev.midnightcoder.server.ServerConfig;
 import dev.midnightcoder.server.account.Accounts;
 import dev.midnightcoder.server.account.LoginOutcome;
 import dev.midnightcoder.server.cache.CacheTransfer;
 import dev.midnightcoder.server.cache.ServerCache;
-import dev.midnightcoder.server.GameData;
 import dev.midnightcoder.server.chat.ChatRules;
 import dev.midnightcoder.server.chat.FriendRules;
 import dev.midnightcoder.server.combat.CombatRules;
+import dev.midnightcoder.server.dialogue.DialogueRules;
 import dev.midnightcoder.server.item.ItemRules;
 import dev.midnightcoder.server.npc.NpcRules;
 import dev.midnightcoder.server.object.ObjectRules;
 import dev.midnightcoder.server.skill.SkillRules;
 import dev.midnightcoder.server.skill.SkillingRules;
-import dev.midnightcoder.server.dialogue.DialogueRules;
 import dev.midnightcoder.server.tutorial.TutorialRules;
 import dev.midnightcoder.server.window.WindowRules;
 import dev.midnightcoder.server.world.WorldRules;
@@ -75,22 +75,22 @@ public final class SessionRules {
     private final Lingering<Session> lingering = new Lingering<>(this::secondsInCombat, this::leave, System::nanoTime);
     private final ResumeTokens<Session> tokens = new ResumeTokens<>();
 
-    public SessionRules(ServerConfig.Timeouts timeouts, ServerConfig.Limits limits, ServerCache cache, Accounts accounts,
-                        GameData data) {
+    public SessionRules(ServerConfig.Timeouts timeouts, ServerConfig.Limits limits, ServerCache cache, Accounts accounts, GameData data) {
         this.timeouts = timeouts;
         this.cache = cache;
         this.accounts = accounts;
         this.logins = new LoginRules(accounts, this::takeBack, limits.loginAttemptsPerMinute());
         this.tutorial = new TutorialRules<>(accounts::saveTutorial);
-        this.world = new WorldRules<>(data.world(),
-            (session, region, from, to) -> tutorial.allowsStep(session, region.id(), from, to));
+        this.world = new WorldRules<>(data.world(), (session, region, from, to) -> tutorial.allowsStep(session, region.id(), from, to));
         this.items = new ItemRules<>(data.items(), data.loot(), new Random());
         this.skills = new SkillRules<>();
         this.npcs = new NpcRules<>(data.world(), data.npcSpawns(), data.npcs(), new Random());
         this.combat = new CombatRules<>(npcs, data.combat(), new SessionFighters(world, items, skills, tutorial), new Random());
         this.objects = new ObjectRules<>(data.world());
-        this.skilling = new SkillingRules<>(data.skilling(), data.items(), objects,
-            new SessionSkillers(world, items, skills, tutorial), new Random());
+        this.skilling = new SkillingRules<>(
+            data.skilling(), data.items(), objects, new SessionSkillers(world, items, skills, tutorial),
+                                            new Random()
+        );
         // The windows start conversations and conversations open windows, so the windows find theirs when asked.
         this.windows = new WindowRules<>(npcs, data.shops(), new SessionTraders(world, items, tutorial, this::dialogues));
         this.dialogues = new DialogueRules<>(data.dialogues(), data.npcNames(), new SessionTalkers(world, tutorial, windows));
@@ -105,16 +105,13 @@ public final class SessionRules {
 
     public void handle(Session session, ClientPacket packet, long nowNanos) {
         switch (packet) {
-            case ClientPacket.Heartbeat _ -> { }
-            case ClientPacket.Handshake handshake when session.state() == SessionState.HANDSHAKE ->
-                handshake(session, handshake, nowNanos);
-            case ClientPacket.CacheCheck check when session.state() == SessionState.CACHE_CHECK ->
-                checkCache(session, check, nowNanos);
-            case ClientPacket.CacheVerified verified
-                when session.state() == SessionState.CACHE_UPDATE && session.transfer().isEmpty() ->
-                verifyCache(session, verified, nowNanos);
-            case ClientPacket.Register register when session.state() == SessionState.LOGIN ->
-                logins.register(session, register, nowNanos);
+            case ClientPacket.Heartbeat _ -> {
+            }
+            case ClientPacket.Handshake handshake when session.state() == SessionState.HANDSHAKE -> handshake(session, handshake, nowNanos);
+            case ClientPacket.CacheCheck check when session.state() == SessionState.CACHE_CHECK -> checkCache(session, check, nowNanos);
+            case ClientPacket.CacheVerified verified when session.state() == SessionState.CACHE_UPDATE && session.transfer()
+                .isEmpty() -> verifyCache(session, verified, nowNanos);
+            case ClientPacket.Register register when session.state() == SessionState.LOGIN -> logins.register(session, register, nowNanos);
             case ClientPacket.Login login when session.state() == SessionState.LOGIN -> logins.login(session, login, nowNanos);
             case ClientPacket.Resume resume when session.state() == SessionState.LOGIN -> resume(session, resume.token(), nowNanos);
             case ClientPacket.SaveGame save when session.state() == SessionState.IN_GAME -> {
@@ -126,58 +123,46 @@ public final class SessionRules {
                 windows.stop(session);
                 world.walk(session, walk);
             }
-            case ClientPacket.ObjectOption option when session.state() == SessionState.IN_GAME ->
-                skilling.objectOption(session, option);
+            case ClientPacket.ObjectOption option when session.state() == SessionState.IN_GAME -> skilling.objectOption(session, option);
             case ClientPacket.Light light when session.state() == SessionState.IN_GAME -> skilling.light(session, light);
             case ClientPacket.Make make when session.state() == SessionState.IN_GAME -> skilling.make(session, make);
-            case ClientPacket.DropItem drop when session.state() == SessionState.IN_GAME ->
-                world.presence(session).ifPresent(presence -> items.drop(session, presence, drop));
+            case ClientPacket.DropItem drop when session.state() == SessionState.IN_GAME -> world.presence(session)
+                .ifPresent(presence -> items.drop(session, presence, drop));
             case ClientPacket.TakeGroundItem take when session.state() == SessionState.IN_GAME -> items.take(session, take);
-            case ClientPacket.Equip equip when session.state() == SessionState.IN_GAME ->
-                items.equip(session, equip, levels(session));
+            case ClientPacket.Equip equip when session.state() == SessionState.IN_GAME -> items.equip(session, equip, levels(session));
             case ClientPacket.Unequip unequip when session.state() == SessionState.IN_GAME -> items.unequip(session, unequip);
             case ClientPacket.ItemsChanged claim when session.state() == SessionState.IN_GAME -> items.claim(session, claim);
             case ClientPacket.Attack attack when session.state() == SessionState.IN_GAME -> {
                 skilling.stop(session);
                 combat.attack(session, attack);
             }
-            case ClientPacket.Consume consume when session.state() == SessionState.IN_GAME ->
-                items.consume(session, consume).ifPresent(healing -> combat.heal(session, healing));
-            case ClientPacket.ChooseCombatStyle choice when session.state() == SessionState.IN_GAME ->
-                combat.chooseStyle(session, choice);
+            case ClientPacket.Consume consume when session.state() == SessionState.IN_GAME -> items.consume(session, consume)
+                .ifPresent(healing -> combat.heal(session, healing));
+            case ClientPacket.ChooseCombatStyle choice when session.state() == SessionState.IN_GAME -> combat.chooseStyle(session, choice);
             case ClientPacket.Autocast autocast when session.state() == SessionState.IN_GAME -> combat.autocast(session, autocast);
             case ClientPacket.NpcOption option when session.state() == SessionState.IN_GAME -> {
                 skilling.stop(session);
                 windows.npcOption(session, option);
             }
-            case ClientPacket.BankTransfer transfer when session.state() == SessionState.IN_GAME ->
-                windows.bankTransfer(session, transfer);
-            case ClientPacket.DepositBackpack _ when session.state() == SessionState.IN_GAME ->
-                windows.depositBackpack(session);
+            case ClientPacket.BankTransfer transfer when session.state() == SessionState.IN_GAME -> windows.bankTransfer(session, transfer);
+            case ClientPacket.DepositBackpack _ when session.state() == SessionState.IN_GAME -> windows.depositBackpack(session);
             case ClientPacket.ShopTrade trade when session.state() == SessionState.IN_GAME -> windows.shopTrade(session, trade);
             case ClientPacket.CloseWindow _ when session.state() == SessionState.IN_GAME -> windows.close(session);
-            case ClientPacket.DialogueContinue click when session.state() == SessionState.IN_GAME ->
-                dialogues.proceed(session, click);
+            case ClientPacket.DialogueContinue click when session.state() == SessionState.IN_GAME -> dialogues.proceed(session, click);
             case ClientPacket.DialogueChoose pick when session.state() == SessionState.IN_GAME -> dialogues.choose(session, pick);
-            case ClientPacket.PublicChat said when session.state() == SessionState.IN_GAME ->
-                chat.say(session, said.text(), nowNanos);
+            case ClientPacket.PublicChat said when session.state() == SessionState.IN_GAME -> chat.say(session, said.text(), nowNanos);
             case ClientPacket.PrivateMessage message when session.state() == SessionState.IN_GAME ->
                 chat.whisper(session, message.to(), message.text(), nowNanos);
             case ClientPacket.AddFriend add when session.state() == SessionState.IN_GAME -> friends.add(session, add.username());
-            case ClientPacket.RemoveFriend remove when session.state() == SessionState.IN_GAME ->
-                friends.remove(session, remove.username());
+            case ClientPacket.RemoveFriend remove when session.state() == SessionState.IN_GAME -> friends.remove(session, remove.username());
             case ClientPacket.Logout _ when session.state() == SessionState.IN_GAME -> logout(session, nowNanos);
-            case ClientPacket.Handshake _, ClientPacket.CacheCheck _, ClientPacket.CacheVerified _, ClientPacket.Register _,
-                 ClientPacket.Login _, ClientPacket.Resume _, ClientPacket.SaveGame _, ClientPacket.Logout _, ClientPacket.WalkRoute _,
-                 ClientPacket.DropItem _, ClientPacket.TakeGroundItem _, ClientPacket.Equip _,
-                 ClientPacket.Unequip _, ClientPacket.ItemsChanged _,
-                 ClientPacket.Attack _, ClientPacket.ChooseCombatStyle _, ClientPacket.Autocast _,
-                 ClientPacket.Consume _, ClientPacket.ObjectOption _, ClientPacket.Light _,
-                 ClientPacket.Make _, ClientPacket.NpcOption _, ClientPacket.BankTransfer _,
-                 ClientPacket.DepositBackpack _, ClientPacket.ShopTrade _, ClientPacket.CloseWindow _,
-                 ClientPacket.DialogueContinue _, ClientPacket.DialogueChoose _, ClientPacket.PublicChat _,
-                 ClientPacket.PrivateMessage _, ClientPacket.AddFriend _, ClientPacket.RemoveFriend _ ->
-                    refuse(session, packet);
+            case ClientPacket.Handshake _, ClientPacket.CacheCheck _, ClientPacket.CacheVerified _, ClientPacket.Register _, ClientPacket.Login _,
+                 ClientPacket.Resume _, ClientPacket.SaveGame _, ClientPacket.Logout _, ClientPacket.WalkRoute _, ClientPacket.DropItem _,
+                 ClientPacket.TakeGroundItem _, ClientPacket.Equip _, ClientPacket.Unequip _, ClientPacket.ItemsChanged _, ClientPacket.Attack _,
+                 ClientPacket.ChooseCombatStyle _, ClientPacket.Autocast _, ClientPacket.Consume _, ClientPacket.ObjectOption _, ClientPacket.Light _,
+                 ClientPacket.Make _, ClientPacket.NpcOption _, ClientPacket.BankTransfer _, ClientPacket.DepositBackpack _, ClientPacket.ShopTrade _,
+                 ClientPacket.CloseWindow _, ClientPacket.DialogueContinue _, ClientPacket.DialogueChoose _, ClientPacket.PublicChat _,
+                 ClientPacket.PrivateMessage _, ClientPacket.AddFriend _, ClientPacket.RemoveFriend _ -> refuse(session, packet);
         }
     }
 
@@ -186,16 +171,17 @@ public final class SessionRules {
         var before = session.state();
         logins.collect(session, nowNanos);
         if (before != SessionState.IN_GAME && session.state() == SessionState.IN_GAME) {
-            session.account().ifPresent(account -> {
-                world.enter(session, account.username());
-                world.placeAtLogin(session, account.place());
-                items.enter(session, account.accountId(), account.newAccount(), account.items());
-                skills.enter(session, account.accountId(), account.newAccount(), account.skills());
-                combat.enter(session, account.health());
-                tutorial.enter(session, account.accountId(), account.tutorial());
-                friends.enter(session, account.accountId(), account.username(), account.friends());
-                session.send(new ServerPacket.ResumeToken(tokens.issue(session)));
-            });
+            session.account()
+                .ifPresent(account -> {
+                    world.enter(session, account.username());
+                    world.placeAtLogin(session, account.place());
+                    items.enter(session, account.accountId(), account.newAccount(), account.items());
+                    skills.enter(session, account.accountId(), account.newAccount(), account.skills());
+                    combat.enter(session, account.health());
+                    tutorial.enter(session, account.accountId(), account.tutorial());
+                    friends.enter(session, account.accountId(), account.username(), account.friends());
+                    session.send(new ServerPacket.ResumeToken(tokens.issue(session)));
+                });
         }
     }
 
@@ -218,20 +204,28 @@ public final class SessionRules {
      * connection went in the middle of a fight stays in the world until it is over, so leaving can't end one.
      */
     public void forget(Session session) {
-        var playing = session.state() == SessionState.IN_GAME && session.account().isPresent();
-        lingering.gone(session, playing ? GRACE : Duration.ZERO);
+        var playing = session.state() == SessionState.IN_GAME && session.account()
+            .isPresent();
+        lingering.gone(
+            session, playing
+                ? GRACE
+                : Duration.ZERO
+        );
     }
 
     /** A new connection asks for the character its token belongs to, waiting in the world after a drop. */
     private void resume(Session session, byte[] token, long nowNanos) {
-        var waiting = tokens.find(token).filter(lingering::has);
+        var waiting = tokens.find(token)
+            .filter(lingering::has);
         if (waiting.isEmpty()) {
             logins.refuseResume(session, CANT_RESUME);
             return;
         }
         var old = waiting.get();
-        if (!refusedForFight(session, old)) {
-            var username = old.account().orElseThrow().username();
+        if (! refusedForFight(session, old)) {
+            var username = old.account()
+                .orElseThrow()
+                .username();
             lingering.leaveNow(old);
             logins.resume(session, username, nowNanos);
         }
@@ -239,11 +233,13 @@ public final class SessionRules {
 
     /** A player logged in to an account already in the game: they get the character if it's only waiting. */
     private boolean takeBack(Session session, LoginOutcome.LoggedIn account, long nowNanos) {
-        var waiting = lingering.find(old -> old.account().filter(kept -> kept.accountId() == account.accountId()).isPresent());
+        var waiting = lingering.find(old -> old.account()
+            .filter(kept -> kept.accountId() == account.accountId())
+            .isPresent());
         if (waiting.isEmpty()) {
             return false;
         }
-        if (!refusedForFight(session, waiting.get())) {
+        if (! refusedForFight(session, waiting.get())) {
             // Loaded again once the waiting character's progress is kept, which this login's load came before.
             lingering.leaveNow(waiting.get());
             logins.resume(session, account.username(), nowNanos);
@@ -292,30 +288,51 @@ public final class SessionRules {
     /** @return the player's level in each skill, as the server has them; a player with none known is level 1 */
     private ToIntFunction<SkillType> levels(Session session) {
         var owned = skills.owned(session);
-        return skill -> owned.map(found -> found.skills().level(skill)).orElse(1);
+        return skill -> owned.map(found -> found.skills()
+                .level(skill))
+            .orElse(1);
     }
 
     private void savePlace(Session session) {
-        session.account().ifPresent(account -> world.place(session)
-            .ifPresent(place -> accounts.savePlace(account.accountId(), place)));
+        session.account()
+            .ifPresent(account -> world.place(session)
+                .ifPresent(place -> accounts.savePlace(account.accountId(), place)));
     }
 
     private void saveProgress(Session session) {
         savePlace(session);
-        items.owned(session).ifPresent(owned -> accounts.saveItems(owned.accountId(), owned.items().stored()));
-        skills.owned(session).ifPresent(owned -> {
-            accounts.saveSkills(owned.accountId(), owned.skills().stored());
-            combat.health(session).ifPresent(health -> accounts.saveHealth(owned.accountId(), health));
-        });
+        items.owned(session)
+            .ifPresent(owned -> accounts.saveItems(
+                owned.accountId(), owned.items()
+                    .stored()
+            ));
+        skills.owned(session)
+            .ifPresent(owned -> {
+                accounts.saveSkills(
+                    owned.accountId(), owned.skills()
+                        .stored()
+                );
+                combat.health(session)
+                    .ifPresent(health -> accounts.saveHealth(owned.accountId(), health));
+            });
     }
 
     /** Keeps the items, skills and health of a player who is leaving the game. */
     private void keepProgress(Session session) {
         savePlace(session);
         var health = combat.leave(session);
-        skills.owned(session).ifPresent(owned -> health.ifPresent(left -> accounts.saveHealth(owned.accountId(), left)));
-        items.leave(session).ifPresent(owned -> accounts.saveItems(owned.accountId(), owned.items().stored()));
-        skills.leave(session).ifPresent(owned -> accounts.saveSkills(owned.accountId(), owned.skills().stored()));
+        skills.owned(session)
+            .ifPresent(owned -> health.ifPresent(left -> accounts.saveHealth(owned.accountId(), left)));
+        items.leave(session)
+            .ifPresent(owned -> accounts.saveItems(
+                owned.accountId(), owned.items()
+                    .stored()
+            ));
+        skills.leave(session)
+            .ifPresent(owned -> accounts.saveSkills(
+                owned.accountId(), owned.skills()
+                    .stored()
+            ));
     }
 
     /**
@@ -324,7 +341,8 @@ public final class SessionRules {
      */
     public void tick() {
         if (saveTimer.tick()) {
-            world.players().forEach(this::saveProgress);
+            world.players()
+                .forEach(this::saveProgress);
         }
         world.tick();
         combat.tick();
@@ -356,14 +374,15 @@ public final class SessionRules {
 
     /** Sends the next chunks of the session's cache update, as many as the connection takes and the cap allows. */
     public void sendChunks(Session session) {
-        session.transfer().ifPresent(transfer -> {
-            for (var sent = 0; sent < MAX_CHUNKS_PER_UPDATE && transfer.hasNext() && session.isWritable(); sent++) {
-                session.send(transfer.next());
-            }
-            if (!transfer.hasNext()) {
-                session.endTransfer();
-            }
-        });
+        session.transfer()
+            .ifPresent(transfer -> {
+                for (var sent = 0; sent < MAX_CHUNKS_PER_UPDATE && transfer.hasNext() && session.isWritable(); sent++) {
+                    session.send(transfer.next());
+                }
+                if (! transfer.hasNext()) {
+                    session.endTransfer();
+                }
+            });
     }
 
     /** Closes sessions that have stayed too long in a state with a deadline. */
@@ -378,9 +397,12 @@ public final class SessionRules {
     public void checkDeadline(Session session, long nowNanos) {
         var state = session.state();
         deadline(state).ifPresent(deadline -> {
-            if (session.timeInState(nowNanos).compareTo(deadline) > 0) {
+            if (session.timeInState(nowNanos)
+                    .compareTo(deadline) > 0) {
                 log.debug("{} ran out of time", session);
-                session.disconnect(state == SessionState.LOGIN ? LOGIN_TOO_SLOW : TOO_SLOW);
+                session.disconnect(state == SessionState.LOGIN
+                                       ? LOGIN_TOO_SLOW
+                                       : TOO_SLOW);
             }
         });
     }
@@ -399,10 +421,13 @@ public final class SessionRules {
     private void handshake(Session session, ClientPacket.Handshake handshake, long nowNanos) {
         var version = handshake.protocolVersion();
         if (version != Protocol.VERSION) {
-            log.info("Turned away a client on protocol {} (build '{}'); the server is on {}",
-                version, handshake.clientBuild(), Protocol.VERSION);
-            session.sendAndClose(new ServerPacket.HandshakeRejected(Protocol.VERSION,
-                version < Protocol.VERSION ? OUT_OF_DATE : TOO_NEW));
+            log.info("Turned away a client on protocol {} (build '{}'); the server is on {}", version, handshake.clientBuild(), Protocol.VERSION);
+            session.sendAndClose(
+                new ServerPacket.HandshakeRejected(
+                    Protocol.VERSION, version < Protocol.VERSION
+                    ? OUT_OF_DATE
+                    : TOO_NEW
+                ));
             return;
         }
         session.moveTo(SessionState.CACHE_CHECK, nowNanos);
@@ -417,13 +442,12 @@ public final class SessionRules {
         }
         log.debug("{} needs tables {} and drops {}", session, plan.replace(), plan.drop());
         session.moveTo(SessionState.CACHE_UPDATE, nowNanos);
-        session.send(new ServerPacket.CacheUpdatePlan(plan.replace(), plan.drop(),
-            CacheTransfer.totalBytes(cache, plan.replace())));
+        session.send(new ServerPacket.CacheUpdatePlan(plan.replace(), plan.drop(), CacheTransfer.totalBytes(cache, plan.replace())));
         session.startTransfer(new CacheTransfer(cache, plan.replace()));
     }
 
     private void verifyCache(Session session, ClientPacket.CacheVerified verified, long nowNanos) {
-        if (!cache.matches(verified.tables())) {
+        if (! cache.matches(verified.tables())) {
             log.info("{} still differs after its cache update: {}", session, cache.plan(verified.tables()));
             session.disconnect(UPDATE_FAILED);
             return;
@@ -437,7 +461,11 @@ public final class SessionRules {
     }
 
     private static void refuse(Session session, ClientPacket packet) {
-        log.debug("{} sent {} out of turn", session, packet.getClass().getSimpleName());
-        session.disconnect("Unexpected " + packet.getClass().getSimpleName() + ".");
+        log.debug(
+            "{} sent {} out of turn", session, packet.getClass()
+                .getSimpleName()
+        );
+        session.disconnect("Unexpected " + packet.getClass()
+            .getSimpleName() + ".");
     }
 }

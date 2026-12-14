@@ -41,14 +41,15 @@ public final class ServerNpc {
      * @param wanders  whether it walks about near home when left alone
      * @param dialogue the conversation talking to it starts, empty for its usual one
      */
-    public ServerNpc(int index, NPCDefinition definition, ServerRegion region, TilePoint home, boolean wanders,
-                     String dialogue) {
+    public ServerNpc(int index, NPCDefinition definition, ServerRegion region, TilePoint home, boolean wanders, String dialogue) {
         this.index = index;
         this.definition = definition;
         this.region = region;
         this.home = home;
         this.wanders = wanders;
-        this.dialogue = dialogue == null ? "" : dialogue;
+        this.dialogue = dialogue == null
+            ? ""
+            : dialogue;
         this.tile = home;
         this.health = definition.getHealth();
     }
@@ -87,7 +88,7 @@ public final class ServerNpc {
     }
 
     public boolean isWalking() {
-        return !route.isEmpty();
+        return ! route.isEmpty();
     }
 
     public void walk(List<TilePoint> steps) {
@@ -101,9 +102,11 @@ public final class ServerNpc {
         if (next == null) {
             return;
         }
-        if (region.collision().canStep(tile.x(), tile.y(), next.x(), next.y()) && staysInArea(next)) {
+        if (region.collision()
+                .canStep(tile.x(), tile.y(), next.x(), next.y()) && staysInArea(next)) {
             tile = next;
-        } else {
+        }
+        else {
             route.clear();
         }
     }
@@ -117,7 +120,9 @@ public final class ServerNpc {
     }
 
     private static Optional<TutorialZone> areaAt(TilePoint tile) {
-        return TutorialZone.TUTORIAL_ISLAND.stream().filter(zone -> zone.contains(tile.x(), tile.y())).findFirst();
+        return TutorialZone.TUTORIAL_ISLAND.stream()
+            .filter(zone -> zone.contains(tile.x(), tile.y()))
+            .findFirst();
     }
 
     public int health() {
@@ -130,17 +135,17 @@ public final class ServerNpc {
 
     /** @return whether it can fight or be fought: neither dying nor gone */
     public boolean isAlive() {
-        return health > 0 && !gone;
+        return health > 0 && ! gone;
     }
 
     /** @return whether it is shown at all; a dying NPC still is, until it is gone */
     public boolean isShown() {
-        return !gone;
+        return ! gone;
     }
 
     /** Takes the damage, starting its death once its health runs out. */
     public void hit(int damage) {
-        if (!isAlive()) {
+        if (! isAlive()) {
             return;
         }
         health = Math.max(0, health - damage);
@@ -158,7 +163,7 @@ public final class ServerNpc {
      * @return true on the tick it goes, so its drop can be rolled
      */
     public boolean tickDeath() {
-        if (countdown == 0 || --countdown > 0) {
+        if (countdown == 0 || -- countdown > 0) {
             return false;
         }
         if (gone) {

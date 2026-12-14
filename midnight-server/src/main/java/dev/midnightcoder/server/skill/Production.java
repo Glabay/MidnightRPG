@@ -36,7 +36,8 @@ final class Production<K> extends Activity<K> {
         this.station = station;
         this.recipe = recipe;
         this.skill = SkillType.fromCache(recipe.getSkill());
-        this.verb = context.definitions().verb(recipe);
+        this.verb = context.definitions()
+            .verb(recipe);
     }
 
     @Override
@@ -48,8 +49,9 @@ final class Production<K> extends Activity<K> {
 
     @Override
     protected boolean canContinue(Presence presence) {
-        return station == null || presence.region() == region && SkillingContext.near(presence.tile(), station)
-            && context.objects().objectAt(region, station).equals(Optional.of(recipe.getStationObjectId()));
+        return station == null || presence.region() == region && SkillingContext.near(presence.tile(), station) && context.objects()
+            .objectAt(region, station)
+            .equals(Optional.of(recipe.getStationObjectId()));
     }
 
     @Override
@@ -58,19 +60,22 @@ final class Production<K> extends Activity<K> {
             message("You have run out of materials.");
             return false;
         }
-        var succeeded = context.random().nextDouble() < Recipes.successChance(context.level(key, skill), recipe);
+        var succeeded = context.random()
+                            .nextDouble() < Recipes.successChance(context.level(key, skill), recipe);
         var result = succeeded
             ? context.item(recipe.getOutputItemId(), recipe.getOutputAmount())
             : context.item(recipe.getFailItemId(), 1);
-        if (result.isEmpty() || !exchangeIngredients(result.get())) {
+        if (result.isEmpty() || ! exchangeIngredients(result.get())) {
             message("Your backpack is too full to hold any more.");
             return false;
         }
         var inputName = context.itemName(recipe.getInputItemId());
         if (succeeded) {
-            context.players().addExperience(key, skill, recipe.getExperience());
+            context.players()
+                .addExperience(key, skill, recipe.getExperience());
             message("You %s the %s.".formatted(verb, inputName));
-            context.players().done(key, new ServerPacket.SkillDone(ServerPacket.SkillDoneKind.MADE, recipe.getOutputItemId()));
+            context.players()
+                .done(key, new ServerPacket.SkillDone(ServerPacket.SkillDoneKind.MADE, recipe.getOutputItemId()));
         }
         else {
             message("You fail to %s the %s.".formatted(verb, inputName));
@@ -92,9 +97,11 @@ final class Production<K> extends Activity<K> {
         if (backpack.add(result)) {
             return true;
         }
-        context.item(recipe.getInputItemId(), recipe.getInputAmount()).ifPresent(backpack::add);
+        context.item(recipe.getInputItemId(), recipe.getInputAmount())
+            .ifPresent(backpack::add);
         if (recipe.getSecondaryItemId() >= 0) {
-            context.item(recipe.getSecondaryItemId(), recipe.getSecondaryAmount()).ifPresent(backpack::add);
+            context.item(recipe.getSecondaryItemId(), recipe.getSecondaryAmount())
+                .ifPresent(backpack::add);
         }
         return false;
     }

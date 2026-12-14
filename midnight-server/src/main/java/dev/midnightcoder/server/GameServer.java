@@ -7,19 +7,15 @@ import dev.midnightcoder.server.net.ServerChannels;
 import dev.midnightcoder.server.session.GameLoop;
 import dev.midnightcoder.server.session.SessionRules;
 import io.netty.bootstrap.ServerBootstrap;
-import io.netty.channel.Channel;
-import io.netty.channel.ChannelOption;
-import io.netty.channel.EventLoopGroup;
-import io.netty.channel.MultiThreadIoEventLoopGroup;
-import io.netty.channel.WriteBufferWaterMark;
+import io.netty.channel.*;
 import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.sql.SQLException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.net.InetSocketAddress;
 
 /**
  * The running server: Netty accepting connections on one thread and reading them on a few more, and the game loop.
@@ -56,14 +52,17 @@ public final class GameServer implements AutoCloseable {
     public static GameServer start(ServerConfig config) throws IOException, SQLException, InterruptedException {
         var cache = ServerCache.load(config.cache());
         var data = GameData.load(config.cache());
-        var accounts = new Accounts(AccountStore.open(config.accounts().database()), config.accounts().passwordIterations());
+        var accounts = new Accounts(
+            AccountStore.open(config.accounts()
+                                  .database()), config.accounts()
+                .passwordIterations()
+        );
         var loop = new GameLoop(new SessionRules(config.timeouts(), config.limits(), cache, accounts, data));
         var channels = new ServerChannels(config, loop);
         var acceptor = new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory());
         var workers = new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory());
         try {
-            var channel = new ServerBootstrap()
-                .group(acceptor, workers)
+            var channel = new ServerBootstrap().group(acceptor, workers)
                 .channel(NioServerSocketChannel.class)
                 .childHandler(channels)
                 // Room for a few cache chunks in flight before the game thread holds back the rest.
@@ -73,7 +72,8 @@ public final class GameServer implements AutoCloseable {
                 .channel();
             loop.start();
             return new GameServer(acceptor, workers, loop, accounts, channel);
-        } catch (InterruptedException | RuntimeException e) {
+        }
+        catch (InterruptedException | RuntimeException e) {
             acceptor.shutdownGracefully();
             workers.shutdownGracefully();
             loop.close();
@@ -95,10 +95,13 @@ public final class GameServer implements AutoCloseable {
         if (closed.getAndSet(true)) {
             return;
         }
-        channel.close().syncUninterruptibly();
+        channel.close()
+            .syncUninterruptibly();
         loop.disconnectAll();
-        workers.shutdownGracefully(SHUTDOWN_QUIET_MILLIS, SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).syncUninterruptibly();
-        acceptor.shutdownGracefully(SHUTDOWN_QUIET_MILLIS, SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).syncUninterruptibly();
+        workers.shutdownGracefully(SHUTDOWN_QUIET_MILLIS, SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+            .syncUninterruptibly();
+        acceptor.shutdownGracefully(SHUTDOWN_QUIET_MILLIS, SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+            .syncUninterruptibly();
         loop.close();
         // After the game loop, so the saves it handed over are written before the database closes.
         accounts.close();

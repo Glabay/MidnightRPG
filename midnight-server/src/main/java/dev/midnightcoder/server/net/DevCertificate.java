@@ -51,7 +51,7 @@ public final class DevCertificate {
      * Writes the pair into the folder given as the first argument, unless one is already there. Any further arguments
      * are more names the certificate covers, such as the address friends connect to.
      */
-    public static void main(String[] args) throws GeneralSecurityException, IOException {
+    static void main(String[] args) throws GeneralSecurityException, IOException {
         if (args.length < 1) {
             throw new IllegalArgumentException("Usage: DevCertificate <folder> [host...]");
         }
@@ -61,10 +61,14 @@ public final class DevCertificate {
             log.info("A development certificate is already in {}; delete it to make a new one", folder);
             return;
         }
-        var hosts = List.of(args).subList(1, args.length);
+        var hosts = List.of(args)
+            .subList(1, args.length);
         write(folder, hosts);
-        log.info("Wrote a development certificate and key to {}, for localhost{}", folder,
-            hosts.isEmpty() ? "" : " and " + String.join(", ", hosts));
+        log.info(
+            "Wrote a development certificate and key to {}, for localhost{}", folder, hosts.isEmpty()
+                ? ""
+                : " and " + String.join(", ", hosts)
+        );
     }
 
     public static void write(Path folder) throws GeneralSecurityException, IOException {
@@ -78,14 +82,17 @@ public final class DevCertificate {
         var keys = generator.generateKeyPair();
         var name = new X500Name("CN=localhost");
         var now = Instant.now();
-        var builder = new JcaX509v3CertificateBuilder(name, BigInteger.valueOf(now.toEpochMilli()),
-            Date.from(now.minus(1, ChronoUnit.DAYS)), Date.from(now.plus(VALID_DAYS, ChronoUnit.DAYS)), name, keys.getPublic());
+        var builder = new JcaX509v3CertificateBuilder(
+            name, BigInteger.valueOf(now.toEpochMilli()), Date.from(now.minus(1, ChronoUnit.DAYS)),
+                                                      Date.from(now.plus(VALID_DAYS, ChronoUnit.DAYS)), name, keys.getPublic()
+        );
         builder.addExtension(Extension.subjectAlternativeName, false, new GeneralNames(names(hosts)));
         X509Certificate certificate;
         try {
             var signer = new JcaContentSignerBuilder("SHA256withECDSA").build(keys.getPrivate());
             certificate = new JcaX509CertificateConverter().getCertificate(builder.build(signer));
-        } catch (OperatorCreationException e) {
+        }
+        catch (OperatorCreationException e) {
             throw new GeneralSecurityException("Can't sign the development certificate", e);
         }
 
@@ -104,7 +111,11 @@ public final class DevCertificate {
         names.add(new GeneralName(GeneralName.iPAddress, "127.0.0.1"));
         for (var host : hosts) {
             var isAddress = IPAddress.isValid(host);
-            names.add(new GeneralName(isAddress ? GeneralName.iPAddress : GeneralName.dNSName, host));
+            names.add(new GeneralName(
+                isAddress
+                    ? GeneralName.iPAddress
+                    : GeneralName.dNSName, host
+            ));
         }
         return names.toArray(GeneralName[]::new);
     }

@@ -10,13 +10,7 @@ import dev.midnightcoder.shared.net.ServerPacket;
 import dev.midnightcoder.shared.shop.Shop;
 import dev.midnightcoder.shared.world.TilePoint;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.function.BiConsumer;
 
 /**
@@ -55,8 +49,10 @@ public final class WindowRules<K> {
     }
 
     /** An open window: the bank when {@code shop} is empty. */
-    private record Open(ServerNpc npc, Optional<Shop> shop) {
-    }
+    private record Open(
+        ServerNpc npc,
+        Optional<Shop> shop
+    ) {}
 
     private final NpcRules<K> npcs;
     private final ServerShops shops;
@@ -96,16 +92,16 @@ public final class WindowRules<K> {
 
     public void bankTransfer(K key, ClientPacket.BankTransfer transfer) {
         var viewer = viewers.get(key);
-        if (viewer == null || !viewer.isBankOpen() || transfer.amount() <= 0) {
+        if (viewer == null || ! viewer.isBankOpen() || transfer.amount() <= 0) {
             return;
         }
-        players.items(key).ifPresent(items -> {
-            switch (transfer.move()) {
-                case WITHDRAW -> withdraw(viewer, items, transfer);
-                case DEPOSIT -> deposit(viewer, items, backpackItem(items, transfer.slot(), transfer.itemId()),
-                    transfer.amount());
-            }
-        });
+        players.items(key)
+            .ifPresent(items -> {
+                switch (transfer.move()) {
+                    case WITHDRAW -> withdraw(viewer, items, transfer);
+                    case DEPOSIT -> deposit(viewer, items, backpackItem(items, transfer.slot(), transfer.itemId()), transfer.amount());
+                }
+            });
     }
 
     private static void withdraw(Viewer viewer, PlayerItems items, ClientPacket.BankTransfer transfer) {
@@ -122,7 +118,8 @@ public final class WindowRules<K> {
 
     private static void deposit(Viewer viewer, PlayerItems items, Optional<Item> item, int amount) {
         item.ifPresent(found -> {
-            var moved = items.bank().depositFrom(items.backpack(), found.getDefinition(), amount);
+            var moved = items.bank()
+                .depositFrom(items.backpack(), found.getDefinition(), amount);
             if (moved == 0) {
                 viewer.say(BANK_FULL);
             }
@@ -132,48 +129,60 @@ public final class WindowRules<K> {
     /** Puts every backpack stack in the bank, as far as it has room. */
     public void depositBackpack(K key) {
         var viewer = viewers.get(key);
-        if (viewer == null || !viewer.isBankOpen()) {
+        if (viewer == null || ! viewer.isBankOpen()) {
             return;
         }
-        players.items(key).ifPresent(items -> {
-            var full = false;
-            for (var item : items.backpack().getItems()) {
-                if (item != null && items.bank().depositFrom(items.backpack(), item.getDefinition(), Integer.MAX_VALUE) == 0) {
-                    full = true;
+        players.items(key)
+            .ifPresent(items -> {
+                var full = false;
+                for (var item : items.backpack()
+                    .getItems()) {
+                    if (item != null && items.bank()
+                                            .depositFrom(items.backpack(), item.getDefinition(), Integer.MAX_VALUE) == 0) {
+                        full = true;
+                    }
                 }
-            }
-            if (full) {
-                viewer.say(BANK_FULL);
-            }
-        });
+                if (full) {
+                    viewer.say(BANK_FULL);
+                }
+            });
     }
 
     public void shopTrade(K key, ClientPacket.ShopTrade trade) {
         var viewer = viewers.get(key);
-        var shop = viewer == null ? Optional.<Shop>empty() : viewer.shop();
+        var shop = viewer == null
+            ? Optional.<Shop>empty()
+            : viewer.shop();
         if (shop.isEmpty() || trade.amount() <= 0) {
             return;
         }
-        players.items(key).ifPresent(items -> {
-            var backpack = items.backpack();
-            var done = switch (trade.move()) {
-                case BUY -> stockLine(shop.get(), trade.slot(), trade.itemId())
-                    .map(slot -> shop.get().sellToPlayer(slot, trade.amount(), backpack));
-                case SELL -> backpackItem(items, trade.slot(), trade.itemId())
-                    .map(item -> shop.get().buyFromPlayer(item.getDefinition(), trade.amount(), backpack));
-            };
-            done.flatMap(Shop.Trade::problem).ifPresent(viewer::say);
-        });
+        players.items(key)
+            .ifPresent(items -> {
+                var backpack = items.backpack();
+                var done = switch (trade.move()) {
+                    case BUY -> stockLine(shop.get(), trade.slot(), trade.itemId()).map(slot -> shop.get()
+                        .sellToPlayer(slot, trade.amount(), backpack));
+                    case SELL -> backpackItem(items, trade.slot(), trade.itemId()).map(item -> shop.get()
+                        .buyFromPlayer(item.getDefinition(), trade.amount(), backpack));
+                };
+                done.flatMap(Shop.Trade::problem)
+                    .ifPresent(viewer::say);
+            });
     }
 
     private static Optional<Integer> stockLine(Shop shop, int slot, int itemId) {
         var stock = shop.getStock();
-        var matches = slot >= 0 && slot < stock.size() && stock.get(slot).getDefinition().getId() == itemId;
-        return matches ? Optional.of(slot) : Optional.empty();
+        var matches = slot >= 0 && slot < stock.size() && stock.get(slot)
+                                                              .getDefinition()
+                                                              .getId() == itemId;
+        return matches
+            ? Optional.of(slot)
+            : Optional.empty();
     }
 
     private static Optional<Item> backpackItem(PlayerItems items, int slot, int itemId) {
-        var slots = items.backpack().getItems();
+        var slots = items.backpack()
+            .getItems();
         if (slot < 0 || slot >= slots.length || slots[slot] == null || slots[slot].getId() != itemId) {
             return Optional.empty();
         }
@@ -184,13 +193,15 @@ public final class WindowRules<K> {
     public void tick() {
         shops.tick();
         viewers.forEach((key, viewer) -> {
-            var presence = players.presence(key).filter(Presence::isPlaced);
-            if (viewer.pending != null && presence.isPresent() && !presence.get().isWalking()) {
+            var presence = players.presence(key)
+                .filter(Presence::isPlaced);
+            if (viewer.pending != null && presence.isPresent() && ! presence.get()
+                .isWalking()) {
                 var option = viewer.pending;
                 viewer.pending = null;
                 open(key, viewer, presence.get(), option);
             }
-            if (viewer.open != null && !nearby(viewer.open.npc(), presence)) {
+            if (viewer.open != null && ! nearby(viewer.open.npc(), presence)) {
                 viewer.shut();
                 viewer.outbox.add(new ServerPacket.WindowClosed());
             }
@@ -198,16 +209,22 @@ public final class WindowRules<K> {
     }
 
     private void open(K key, Viewer viewer, Presence presence, ClientPacket.NpcOption option) {
-        var npc = npcs.alive(presence.region(), option.npcIndex()).filter(found -> hasAction(found, option.option()));
+        var npc = npcs.alive(presence.region(), option.npcIndex())
+            .filter(found -> hasAction(found, option.option()));
         if (npc.isEmpty()) {
             viewer.say(NOTHING_HAPPENS);
             return;
         }
-        if (squaredDistance(npc.get().tile(), presence.tile()) > REACH_SQUARED) {
+        if (squaredDistance(
+            npc.get()
+                .tile(), presence.tile()
+        ) > REACH_SQUARED) {
             viewer.say(TOO_FAR);
             return;
         }
-        switch (option.option().strip().toLowerCase(Locale.ROOT)) {
+        switch (option.option()
+            .strip()
+            .toLowerCase(Locale.ROOT)) {
             case "bank" -> openBank(key, npc.get());
             case "trade" -> openShop(key, npc.get());
             case "talk-to" -> players.talkTo(key, npc.get());
@@ -217,31 +234,42 @@ public final class WindowRules<K> {
 
     /** Shows the player their bank, kept by the banker; as a conversation with them ends. */
     public void openBank(K key, ServerNpc banker) {
-        viewer(key).show(new Open(banker, Optional.empty()),
-            new ServerPacket.WindowOpened(ServerPacket.WindowKind.BANK, banker.index(), "", false));
+        viewer(key).show(new Open(banker, Optional.empty()), new ServerPacket.WindowOpened(ServerPacket.WindowKind.BANK, banker.index(), "", false));
         players.bankOpened(key);
     }
 
     /** Shows the player the shopkeeper's shop, if they keep one; as a conversation with them ends. */
     public void openShop(K key, ServerNpc shopkeeper) {
         var viewer = viewer(key);
-        shops.forNpc(shopkeeper.npcId()).ifPresentOrElse(
-            shop -> viewer.show(new Open(shopkeeper, Optional.of(shop)), new ServerPacket.WindowOpened(
-                ServerPacket.WindowKind.SHOP, shopkeeper.index(), shop.getDefinition().getName(),
-                shop.getDefinition().isGeneralStore())),
-            () -> viewer.say(NOTHING_TO_TRADE));
+        shops.forNpc(shopkeeper.npcId())
+            .ifPresentOrElse(
+                shop -> viewer.show(
+                    new Open(shopkeeper, Optional.of(shop)), new ServerPacket.WindowOpened(
+                        ServerPacket.WindowKind.SHOP, shopkeeper.index(), shop.getDefinition()
+                        .getName(), shop.getDefinition()
+                            .isGeneralStore()
+                    )
+                ), () -> viewer.say(NOTHING_TO_TRADE)
+            );
     }
 
     private static boolean nearby(ServerNpc npc, Optional<Presence> presence) {
         return npc.isAlive() && presence.filter(found -> found.region() == npc.region())
-            .map(found -> Math.max(Math.abs(found.tile().x() - npc.tile().x()),
-                Math.abs(found.tile().y() - npc.tile().y())) <= STAY_DISTANCE)
+            .map(found -> Math.max(
+                Math.abs(found.tile()
+                             .x() - npc.tile()
+                             .x()), Math.abs(found.tile()
+                                                 .y() - npc.tile()
+                                                 .y())
+            ) <= STAY_DISTANCE)
             .orElse(false);
     }
 
     private static boolean hasAction(ServerNpc npc, String option) {
-        return Arrays.stream(npc.definition().getActions())
-            .anyMatch(action -> action != null && !action.isBlank() && action.strip().equalsIgnoreCase(option.strip()));
+        return Arrays.stream(npc.definition()
+                                 .getActions())
+            .anyMatch(action -> action != null && ! action.isBlank() && action.strip()
+                .equalsIgnoreCase(option.strip()));
     }
 
     private static int squaredDistance(TilePoint a, TilePoint b) {
@@ -255,14 +283,20 @@ public final class WindowRules<K> {
         viewers.forEach((key, viewer) -> {
             viewer.outbox.forEach(packet -> send.accept(key, packet));
             viewer.outbox.clear();
-            viewer.shop().ifPresent(shop -> {
-                var stock = shop.getStock().stream().map(line -> new ServerPacket.StockLine(
-                    line.getDefinition().getId(), line.getAmount(), line.getBaseAmount())).toList();
-                if (!stock.equals(viewer.stockSent)) {
-                    viewer.stockSent = stock;
-                    send.accept(key, new ServerPacket.ShopStock(stock));
-                }
-            });
+            viewer.shop()
+                .ifPresent(shop -> {
+                    var stock = shop.getStock()
+                        .stream()
+                        .map(line -> new ServerPacket.StockLine(
+                            line.getDefinition()
+                                .getId(), line.getAmount(), line.getBaseAmount()
+                        ))
+                        .toList();
+                    if (! stock.equals(viewer.stockSent)) {
+                        viewer.stockSent = stock;
+                        send.accept(key, new ServerPacket.ShopStock(stock));
+                    }
+                });
         });
     }
 
@@ -278,11 +312,14 @@ public final class WindowRules<K> {
         private final List<ServerPacket> outbox = new ArrayList<>();
 
         private boolean isBankOpen() {
-            return open != null && open.shop().isEmpty();
+            return open != null && open.shop()
+                .isEmpty();
         }
 
         private Optional<Shop> shop() {
-            return open == null ? Optional.empty() : open.shop();
+            return open == null
+                ? Optional.empty()
+                : open.shop();
         }
 
         private void show(Open window, ServerPacket.WindowOpened opened) {

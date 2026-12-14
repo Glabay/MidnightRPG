@@ -51,8 +51,7 @@ public final class SkillingRules<K> {
     private final SkillingContext<K> context;
     private final Map<K, Activity<K>> running = new HashMap<>();
 
-    public SkillingRules(SkillingDefinitions definitions, ItemDefinitions items, ObjectRules<K> objects,
-                         Players<K> players, Random random) {
+    public SkillingRules(SkillingDefinitions definitions, ItemDefinitions items, ObjectRules<K> objects, Players<K> players, Random random) {
         this.context = new SkillingContext<>(players, definitions, items, objects, random);
     }
 
@@ -60,72 +59,97 @@ public final class SkillingRules<K> {
     public void objectOption(K key, ClientPacket.ObjectOption option) {
         placed(key).ifPresent(presence -> {
             var region = presence.region();
-            if (!context.objects().objectAt(region, option.tile()).equals(Optional.of(option.objectId()))) {
+            if (! context.objects()
+                .objectAt(region, option.tile())
+                .equals(Optional.of(option.objectId()))) {
                 log.debug("{} chose object {} at {}, which isn't there", presence.username(), option.objectId(), option.tile());
                 return;
             }
-            if (option.option().equalsIgnoreCase(ADD_LOGS)) {
-                context.objects().fire(region, option.tile()).ifPresentOrElse(
-                    fire -> start(key, presence, new Feeding<>(key, context, region, option.tile(), fire)),
-                    () -> context.players().message(key, NOTHING_HAPPENS));
+            if (option.option()
+                .equalsIgnoreCase(ADD_LOGS)) {
+                context.objects()
+                    .fire(region, option.tile())
+                    .ifPresentOrElse(
+                        fire -> start(key, presence, new Feeding<>(key, context, region, option.tile(), fire)), () -> context.players()
+                            .message(key, NOTHING_HAPPENS)
+                    );
                 return;
             }
-            context.definitions().resource(option.objectId()).ifPresentOrElse(
-                resource -> start(key, presence, new Gathering<>(key, context, region, option.tile(), resource)),
-                () -> context.players().message(key, NOTHING_HAPPENS));
+            context.definitions()
+                .resource(option.objectId())
+                .ifPresentOrElse(
+                    resource -> start(key, presence, new Gathering<>(key, context, region, option.tile(), resource)), () -> context.players()
+                        .message(key, NOTHING_HAPPENS)
+                );
         });
     }
 
     /** Lights the logs in the backpack slot where the player stands. */
     public void light(K key, ClientPacket.Light light) {
         placed(key).ifPresent(presence -> {
-            var item = context.backpack(key).getItemFromSlot(light.slot());
+            var item = context.backpack(key)
+                .getItemFromSlot(light.slot());
             if (item == null || item.getId() != light.itemId()) {
                 log.debug("{} asked to light item {} in slot {}, which isn't there", presence.username(), light.itemId(), light.slot());
                 return;
             }
-            context.definitions().fireLog(light.itemId()).ifPresentOrElse(
-                logs -> start(key, presence, new Lighting<>(key, context, presence.region(), presence.tile(), logs)),
-                () -> context.players().message(key, NOTHING_HAPPENS));
+            context.definitions()
+                .fireLog(light.itemId())
+                .ifPresentOrElse(
+                    logs -> start(key, presence, new Lighting<>(key, context, presence.region(), presence.tile(), logs)), () -> context.players()
+                        .message(key, NOTHING_HAPPENS)
+                );
         });
     }
 
     /** Makes the recipe, at the object named if it is made at one. */
     public void make(K key, ClientPacket.Make make) {
-        placed(key).ifPresent(presence -> context.definitions().recipe(make.recipeId()).ifPresentOrElse(recipe -> {
-            var region = presence.region();
-            var station = make.station();
-            var atStation = recipe.getStationObjectId() >= 0;
-            if (atStation != station.isPresent() || station.isPresent()
-                && !context.objects().objectAt(region, station.get()).equals(Optional.of(recipe.getStationObjectId()))) {
-                log.debug("{} asked to make recipe {} away from where it's made", presence.username(), recipe.getId());
-                return;
-            }
-            start(key, presence, new Production<>(key, context, region, station.orElse(null), recipe));
-        }, () -> log.debug("{} asked to make recipe {}, which doesn't exist", presence.username(), make.recipeId())));
+        placed(key).ifPresent(presence -> context.definitions()
+            .recipe(make.recipeId())
+            .ifPresentOrElse(
+                recipe -> {
+                    var region = presence.region();
+                    var station = make.station();
+                    var atStation = recipe.getStationObjectId() >= 0;
+                    if (atStation != station.isPresent() || station.isPresent() && ! context.objects()
+                        .objectAt(region, station.get())
+                        .equals(Optional.of(recipe.getStationObjectId()))) {
+                        log.debug("{} asked to make recipe {} away from where it's made", presence.username(), recipe.getId());
+                        return;
+                    }
+                    start(key, presence, new Production<>(key, context, region, station.orElse(null), recipe));
+                }, () -> log.debug("{} asked to make recipe {}, which doesn't exist", presence.username(), make.recipeId())
+            ));
     }
 
     /** Ends whatever the player was doing, as when they walk off or start something else. */
     public void stop(K key) {
         if (running.remove(key) != null) {
-            context.players().presence(key).ifPresent(presence -> presence.showSkilling(ServerPacket.Skilling.NONE));
+            context.players()
+                .presence(key)
+                .ifPresent(presence -> presence.showSkilling(ServerPacket.Skilling.NONE));
         }
     }
 
     /** Moves every player's skilling on a tick. */
     public void tick() {
-        running.entrySet().removeIf(entry -> {
-            var presence = placed(entry.getKey());
-            if (presence.isEmpty()) {
-                return true;
-            }
-            if (!entry.getValue().tick(presence.get())) {
-                presence.get().showSkilling(ServerPacket.Skilling.NONE);
-                return true;
-            }
-            presence.get().showSkilling(entry.getValue().shown());
-            return false;
-        });
+        running.entrySet()
+            .removeIf(entry -> {
+                var presence = placed(entry.getKey());
+                if (presence.isEmpty()) {
+                    return true;
+                }
+                if (! entry.getValue()
+                    .tick(presence.get())) {
+                    presence.get()
+                        .showSkilling(ServerPacket.Skilling.NONE);
+                    return true;
+                }
+                presence.get()
+                    .showSkilling(entry.getValue()
+                                      .shown());
+                return false;
+            });
     }
 
     private void start(K key, Presence presence, Activity<K> activity) {
@@ -137,6 +161,8 @@ public final class SkillingRules<K> {
     }
 
     private Optional<Presence> placed(K key) {
-        return context.players().presence(key).filter(Presence::isPlaced);
+        return context.players()
+            .presence(key)
+            .filter(Presence::isPlaced);
     }
 }

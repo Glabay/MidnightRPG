@@ -5,12 +5,7 @@ import dev.midnightcoder.cache.model.DialogueFrameDefinition;
 import dev.midnightcoder.shared.net.ServerPacket;
 
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Every conversation in the cache, checked when the server starts so that a mistake in one shows then rather than
@@ -31,8 +26,11 @@ public final class ServerDialogues {
     private static final Set<String> FRAME_TYPES = Set.of("npc", "player", "end", "choice", "action", "message", "item");
 
     /** A conversation: the frame it starts on, and each of its frames by id. */
-    public record Dialogue(String id, String start, Map<String, DialogueFrameDefinition> frames) {
-    }
+    public record Dialogue(
+        String id,
+        String start,
+        Map<String, DialogueFrameDefinition> frames
+    ) {}
 
     private final Map<String, Dialogue> dialogues = new HashMap<>();
 
@@ -44,8 +42,7 @@ public final class ServerDialogues {
                 check(definition.getDialogueId(), frame);
                 frames.put(frame.getId(), frame);
             }
-            dialogues.put(definition.getDialogueId(),
-                new Dialogue(definition.getDialogueId(), definition.getStartFrameId(), Map.copyOf(frames)));
+            dialogues.put(definition.getDialogueId(), new Dialogue(definition.getDialogueId(), definition.getStartFrameId(), Map.copyOf(frames)));
         }
     }
 
@@ -59,18 +56,20 @@ public final class ServerDialogues {
 
     private static void check(String dialogueId, DialogueFrameDefinition frame) {
         var type = type(frame);
-        if (!FRAME_TYPES.contains(type)) {
+        if (! FRAME_TYPES.contains(type)) {
             throw problem(dialogueId, frame, "has unknown type '%s'".formatted(frame.getType()));
         }
-        if (type.equals("action") && !ACTIONS.contains(action(frame))) {
+        if (type.equals("action") && ! ACTIONS.contains(action(frame))) {
             throw problem(dialogueId, frame, "names unknown action '%s'; known actions: %s".formatted(frame.getText(), ACTIONS));
         }
-        if (!fits(frame.getSpeaker(), ServerPacket.DialogueShown.MAX_SPEAKER_BYTES)
-            || !fits(frame.getText(), ServerPacket.DialogueShown.MAX_TEXT_BYTES)) {
+        if (! fits(frame.getSpeaker(), ServerPacket.DialogueShown.MAX_SPEAKER_BYTES) ||
+            ! fits(frame.getText(), ServerPacket.DialogueShown.MAX_TEXT_BYTES)) {
             throw problem(dialogueId, frame, "has a speaker or text too long to send");
         }
-        if (frame.getChoices().size() > ServerPacket.DialogueShown.MAX_CHOICES
-            || frame.getChoices().stream().anyMatch(choice -> !fits(choice.getText(), ServerPacket.DialogueShown.MAX_CHOICE_BYTES))) {
+        if (frame.getChoices()
+                .size() > ServerPacket.DialogueShown.MAX_CHOICES || frame.getChoices()
+                .stream()
+                .anyMatch(choice -> ! fits(choice.getText(), ServerPacket.DialogueShown.MAX_CHOICE_BYTES))) {
             throw problem(dialogueId, frame, "has too many choices, or one too long to send");
         }
     }
@@ -85,10 +84,17 @@ public final class ServerDialogues {
     }
 
     static String type(DialogueFrameDefinition frame) {
-        return frame.getType() == null ? "" : frame.getType().strip().toLowerCase(Locale.ROOT);
+        return frame.getType() == null
+            ? ""
+            : frame.getType()
+                .strip()
+                .toLowerCase(Locale.ROOT);
     }
 
     static String action(DialogueFrameDefinition frame) {
-        return frame.getText() == null ? "" : frame.getText().strip();
+        return frame.getText() == null
+            ? ""
+            : frame.getText()
+                .strip();
     }
 }

@@ -50,30 +50,37 @@ final class Gathering<K> extends Activity<K> {
 
     @Override
     protected boolean canContinue(Presence presence) {
-        return presence.region() == region && SkillingContext.near(presence.tile(), tile)
-            && context.objects().objectAt(region, tile).equals(Optional.of(objectId));
+        return presence.region() == region && SkillingContext.near(presence.tile(), tile) && context.objects()
+            .objectAt(region, tile)
+            .equals(Optional.of(objectId));
     }
 
     @Override
     protected boolean performCycle(Presence presence) {
-        if (!hasToolAndRoom()) {
+        if (! hasToolAndRoom()) {
             return false;
         }
         var tool = tool().orElseThrow();
         var chance = SkillChecks.successChance(context.level(key, skill), tool.getPower(), resource.getLevelRequired());
-        if (context.random().nextDouble() >= chance) {
+        if (context.random()
+                .nextDouble() >= chance) {
             return true;
         }
         var product = context.item(resource.getProductItemId(), 1);
         if (product.isEmpty()) {
             return false;
         }
-        context.backpack(key).add(product.get());
-        context.players().addExperience(key, skill, resource.getExperience());
+        context.backpack(key)
+            .add(product.get());
+        context.players()
+            .addExperience(key, skill, resource.getExperience());
         message("You get some %s.".formatted(context.itemName(resource.getProductItemId())));
-        context.players().done(key, new ServerPacket.SkillDone(ServerPacket.SkillDoneKind.GATHERED, resource.getProductItemId()));
-        if (context.random().nextInt(100) < resource.getDepletionChance()) {
-            context.objects().deplete(region, tile, resource.getDepletedObjectId(), resource.getRespawnTicks());
+        context.players()
+            .done(key, new ServerPacket.SkillDone(ServerPacket.SkillDoneKind.GATHERED, resource.getProductItemId()));
+        if (context.random()
+                .nextInt(100) < resource.getDepletionChance()) {
+            context.objects()
+                .deplete(region, tile, resource.getDepletedObjectId(), resource.getRespawnTicks());
             return false;
         }
         return true;
@@ -81,11 +88,13 @@ final class Gathering<K> extends Activity<K> {
 
     private boolean hasToolAndRoom() {
         if (tool().isEmpty()) {
-            message("You need a %s tool you have the level to use.".formatted(skill.getDisplayName().toLowerCase()));
+            message("You need a %s tool you have the level to use.".formatted(skill.getDisplayName()
+                                                                                  .toLowerCase()));
             return false;
         }
         var product = context.item(resource.getProductItemId(), 1);
-        if (product.isEmpty() || !context.backpack(key).hasRoomFor(product.get())) {
+        if (product.isEmpty() || ! context.backpack(key)
+            .hasRoomFor(product.get())) {
             message("Your backpack is too full to hold any more.");
             return false;
         }
@@ -103,6 +112,7 @@ final class Gathering<K> extends Activity<K> {
 
     @Override
     protected int iconItemId() {
-        return tool().map(SkillToolDefinition::getItemId).orElse(ServerPacket.Skilling.NO_ICON);
+        return tool().map(SkillToolDefinition::getItemId)
+            .orElse(ServerPacket.Skilling.NO_ICON);
     }
 }

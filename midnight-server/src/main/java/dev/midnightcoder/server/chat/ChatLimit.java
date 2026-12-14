@@ -24,7 +24,9 @@ final class ChatLimit {
         if (started && nowNanos - (due - (BURST - 1) * INTERVAL_NANOS) < 0) {
             return false;
         }
-        due = (started && due - nowNanos > 0 ? due : nowNanos) + INTERVAL_NANOS;
+        due = (started && due - nowNanos > 0
+            ? due
+            : nowNanos) + INTERVAL_NANOS;
         started = true;
         return true;
     }

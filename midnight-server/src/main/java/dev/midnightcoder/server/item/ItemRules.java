@@ -13,18 +13,7 @@ import dev.midnightcoder.shared.world.TilePoint;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.EnumMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.OptionalInt;
-import java.util.Random;
-import java.util.Set;
+import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.ToIntFunction;
@@ -51,12 +40,13 @@ public final class ItemRules<K> {
     /** The game picks up from a tile or two away, as far as it lets the player click from. */
     static final String NOTHING_HAPPENS = "Nothing interesting happens.";
     private static final int REACH_SQUARED = 2 * 2;
-    private static final List<ContainerKind> CONTAINERS = List.of(ContainerKind.BACKPACK, ContainerKind.EQUIPMENT,
-        ContainerKind.BANK);
+    private static final List<ContainerKind> CONTAINERS = List.of(ContainerKind.BACKPACK, ContainerKind.EQUIPMENT, ContainerKind.BANK);
 
     /** A player's items and the account they belong to. */
-    public record Owned(long accountId, PlayerItems items) {
-    }
+    public record Owned(
+        long accountId,
+        PlayerItems items
+    ) {}
 
     private final ItemDefinitions definitions;
     private final NpcLoot loot;
@@ -73,34 +63,41 @@ public final class ItemRules<K> {
 
     /** Gives a player who just logged in their stored items, or the starter pack for a new character. */
     public PlayerItems enter(K key, long accountId, boolean newAccount, List<StoredItem> stored) {
-        var items = newAccount ? PlayerItems.starter(definitions) : PlayerItems.restore(definitions, stored);
+        var items = newAccount
+            ? PlayerItems.starter(definitions)
+            : PlayerItems.restore(definitions, stored);
         players.put(key, new Holder(accountId, items));
         return items;
     }
 
     public Optional<Owned> owned(K key) {
-        return Optional.ofNullable(players.get(key)).map(Holder::owned);
+        return Optional.ofNullable(players.get(key))
+            .map(Holder::owned);
     }
 
     /** @return the items of a player who is leaving, to be kept */
     public Optional<Owned> leave(K key) {
-        return Optional.ofNullable(players.remove(key)).map(Holder::owned);
+        return Optional.ofNullable(players.remove(key))
+            .map(Holder::owned);
     }
 
     /** Drops a whole backpack stack where the server has the player, for them alone to see at first. */
     public void drop(K key, Presence presence, ClientPacket.DropItem drop) {
         var holder = players.get(key);
-        if (holder == null || !presence.isPlaced()) {
+        if (holder == null || ! presence.isPlaced()) {
             return;
         }
         var backpack = holder.items.backpack();
         var item = holding(backpack.getItems(), drop.slot(), drop.itemId());
-        if (item == null || !hasAction(item, "drop")) {
+        if (item == null || ! hasAction(item, "drop")) {
             holder.resync(ContainerKind.BACKPACK);
             return;
         }
         backpack.removeFromSlot(drop.slot());
-        ground.add(presence.region().id(), presence.tile(), item.getId(), item.getQuantity(), holder.accountId);
+        ground.add(
+            presence.region()
+                .id(), presence.tile(), item.getId(), item.getQuantity(), holder.accountId
+        );
     }
 
     /** Picks the ground item up once the player has stopped walking, if it is then within reach. */
@@ -123,7 +120,8 @@ public final class ItemRules<K> {
             holder.resync(ContainerKind.BACKPACK);
             return;
         }
-        if (item.getEquipmentSlot().isEmpty()) {
+        if (item.getEquipmentSlot()
+            .isEmpty()) {
             holder.messages.add(CANT_EQUIP);
             return;
         }
@@ -134,7 +132,9 @@ public final class ItemRules<K> {
         }
         backpack.removeFromSlot(equip.slot());
         // The slot just freed always has room for whatever was swapped out.
-        holder.items.equipment().equip(item).ifPresent(backpack::add);
+        holder.items.equipment()
+            .equip(item)
+            .ifPresent(backpack::add);
     }
 
     /**
@@ -161,8 +161,14 @@ public final class ItemRules<K> {
         if (item.decrease(1) <= 0) {
             backpack.removeFromSlot(consume.slot());
         }
-        var verb = Arrays.stream(definition.getBackpackActions()).anyMatch("Drink"::equalsIgnoreCase) ? "drink" : "eat";
-        holder.messages.add("You %s the %s.".formatted(verb, definition.getName().toLowerCase(Locale.ROOT)));
+        var verb = Arrays.stream(definition.getBackpackActions())
+            .anyMatch("Drink"::equalsIgnoreCase)
+            ? "drink"
+            : "eat";
+        holder.messages.add("You %s the %s.".formatted(
+            verb, definition.getName()
+                .toLowerCase(Locale.ROOT)
+        ));
         return OptionalInt.of(definition.getHealAmount());
     }
 
@@ -177,11 +183,13 @@ public final class ItemRules<K> {
             holder.resync(ContainerKind.EQUIPMENT);
             return;
         }
-        if (!holder.items.backpack().hasRoomFor(item)) {
+        if (! holder.items.backpack()
+            .hasRoomFor(item)) {
             holder.messages.add(NO_ROOM_TO_REMOVE);
             return;
         }
-        equipment.unequip(unequip.slot()).ifPresent(holder.items.backpack()::add);
+        equipment.unequip(unequip.slot())
+            .ifPresent(holder.items.backpack()::add);
     }
 
     /** Applies what the game's own rules took and gave, if it holds up; otherwise nothing changes. */
@@ -192,7 +200,7 @@ public final class ItemRules<K> {
         }
         holder.ack = claim.seq();
         var before = holder.items.stored();
-        if (!ItemClaims.apply(holder.items, definitions, claim)) {
+        if (! ItemClaims.apply(holder.items, definitions, claim)) {
             log.debug("Turned down a claim for account {}: {}", holder.accountId, claim);
             holder.items = PlayerItems.restore(definitions, before);
             holder.resync(claim.container());
@@ -207,9 +215,11 @@ public final class ItemRules<K> {
         }
         var landing = region.nearestWalkable(tile);
         for (var drop : loot.roll(npcId, random)) {
-            if (definitions.definition(drop.itemId()).isPresent()) {
+            if (definitions.definition(drop.itemId())
+                .isPresent()) {
                 ground.add(region.id(), landing, drop.itemId(), drop.amount(), holder.accountId);
-            } else {
+            }
+            else {
                 log.warn("NPC {} dropped item {}, which isn't in the cache", npcId, drop.itemId());
             }
         }
@@ -221,7 +231,8 @@ public final class ItemRules<K> {
         ground.tick();
         players.forEach((key, holder) -> {
             if (holder.pendingTake != null) {
-                presences.apply(key).filter(presence -> presence.isPlaced() && !presence.isWalking())
+                presences.apply(key)
+                    .filter(presence -> presence.isPlaced() && ! presence.isWalking())
                     .ifPresent(presence -> pickUp(holder, presence));
             }
         });
@@ -230,7 +241,10 @@ public final class ItemRules<K> {
     private void pickUp(Holder holder, Presence presence) {
         var uid = holder.pendingTake;
         holder.pendingTake = null;
-        var found = ground.visible(uid, presence.region().id(), holder.accountId);
+        var found = ground.visible(
+            uid, presence.region()
+                .id(), holder.accountId
+        );
         if (found.isEmpty()) {
             return;
         }
@@ -241,7 +255,8 @@ public final class ItemRules<K> {
         }
         var stack = definitions.stack(pile.itemId(), pile.amount());
         var backpack = holder.items.backpack();
-        if (stack.isEmpty() || backpack.roomFor(stack.get().getDefinition()) < pile.amount()) {
+        if (stack.isEmpty() || backpack.roomFor(stack.get()
+                                                    .getDefinition()) < pile.amount()) {
             holder.messages.add(NO_ROOM_TO_TAKE);
             return;
         }
@@ -252,17 +267,31 @@ public final class ItemRules<K> {
     /** Tells each player what changed in their containers, the ground items around them and anything to read. */
     public void sync(Function<K, Optional<Presence>> presences, BiConsumer<K, ServerPacket> send) {
         players.forEach((key, holder) -> {
-            var updates = CONTAINERS.stream().flatMap(kind -> holder.changes(kind).stream()).toList();
+            var updates = CONTAINERS.stream()
+                .flatMap(kind -> holder.changes(kind)
+                    .stream())
+                .toList();
             updates.forEach(update -> send.accept(key, update));
             if (updates.isEmpty() && holder.ack != holder.ackSent) {
                 // A claim that changed nothing still has to be answered, so the game stops waiting on it.
-                send.accept(key, new ServerPacket.ContainerUpdate(holder.ack, ContainerKind.BACKPACK,
-                    holder.items.backpack().getCapacity(), List.of()));
+                send.accept(
+                    key,
+                    new ServerPacket.ContainerUpdate(
+                        holder.ack, ContainerKind.BACKPACK, holder.items.backpack()
+                        .getCapacity(), List.of()
+                    )
+                );
             }
             holder.ackSent = holder.ack;
-            presences.apply(key).filter(Presence::isPlaced)
-                .flatMap(presence -> holder.groundChanges(ground.visibleIn(presence.region().id(), holder.accountId),
-                    presence.region().id()))
+            presences.apply(key)
+                .filter(Presence::isPlaced)
+                .flatMap(presence -> holder.groundChanges(
+                    ground.visibleIn(
+                        presence.region()
+                            .id(), holder.accountId
+                    ), presence.region()
+                        .id()
+                ))
                 .ifPresent(update -> send.accept(key, update));
             holder.messages.forEach(text -> send.accept(key, new ServerPacket.GameMessage(text)));
             holder.messages.clear();
@@ -277,8 +306,11 @@ public final class ItemRules<K> {
     }
 
     private static boolean hasAction(Item item, String action) {
-        return Arrays.stream(item.getDefinition().getBackpackActions())
-            .anyMatch(option -> option != null && option.strip().toLowerCase(Locale.ROOT).equals(action));
+        return Arrays.stream(item.getDefinition()
+                                 .getBackpackActions())
+            .anyMatch(option -> option != null && option.strip()
+                .toLowerCase(Locale.ROOT)
+                .equals(action));
     }
 
     private static int squaredDistance(TilePoint a, TilePoint b) {
@@ -294,7 +326,7 @@ public final class ItemRules<K> {
         private final Map<ContainerKind, List<SlotContents>> sent = new EnumMap<>(ContainerKind.class);
         private final List<String> messages = new ArrayList<>();
         private Set<Integer> shown = Set.of();
-        private int shownRegion = -1;
+        private int shownRegion = - 1;
         private Integer pendingTake;
         private int ack;
         private int ackSent;
@@ -320,7 +352,7 @@ public final class ItemRules<K> {
                 return Optional.of(new ServerPacket.ContainerUpdate(ack, kind, current.size(), current));
             }
             var changed = current.stream()
-                .filter(slot -> slot.slot() >= before.size() || !slot.equals(before.get(slot.slot())))
+                .filter(slot -> slot.slot() >= before.size() || ! slot.equals(before.get(slot.slot())))
                 .toList();
             if (changed.isEmpty() && current.size() == before.size()) {
                 return Optional.empty();
@@ -330,19 +362,24 @@ public final class ItemRules<K> {
 
         private Optional<ServerPacket.GroundItemUpdate> groundChanges(List<GroundItems.Pile> visible, int regionId) {
             var moved = regionId != shownRegion;
-            var before = moved ? Set.<Integer>of() : shown;
+            var before = moved
+                ? Set.<Integer>of()
+                : shown;
             var uids = new HashSet<Integer>();
             var added = new ArrayList<ServerPacket.GroundStack>();
             for (var pile : visible) {
                 uids.add(pile.uid());
-                if (!before.contains(pile.uid())) {
+                if (! before.contains(pile.uid())) {
                     added.add(pile.asStack());
                 }
             }
-            var hidden = before.stream().filter(uid -> !uids.contains(uid)).sorted().toList();
+            var hidden = before.stream()
+                .filter(uid -> ! uids.contains(uid))
+                .sorted()
+                .toList();
             shown = uids;
             shownRegion = regionId;
-            if (!moved && added.isEmpty() && hidden.isEmpty()) {
+            if (! moved && added.isEmpty() && hidden.isEmpty()) {
                 return Optional.empty();
             }
             return Optional.of(new ServerPacket.GroundItemUpdate(regionId, added, hidden));

@@ -11,12 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
-import java.util.TreeSet;
+import java.util.*;
 
 /**
  * The cache as clients should have it: the manifest of every table but the server's own, and each of those tables
@@ -38,18 +33,26 @@ public final class ServerCache {
     }
 
     public static ServerCache load(Path file) throws IOException, SQLException {
-        if (!Files.isRegularFile(file)) {
+        if (! Files.isRegularFile(file)) {
             throw new NoSuchFileException(file.toString(), null, "The server's cache isn't there");
         }
         var config = new SQLiteConfig();
         config.setReadOnly(true);
         try (var connection = config.createConnection("jdbc:sqlite:" + file.toAbsolutePath())) {
-            var manifest = CacheManifest.compute(connection).without(CacheTables.SERVER_ONLY);
+            var manifest = CacheManifest.compute(connection)
+                .without(CacheTables.SERVER_ONLY);
             var checksums = new TreeMap<String, TableChecksum>();
             var encoded = new HashMap<String, byte[]>();
-            for (var entry : manifest.tables().entrySet()) {
+            for (var entry : manifest.tables()
+                .entrySet()) {
                 var table = entry.getKey();
-                checksums.put(table, new TableChecksum(table, entry.getValue().crc(), entry.getValue().rows()));
+                checksums.put(
+                    table, new TableChecksum(
+                        table, entry.getValue()
+                        .crc(), entry.getValue()
+                            .rows()
+                    )
+                );
                 encoded.put(table, CacheTableCodec.encode(connection, table));
             }
             return new ServerCache(checksums, encoded);
@@ -61,7 +64,7 @@ public final class ServerCache {
         var theirs = byName(client);
         var replace = new TreeSet<String>();
         checksums.forEach((table, checksum) -> {
-            if (!checksum.equals(theirs.get(table))) {
+            if (! checksum.equals(theirs.get(table))) {
                 replace.add(table);
             }
         });
@@ -91,7 +94,7 @@ public final class ServerCache {
     private static Map<String, TableChecksum> byName(List<TableChecksum> tables) {
         var named = new TreeMap<String, TableChecksum>();
         tables.stream()
-            .filter(table -> !CacheTables.SERVER_ONLY.contains(table.table()))
+            .filter(table -> ! CacheTables.SERVER_ONLY.contains(table.table()))
             .forEach(table -> named.put(table.table(), table));
         return named;
     }
@@ -100,7 +103,10 @@ public final class ServerCache {
      * @param replace the tables to send whole
      * @param drop    the tables the client has that the server doesn't
      */
-    public record Plan(List<String> replace, List<String> drop) {
+    public record Plan(
+        List<String> replace,
+        List<String> drop
+    ) {
 
         public boolean isEmpty() {
             return replace.isEmpty() && drop.isEmpty();

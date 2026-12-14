@@ -24,14 +24,11 @@ public final class MapColors {
 
     /** What a colour stands for. */
     public sealed interface Kind {
-        record OpenGround() implements Kind {
-        }
+        record OpenGround() implements Kind {}
 
-        record BlockedGround() implements Kind {
-        }
+        record BlockedGround() implements Kind {}
 
-        record Object(int objectId) implements Kind {
-        }
+        record Object(int objectId) implements Kind {}
     }
 
     private static final int OPAQUE = 0xFF000000;
@@ -45,13 +42,18 @@ public final class MapColors {
     /** Reads what every tile's colour stands for from the cache's tiles table. */
     static MapColors read(Connection connection) throws SQLException {
         var kinds = new HashMap<Integer, Kind>();
-        try (var statement = connection.createStatement();
-             var row = statement.executeQuery("SELECT color_hex, layer, walkable, object_id FROM tiles")) {
+        try (
+            var statement = connection.createStatement(); var row = statement.executeQuery("SELECT color_hex, layer, walkable, object_id FROM tiles")
+        ) {
             while (row.next()) {
-                var argb = OPAQUE | HexFormat.fromHexDigits(row.getString("color_hex").strip().substring(1));
+                var argb = OPAQUE | HexFormat.fromHexDigits(row.getString("color_hex")
+                                                                .strip()
+                                                                .substring(1));
                 Kind kind = switch (row.getString("layer")) {
                     case "OBJECT" -> new Kind.Object(row.getInt("object_id"));
-                    default -> row.getInt("walkable") == 1 ? new Kind.OpenGround() : new Kind.BlockedGround();
+                    default -> row.getInt("walkable") == 1
+                        ? new Kind.OpenGround()
+                        : new Kind.BlockedGround();
                 };
                 kinds.put(argb, kind);
             }

@@ -15,15 +15,7 @@ import dev.midnightcoder.shared.net.ServerPacket;
 import dev.midnightcoder.shared.skill.SkillType;
 import dev.midnightcoder.shared.world.TilePoint;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.OptionalInt;
-import java.util.Random;
+import java.util.*;
 import java.util.function.BiConsumer;
 
 /**
@@ -76,8 +68,10 @@ public final class CombatRules<K> {
     }
 
     /** A hit or projectile to show those in the region, with players named by their number on the server. */
-    private record Shown(ServerRegion region, ServerPacket packet) {
-    }
+    private record Shown(
+        ServerRegion region,
+        ServerPacket packet
+    ) {}
 
     /** An NPC's side of a fight: whom it fights and when it may next attack. */
     private static final class NpcFight<K> {
@@ -111,7 +105,8 @@ public final class CombatRules<K> {
         var max = maxHealth(key);
         var fighter = new Fighter(Math.clamp(health.orElse(max), 1, max));
         fighters.put(key, fighter);
-        players.presence(key).ifPresent(presence -> presence.showHealth(fighter.health, max));
+        players.presence(key)
+            .ifPresent(presence -> presence.showHealth(fighter.health, max));
     }
 
     /**
@@ -120,26 +115,34 @@ public final class CombatRules<K> {
      */
     public int secondsInCombat(K key) {
         var fighter = fighters.get(key);
-        return fighter == null ? 0 : (fighter.combatTicks * TICK_MILLIS + 999) / 1000;
+        return fighter == null
+            ? 0
+            : (fighter.combatTicks * TICK_MILLIS + 999) / 1000;
     }
 
     /** @return the player's health now, if they are in the game */
     public OptionalInt health(K key) {
         var fighter = fighters.get(key);
-        return fighter == null ? OptionalInt.empty() : OptionalInt.of(fighter.health);
+        return fighter == null
+            ? OptionalInt.empty()
+            : OptionalInt.of(fighter.health);
     }
 
     /** @return the health of a player who is leaving, to be kept */
     public OptionalInt leave(K key) {
-        fights.values().removeIf(fight -> fight.target.equals(key));
+        fights.values()
+            .removeIf(fight -> fight.target.equals(key));
         var fighter = fighters.remove(key);
-        return fighter == null ? OptionalInt.empty() : OptionalInt.of(fighter.health);
+        return fighter == null
+            ? OptionalInt.empty()
+            : OptionalInt.of(fighter.health);
     }
 
     /** Sets the player on the NPC, if it is there to be fought in their region. */
     public void attack(K key, ClientPacket.Attack attack) {
         var fighter = fighters.get(key);
-        players.presence(key).filter(Presence::isPlaced)
+        players.presence(key)
+            .filter(Presence::isPlaced)
             .flatMap(presence -> npcs.alive(presence.region(), attack.npcIndex()))
             .ifPresent(npc -> {
                 if (fighter != null) {
@@ -163,8 +166,10 @@ public final class CombatRules<K> {
         }
         if (autocast.spellId() == ClientPacket.Autocast.NO_SPELL) {
             fighter.spell = null;
-        } else {
-            definitions.spell(autocast.spellId()).ifPresent(spell -> fighter.spell = spell);
+        }
+        else {
+            definitions.spell(autocast.spellId())
+                .ifPresent(spell -> fighter.spell = spell);
         }
     }
 
@@ -173,14 +178,17 @@ public final class CombatRules<K> {
         shown.clear();
         fighters.forEach(this::tickPlayer);
         var dead = new HashSet<K>();
-        fights.entrySet().removeIf(entry -> {
-            var going = tickNpc(entry.getKey(), entry.getValue(), dead);
-            if (!going) {
-                entry.getKey().setFighting(false);
-            }
-            return !going;
-        });
-        fights.entrySet().removeIf(entry -> dead.contains(entry.getValue().target) && endFight(entry.getKey()));
+        fights.entrySet()
+            .removeIf(entry -> {
+                var going = tickNpc(entry.getKey(), entry.getValue(), dead);
+                if (! going) {
+                    entry.getKey()
+                        .setFighting(false);
+                }
+                return ! going;
+            });
+        fights.entrySet()
+            .removeIf(entry -> dead.contains(entry.getValue().target) && endFight(entry.getKey()));
     }
 
     private static boolean endFight(ServerNpc npc) {
@@ -196,15 +204,18 @@ public final class CombatRules<K> {
             fighter.combatTicks--;
         }
         var target = fighter.target;
-        var presence = players.presence(key).filter(Presence::isPlaced).orElse(null);
+        var presence = players.presence(key)
+            .filter(Presence::isPlaced)
+            .orElse(null);
         if (target == null || presence == null) {
             return;
         }
-        if (!target.isAlive() || target.region() != presence.region()) {
+        if (! target.isAlive() || target.region() != presence.region()) {
             fighter.target = null;
             return;
         }
-        if (fighter.delay > 0 || presence.tile().chebyshevDistance(target.tile()) > reach(key, fighter)) {
+        if (fighter.delay > 0 || presence.tile()
+                                     .chebyshevDistance(target.tile()) > reach(key, fighter)) {
             return;
         }
         switch (type(key, fighter)) {
@@ -217,26 +228,35 @@ public final class CombatRules<K> {
 
     private void melee(K key, Presence presence, Fighter fighter, ServerNpc target) {
         var style = fighter.melee;
-        var maxHit = maxHit(players.level(key, SkillType.STRENGTH), style.getStrengthBoost(), players.bonuses(key).melee());
+        var maxHit = maxHit(
+            players.level(key, SkillType.STRENGTH), style.getStrengthBoost(), players.bonuses(key)
+                .melee()
+        );
         var damage = roll(key, target, CombatType.MELEE, SkillType.ATTACK, style.getAttackBoost(), maxHit);
         styleExperience(key, style, damage);
         hitNpc(key, presence, target, damage);
     }
 
     private void ranged(K key, Presence presence, Fighter fighter, ServerNpc target) {
-        var weapon = definitions.weapon(players.worn(key, EquipmentSlot.WEAPON)).orElseThrow();
+        var weapon = definitions.weapon(players.worn(key, EquipmentSlot.WEAPON))
+            .orElseThrow();
         var ammo = definitions.ammunition(players.worn(key, EquipmentSlot.QUIVER));
-        if (weapon.isRequiresAmmo() && (ammo.isEmpty() || !players.useAmmunition(key))) {
+        if (weapon.isRequiresAmmo() && (ammo.isEmpty() || ! players.useAmmunition(key))) {
             players.message(key, NO_AMMUNITION);
             fighter.target = null;
             return;
         }
         var style = fighter.ranged;
-        var maxHit = maxHit(players.level(key, SkillType.RANGED), style.getStrengthBoost(),
-            ammo.map(definition -> definition.getRangedStrength()).orElse(0));
+        var maxHit = maxHit(
+            players.level(key, SkillType.RANGED), style.getStrengthBoost(), ammo.map(definition -> definition.getRangedStrength())
+                .orElse(0)
+        );
         var damage = roll(key, target, CombatType.RANGED, SkillType.RANGED, style.getAttackBoost(), maxHit);
         styleExperience(key, style, damage);
-        launch(presence, target, ammo.map(definition -> definition.getProjectileTextureId()).orElse(-1));
+        launch(
+            presence, target, ammo.map(definition -> definition.getProjectileTextureId())
+                .orElse(- 1)
+        );
         hitNpc(key, presence, target, damage);
     }
 
@@ -247,7 +267,7 @@ public final class CombatRules<K> {
             fighter.target = null;
             return;
         }
-        if (!players.useRunes(key, spell.parseRuneCosts())) {
+        if (! players.useRunes(key, spell.parseRuneCosts())) {
             players.message(key, "You do not have enough runes to cast %s.".formatted(spell.getName()));
             fighter.target = null;
             return;
@@ -260,9 +280,18 @@ public final class CombatRules<K> {
     }
 
     private int roll(K key, ServerNpc target, CombatType type, SkillType skill, int boost, int maxHit) {
-        var attack = CombatFormulas.roll(CombatFormulas.effectiveLevel(players.level(key, skill), boost),
-            players.bonuses(key).attackBonus(type));
-        var defence = CombatFormulas.roll(CombatFormulas.effectiveLevel(Math.max(1, target.definition().getDefence()), 0), 0);
+        var attack = CombatFormulas.roll(
+            CombatFormulas.effectiveLevel(players.level(key, skill), boost), players.bonuses(key)
+                .attackBonus(type)
+        );
+        var defence = CombatFormulas.roll(
+            CombatFormulas.effectiveLevel(
+                Math.max(
+                    1, target.definition()
+                        .getDefence()
+                ), 0
+            ), 0
+        );
         return CombatFormulas.rollDamage(random, CombatFormulas.hitChance(attack, defence), maxHit);
     }
 
@@ -288,14 +317,14 @@ public final class CombatRules<K> {
         target.hit(damage);
         fighters.get(key).combatTicks = COMBAT_TICKS;
         shown.add(new Shown(target.region(), new ServerPacket.HitShown(npc(target), damage)));
-        if (!target.isAlive()) {
+        if (! target.isAlive()) {
             killers.put(target, key);
             fights.remove(target);
             fighters.get(key).target = null;
             return;
         }
         var fight = fights.get(target);
-        if (fight == null || !fighters.containsKey(fight.target)) {
+        if (fight == null || ! fighters.containsKey(fight.target)) {
             fights.put(target, new NpcFight<>(key, npcAttackTicks(target)));
             target.setFighting(true);
         }
@@ -304,16 +333,18 @@ public final class CombatRules<K> {
     /** @return whether the fight goes on; a player who died there is added to the dead */
     private boolean tickNpc(ServerNpc npc, NpcFight<K> fight, HashSet<K> dead) {
         var fighter = fighters.get(fight.target);
-        var presence = players.presence(fight.target).filter(Presence::isPlaced).orElse(null);
-        if (!npc.isAlive() || fighter == null || presence == null || presence.region() != npc.region()
-            || dead.contains(fight.target)) {
+        var presence = players.presence(fight.target)
+            .filter(Presence::isPlaced)
+            .orElse(null);
+        if (! npc.isAlive() || fighter == null || presence == null || presence.region() != npc.region() || dead.contains(fight.target)) {
             return false;
         }
         if (fight.delay > 0) {
             fight.delay--;
         }
-        if (npc.tile().chebyshevDistance(presence.tile()) > DEFAULT_REACH) {
-            if (!npc.isWalking()) {
+        if (npc.tile()
+                .chebyshevDistance(presence.tile()) > DEFAULT_REACH) {
+            if (! npc.isWalking()) {
                 stepToward(npc, presence.tile());
             }
             return true;
@@ -333,9 +364,14 @@ public final class CombatRules<K> {
     private boolean hitPlayer(ServerNpc npc, K key, Presence presence, Fighter fighter) {
         var definition = npc.definition();
         var attack = CombatFormulas.roll(CombatFormulas.effectiveLevel(Math.max(1, definition.getAttack()), 0), 0);
-        var defenceBoost = type(key, fighter) == CombatType.MAGIC ? 0 : fighter.style(type(key, fighter)).getDefenceBoost();
-        var defence = CombatFormulas.roll(CombatFormulas.effectiveLevel(players.level(key, SkillType.DEFENCE), defenceBoost),
-            players.bonuses(key).defenceBonus(CombatType.MELEE));
+        var defenceBoost = type(key, fighter) == CombatType.MAGIC
+            ? 0
+            : fighter.style(type(key, fighter))
+                .getDefenceBoost();
+        var defence = CombatFormulas.roll(
+            CombatFormulas.effectiveLevel(players.level(key, SkillType.DEFENCE), defenceBoost), players.bonuses(key)
+                .defenceBonus(CombatType.MELEE)
+        );
         var maxHit = maxHit(Math.max(1, definition.getStrength()), 0, 0);
         var damage = CombatFormulas.rollDamage(random, CombatFormulas.hitChance(attack, defence), maxHit);
         fighter.health = Math.max(0, fighter.health - damage);
@@ -349,7 +385,7 @@ public final class CombatRules<K> {
             players.died(key);
             return true;
         }
-        if (fighter.target == null || !fighter.target.isAlive()) {
+        if (fighter.target == null || ! fighter.target.isAlive()) {
             fighter.target = npc;
             fighter.delay = Math.max(fighter.delay, attackTicks(key, fighter));
         }
@@ -361,8 +397,22 @@ public final class CombatRules<K> {
         var from = npc.tile();
         var dx = Integer.signum(target.x() - from.x());
         var dy = Integer.signum(target.y() - from.y());
-        var collision = npc.region().collision();
-        for (var step : new int[][] {{dx, dy}, {dx, 0}, {0, dy}}) {
+        var collision = npc.region()
+            .collision();
+        for (var step : new int[][] {
+            {
+                dx,
+                dy
+            },
+            {
+                dx,
+                0
+            },
+            {
+                0,
+                dy
+            }
+        }) {
             var next = from.step(step[0], step[1]);
             if ((step[0] != 0 || step[1] != 0) && collision.canStep(from.x(), from.y(), next.x(), next.y())) {
                 npc.walk(List.of(next));
@@ -392,22 +442,30 @@ public final class CombatRules<K> {
             fighter.sentMaxHealth = max;
             send.accept(key, new ServerPacket.HealthUpdate(fighter.health, max));
         }
-        shown.stream().filter(event -> event.region() == presence.region())
+        shown.stream()
+            .filter(event -> event.region() == presence.region())
             .forEach(event -> send.accept(key, asSeenBy(event.packet(), presence.index())));
     }
 
     private static ServerPacket asSeenBy(ServerPacket packet, int viewer) {
         return switch (packet) {
-            case ServerPacket.HitShown(var target, var damage) -> new ServerPacket.HitShown(asSeenBy(target, viewer), damage);
-            case ServerPacket.ProjectileShown(var source, var target, var texture) ->
-                new ServerPacket.ProjectileShown(asSeenBy(source, viewer), asSeenBy(target, viewer), texture);
+            case ServerPacket.HitShown(
+                var target,
+                var damage
+            ) -> new ServerPacket.HitShown(asSeenBy(target, viewer), damage);
+            case ServerPacket.ProjectileShown(
+                var source,
+                var target,
+                var texture
+            ) -> new ServerPacket.ProjectileShown(asSeenBy(source, viewer), asSeenBy(target, viewer), texture);
             default -> packet;
         };
     }
 
     private static ServerPacket.MobRef asSeenBy(ServerPacket.MobRef mob, int viewer) {
         return mob.kind() == ServerPacket.MobKind.PLAYER && mob.index() == viewer
-            ? new ServerPacket.MobRef(ServerPacket.MobKind.YOU, 0) : mob;
+            ? new ServerPacket.MobRef(ServerPacket.MobKind.YOU, 0)
+            : mob;
     }
 
     private static ServerPacket.MobRef player(Presence presence) {
@@ -424,21 +482,27 @@ public final class CombatRules<K> {
             return CombatType.MAGIC;
         }
         var type = definitions.weapon(players.worn(key, EquipmentSlot.WEAPON))
-            .map(weapon -> CombatType.fromCache(weapon.getCombatType())).orElse(CombatType.MELEE);
-        return type == CombatType.MAGIC ? CombatType.MELEE : type;
+            .map(weapon -> CombatType.fromCache(weapon.getCombatType()))
+            .orElse(CombatType.MELEE);
+        return type == CombatType.MAGIC
+            ? CombatType.MELEE
+            : type;
     }
 
     private int reach(K key, Fighter fighter) {
         var weapon = definitions.weapon(players.worn(key, EquipmentSlot.WEAPON));
         return switch (type(key, fighter)) {
             case MAGIC -> fighter.spell.getAttackRange();
-            case RANGED -> weapon.orElseThrow().getAttackRange() + fighter.ranged.getRangeModifier();
-            case MELEE -> weapon.map(definition -> definition.getAttackRange()).orElse(DEFAULT_REACH);
+            case RANGED -> weapon.orElseThrow()
+                               .getAttackRange() + fighter.ranged.getRangeModifier();
+            case MELEE -> weapon.map(definition -> definition.getAttackRange())
+                .orElse(DEFAULT_REACH);
         };
     }
 
     private int attackTicks(K key, Fighter fighter) {
-        var ticks = definitions.attackSpeed(players.worn(key, EquipmentSlot.WEAPON)).orElse(DEFAULT_ATTACK_TICKS);
+        var ticks = definitions.attackSpeed(players.worn(key, EquipmentSlot.WEAPON))
+            .orElse(DEFAULT_ATTACK_TICKS);
         if (type(key, fighter) == CombatType.RANGED) {
             ticks += fighter.ranged.getSpeedModifierTicks();
         }
@@ -446,7 +510,10 @@ public final class CombatRules<K> {
     }
 
     private static int npcAttackTicks(ServerNpc npc) {
-        return Math.max(1, npc.definition().getAttackSpeed());
+        return Math.max(
+            1, npc.definition()
+                .getAttackSpeed()
+        );
     }
 
     private int maxHealth(K key) {

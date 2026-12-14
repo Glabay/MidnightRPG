@@ -14,8 +14,15 @@ import dev.midnightcoder.shared.world.TilePoint;
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-12
  */
-public record ServerRegion(int id, String name, int gridX, int gridY, boolean connected, TilePoint spawn,
-                           CollisionMap collision) {
+public record ServerRegion(
+    int id,
+    String name,
+    int gridX,
+    int gridY,
+    boolean connected,
+    TilePoint spawn,
+    CollisionMap collision
+) {
     private static final int NEAREST_SEARCH_RADIUS = 6;
 
     public int width() {
@@ -32,8 +39,8 @@ public record ServerRegion(int id, String name, int gridX, int gridY, boolean co
      */
     public TilePoint nearestWalkable(TilePoint tile) {
         for (var radius = 0; radius <= NEAREST_SEARCH_RADIUS; radius++) {
-            for (var dx = -radius; dx <= radius; dx++) {
-                for (var dy = -radius; dy <= radius; dy++) {
+            for (var dx = - radius; dx <= radius; dx++) {
+                for (var dy = - radius; dy <= radius; dy++) {
                     var onRing = Math.abs(dx) == radius || Math.abs(dy) == radius;
                     if (onRing && collision.isWalkable(tile.x() + dx, tile.y() + dy)) {
                         return new TilePoint(tile.x() + dx, tile.y() + dy);

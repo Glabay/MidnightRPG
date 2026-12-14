@@ -49,8 +49,10 @@ final class Feeding<K> extends Activity<K> {
 
     @Override
     protected boolean canContinue(Presence presence) {
-        return presence.region() == region && SkillingContext.near(presence.tile(), tile)
-            && context.objects().fire(region, tile).filter(burning -> burning == fire).isPresent();
+        return presence.region() == region && SkillingContext.near(presence.tile(), tile) && context.objects()
+            .fire(region, tile)
+            .filter(burning -> burning == fire)
+            .isPresent();
     }
 
     @Override
@@ -60,19 +62,31 @@ final class Feeding<K> extends Activity<K> {
             message("You have no more logs to add.");
             return false;
         }
-        if (!fire.addTicks(log.get().getBurnTicks())) {
+        if (! fire.addTicks(log.get()
+                                .getBurnTicks())) {
             message("The fire is burning as high as it can.");
             return false;
         }
-        context.backpack(key).remove(log.get().getItemId(), 1);
-        context.players().addExperience(key, SkillType.FIREMAKING, log.get().getExperience());
-        message("You add the %s to the fire.".formatted(context.itemName(log.get().getItemId())));
+        context.backpack(key)
+            .remove(
+                log.get()
+                    .getItemId(), 1
+            );
+        context.players()
+            .addExperience(
+                key, SkillType.FIREMAKING, log.get()
+                    .getExperience()
+            );
+        message("You add the %s to the fire.".formatted(context.itemName(log.get()
+                                                                             .getItemId())));
         return true;
     }
 
     private Optional<FireLogDefinition> log() {
-        return SkillChecks.findLog(context.definitions().fireLogs(), context.backpack(key),
-            context.level(key, SkillType.FIREMAKING));
+        return SkillChecks.findLog(
+            context.definitions()
+                .fireLogs(), context.backpack(key), context.level(key, SkillType.FIREMAKING)
+        );
     }
 
     @Override
@@ -82,6 +96,7 @@ final class Feeding<K> extends Activity<K> {
 
     @Override
     protected int iconItemId() {
-        return log().map(FireLogDefinition::getItemId).orElse(ServerPacket.Skilling.NO_ICON);
+        return log().map(FireLogDefinition::getItemId)
+            .orElse(ServerPacket.Skilling.NO_ICON);
     }
 }

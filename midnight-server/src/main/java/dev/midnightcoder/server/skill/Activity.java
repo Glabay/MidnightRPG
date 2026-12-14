@@ -27,7 +27,7 @@ abstract class Activity<K> {
 
     /** @return whether the action could begin; when it can't, the player has been told why */
     final boolean begin(Presence presence) {
-        if (!canStart(presence)) {
+        if (! canStart(presence)) {
             return false;
         }
         restartCycle();
@@ -43,10 +43,10 @@ abstract class Activity<K> {
         if (presence.isWalking()) {
             return true;
         }
-        if (!canContinue(presence)) {
+        if (! canContinue(presence)) {
             return false;
         }
-        if (--delay > 0) {
+        if (-- delay > 0) {
             return true;
         }
         restartCycle();
@@ -63,7 +63,8 @@ abstract class Activity<K> {
     }
 
     protected void message(String text) {
-        context.players().message(key, text);
+        context.players()
+            .message(key, text);
     }
 
     protected abstract boolean canStart(Presence presence);

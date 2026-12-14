@@ -7,15 +7,10 @@ import dev.midnightcoder.shared.net.ClientPacket;
 import dev.midnightcoder.shared.net.ServerPacket;
 import dev.midnightcoder.shared.npc.NpcId;
 import dev.midnightcoder.shared.tutorial.TutorialProgress;
-import dev.midnightcoder.shared.tutorial.TutorialStep;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.function.BiConsumer;
 
 /**
@@ -55,8 +50,11 @@ public final class DialogueRules<K> {
     }
 
     /** A conversation under way: what is said, with whom, and the line the player is on. */
-    private record Conversation(ServerDialogues.Dialogue dialogue, ServerNpc npc, DialogueFrameDefinition frame) {
-    }
+    private record Conversation(
+        ServerDialogues.Dialogue dialogue,
+        ServerNpc npc,
+        DialogueFrameDefinition frame
+    ) {}
 
     private final ServerDialogues dialogues;
     private final Map<Integer, String> npcNames;
@@ -73,10 +71,14 @@ public final class DialogueRules<K> {
     /** Starts what the NPC has to say: a tutorial briefing when they owe the player one, else their usual. */
     public void talkTo(K key, ServerNpc npc) {
         var progress = players.tutorial(key);
-        var briefing = progress.filter(TutorialProgress::needsBriefing).map(TutorialProgress::getStep)
+        var briefing = progress.filter(TutorialProgress::needsBriefing)
+            .map(TutorialProgress::getStep)
             .filter(step -> step.getGuideNpcId() == npc.npcId());
         if (briefing.isPresent()) {
-            start(key, briefing.get().getBriefingDialogueId(), npc);
+            start(
+                key, briefing.get()
+                    .getBriefingDialogueId(), npc
+            );
             return;
         }
         switch (npc.npcId()) {
@@ -84,10 +86,15 @@ public final class DialogueRules<K> {
             case NpcId.BANKER -> start(key, BANKER_GREETING, npc);
             case NpcId.SURVIVAL_GUIDE, NpcId.MINING_GUIDE, NpcId.COMBAT_GUIDE -> remind(key, npc, progress);
             default -> {
-                if (npc.dialogue().isBlank()) {
+                if (npc.dialogue()
+                    .isBlank()) {
                     talker(key).outbox.add(new ServerPacket.GameMessage(NO_TIME));
-                } else {
-                    start(key, npc.dialogue().strip(), npc);
+                }
+                else {
+                    start(
+                        key, npc.dialogue()
+                            .strip(), npc
+                    );
                 }
             }
         }
@@ -100,23 +107,32 @@ public final class DialogueRules<K> {
             talker(key).outbox.add(new ServerPacket.GameMessage(NO_TIME));
             return;
         }
-        show(key, dialogue.get(), npc, dialogue.get().start());
+        show(
+            key, dialogue.get(), npc, dialogue.get()
+                .start()
+        );
     }
 
     /** What a guide says when the tutorial has nothing new for them: the player's current task. */
     private void remind(K key, ServerNpc guide, Optional<TutorialProgress> progress) {
-        var text = progress.filter(found -> !found.isComplete()).map(found -> "Your task: " + objective(found))
+        var text = progress.filter(found -> ! found.isComplete())
+            .map(found -> "Your task: " + objective(found))
             .orElse(FINISHED);
-        talker(key).outbox.add(new ServerPacket.InfoShown(guide.definition().getName(), text));
+        talker(key).outbox.add(new ServerPacket.InfoShown(
+            guide.definition()
+                .getName(), text
+        ));
     }
 
     private String objective(TutorialProgress progress) {
         var step = progress.getStep();
-        if (!progress.needsBriefing()) {
+        if (! progress.needsBriefing()) {
             return step.getObjective();
         }
         var name = npcNames.getOrDefault(step.getGuideNpcId(), "your guide");
-        return "Talk to %s.".formatted(step.getGuideNpcId() == NpcId.POKEY ? name : "the " + name);
+        return "Talk to %s.".formatted(step.getGuideNpcId() == NpcId.POKEY
+                                           ? name
+                                           : "the " + name);
     }
 
     /** The player clicked to read on; a line that asks them to choose waits for {@link #choose} instead. */
@@ -127,9 +143,13 @@ public final class DialogueRules<K> {
         }
         var conversation = talker.conversation;
         switch (ServerDialogues.type(conversation.frame())) {
-            case "npc", "player" -> show(key, conversation.dialogue(), conversation.npc(), conversation.frame().getNext());
+            case "npc", "player" -> show(
+                key, conversation.dialogue(), conversation.npc(), conversation.frame()
+                    .getNext()
+            );
             case "message", "item" -> talker.end();
-            default -> { }
+            default -> {
+            }
         }
     }
 
@@ -140,17 +160,27 @@ public final class DialogueRules<K> {
             return;
         }
         var conversation = talker.conversation;
-        var choices = conversation.frame().getChoices();
-        if (ServerDialogues.type(conversation.frame()).equals("choice") && pick.choice() >= 0 && pick.choice() < choices.size()) {
-            show(key, conversation.dialogue(), conversation.npc(), choices.get(pick.choice()).getNextId());
+        var choices = conversation.frame()
+            .getChoices();
+        if (ServerDialogues.type(conversation.frame())
+                .equals("choice") && pick.choice() >= 0 && pick.choice() < choices.size()) {
+            show(
+                key, conversation.dialogue(), conversation.npc(), choices.get(pick.choice())
+                    .getNextId()
+            );
         }
     }
 
     /** Shows the frame, or ends the conversation when it has ended or reached an action, which then runs. */
     private void show(K key, ServerDialogues.Dialogue dialogue, ServerNpc npc, String frameId) {
         var talker = talker(key);
-        var frame = frameId == null ? null : dialogue.frames().get(frameId);
-        var type = frame == null ? "end" : ServerDialogues.type(frame);
+        var frame = frameId == null
+            ? null
+            : dialogue.frames()
+                .get(frameId);
+        var type = frame == null
+            ? "end"
+            : ServerDialogues.type(frame);
         switch (type) {
             case "end" -> talker.end();
             case "action" -> {
@@ -159,10 +189,15 @@ public final class DialogueRules<K> {
             }
             default -> {
                 talker.conversation = new Conversation(dialogue, npc, frame);
-                var name = players.presence(key).map(Presence::username).orElse("");
-                var choices = frame.getChoices().stream().map(choice -> named(choice.getText(), name)).toList();
-                talker.outbox.add(new ServerPacket.DialogueShown(++talker.shown, named(frame.getSpeaker(), name),
-                    named(frame.getText(), name), choices));
+                var name = players.presence(key)
+                    .map(Presence::username)
+                    .orElse("");
+                var choices = frame.getChoices()
+                    .stream()
+                    .map(choice -> named(choice.getText(), name))
+                    .toList();
+                talker.outbox.add(
+                    new ServerPacket.DialogueShown(++ talker.shown, named(frame.getSpeaker(), name), named(frame.getText(), name), choices));
             }
         }
     }
@@ -178,7 +213,9 @@ public final class DialogueRules<K> {
     }
 
     private static String named(String text, String playerName) {
-        return text == null ? "" : text.replace(PLAYER_NAME, playerName);
+        return text == null
+            ? ""
+            : text.replace(PLAYER_NAME, playerName);
     }
 
     public void leave(K key) {

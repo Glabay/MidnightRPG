@@ -20,8 +20,16 @@ import java.util.Properties;
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-11
  */
-public record ServerConfig(String host, int port, Path certificate, Path privateKey, Path cache, Accounts accounts,
-                           Timeouts timeouts, Limits limits) {
+public record ServerConfig(
+    String host,
+    int port,
+    Path certificate,
+    Path privateKey,
+    Path cache,
+    Accounts accounts,
+    Timeouts timeouts,
+    Limits limits
+) {
 
     /**
      * What one address may do, so a single machine can't take up the server. A load test from one machine raises them.
@@ -29,15 +37,19 @@ public record ServerConfig(String host, int port, Path certificate, Path private
      * @param connectionsPerAddress  the most connections it may have open at once
      * @param loginAttemptsPerMinute the most logins and registrations it may try in a minute
      */
-    public record Limits(int connectionsPerAddress, int loginAttemptsPerMinute) {
-    }
+    public record Limits(
+        int connectionsPerAddress,
+        int loginAttemptsPerMinute
+    ) {}
 
     /**
      * @param database           the accounts database, made if it isn't there
      * @param passwordIterations how many PBKDF2 rounds a new password is hashed with
      */
-    public record Accounts(Path database, int passwordIterations) {
-    }
+    public record Accounts(
+        Path database,
+        int passwordIterations
+    ) {}
 
     /**
      * @param handshake         how long a new connection has to complete the handshake
@@ -47,9 +59,14 @@ public record ServerConfig(String host, int port, Path certificate, Path private
      * @param idle              how long a connection may send nothing, not even a heartbeat, before it's closed
      * @param heartbeatInterval how long the server stays quiet before sending a heartbeat
      */
-    public record Timeouts(Duration handshake, Duration cacheCheck, Duration cacheUpdate, Duration login, Duration idle,
-                           Duration heartbeatInterval) {
-    }
+    public record Timeouts(
+        Duration handshake,
+        Duration cacheCheck,
+        Duration cacheUpdate,
+        Duration login,
+        Duration idle,
+        Duration heartbeatInterval
+    ) {}
 
     /**
      * Reads the configuration from a properties file. The TLS and cache paths are relative to the file's folder.
@@ -59,24 +76,25 @@ public record ServerConfig(String host, int port, Path certificate, Path private
         try (var reader = Files.newBufferedReader(file)) {
             properties.load(reader);
         }
-        var folder = file.toAbsolutePath().getParent();
+        var folder = file.toAbsolutePath()
+            .getParent();
         return new ServerConfig(
-            required(properties, file, "host"),
-            Integer.parseInt(required(properties, file, "port")),
-            folder.resolve(required(properties, file, "tls.certificate")),
-            folder.resolve(required(properties, file, "tls.privateKey")),
-            folder.resolve(required(properties, file, "cache.path")).normalize(),
-            new Accounts(folder.resolve(required(properties, file, "accounts.path")).normalize(),
-                Integer.parseInt(required(properties, file, "password.iterations"))),
-            new Timeouts(
-                seconds(properties, file, "handshake.timeoutSeconds"),
-                seconds(properties, file, "cacheCheck.timeoutSeconds"),
-                seconds(properties, file, "cacheUpdate.timeoutSeconds"),
-                seconds(properties, file, "login.timeoutSeconds"),
-                seconds(properties, file, "idle.timeoutSeconds"),
-                seconds(properties, file, "heartbeat.intervalSeconds")),
-            new Limits(Integer.parseInt(required(properties, file, "connections.perAddress")),
-                Integer.parseInt(required(properties, file, "login.attemptsPerMinute"))));
+            required(properties, file, "host"), Integer.parseInt(required(properties, file, "port")),
+            folder.resolve(required(properties, file, "tls.certificate")), folder.resolve(required(properties, file, "tls.privateKey")),
+            folder.resolve(required(properties, file, "cache.path"))
+                .normalize(), new Accounts(
+            folder.resolve(required(properties, file, "accounts.path"))
+                .normalize(), Integer.parseInt(required(properties, file, "password.iterations"))
+        ), new Timeouts(
+            seconds(properties, file, "handshake.timeoutSeconds"), seconds(properties, file, "cacheCheck.timeoutSeconds"),
+            seconds(properties, file, "cacheUpdate.timeoutSeconds"), seconds(properties, file, "login.timeoutSeconds"),
+            seconds(properties, file, "idle.timeoutSeconds"), seconds(properties, file, "heartbeat.intervalSeconds")
+        ),
+            new Limits(
+                Integer.parseInt(required(properties, file, "connections.perAddress")),
+                Integer.parseInt(required(properties, file, "login.attemptsPerMinute"))
+            )
+        );
     }
 
     private static String required(Properties properties, Path file, String key) {

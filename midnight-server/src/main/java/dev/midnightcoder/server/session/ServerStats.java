@@ -20,9 +20,13 @@ public final class ServerStats {
     static final long REPORT_NANOS = TimeUnit.MINUTES.toNanos(1);
 
     /** How a reporting period went. */
-    record Report(long updates, double averageMillis, double slowestMillis, double packetsInPerSecond,
-                  double packetsOutPerSecond) {
-    }
+    record Report(
+        long updates,
+        double averageMillis,
+        double slowestMillis,
+        double packetsInPerSecond,
+        double packetsOutPerSecond
+    ) {}
 
     private final LongAdder packetsIn = new LongAdder();
     private final LongAdder packetsOut = new LongAdder();
@@ -46,7 +50,7 @@ public final class ServerStats {
      * @return the report for the period that update ended, if it ended one
      */
     Optional<Report> updated(long startNanos, long endNanos) {
-        if (!started) {
+        if (! started) {
             started = true;
             periodStart = startNanos;
         }
@@ -59,8 +63,10 @@ public final class ServerStats {
             return Optional.empty();
         }
         var seconds = period / 1e9;
-        var report = new Report(updates, millis(totalNanos) / updates, millis(slowestNanos),
-            packetsIn.sumThenReset() / seconds, packetsOut.sumThenReset() / seconds);
+        var report = new Report(
+            updates, millis(totalNanos) / updates, millis(slowestNanos), packetsIn.sumThenReset() / seconds,
+                                packetsOut.sumThenReset() / seconds
+        );
         periodStart = endNanos;
         updates = 0;
         totalNanos = 0;

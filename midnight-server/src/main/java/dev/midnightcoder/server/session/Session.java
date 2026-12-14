@@ -50,7 +50,7 @@ public final class Session {
         if (overBudget) {
             return;
         }
-        if (!budget.take(nowNanos)) {
+        if (! budget.take(nowNanos)) {
             overBudget = true;
             return;
         }
@@ -105,7 +105,9 @@ public final class Session {
 
     /** @return the address the client connects from, for limits on logging in */
     InetAddress address() {
-        return channel.remoteAddress() instanceof InetSocketAddress socket ? socket.getAddress() : InetAddress.getLoopbackAddress();
+        return channel.remoteAddress() instanceof InetSocketAddress socket
+            ? socket.getAddress()
+            : InetAddress.getLoopbackAddress();
     }
 
     Optional<CompletableFuture<LoginOutcome>> login() {
@@ -122,7 +124,7 @@ public final class Session {
 
     /** @return how many logins this connection has had refused, counting this one */
     int refuseLogin() {
-        return ++refusedLogins;
+        return ++ refusedLogins;
     }
 
     /** @return the account logged in on this session, if any */
@@ -138,7 +140,8 @@ public final class Session {
     void sendAndClose(ServerPacket packet) {
         closing = true;
         stats.packetOut();
-        channel.writeAndFlush(packet).addListener(ChannelFutureListener.CLOSE);
+        channel.writeAndFlush(packet)
+            .addListener(ChannelFutureListener.CLOSE);
     }
 
     /**
@@ -147,7 +150,8 @@ public final class Session {
      */
     void shutDown(String reason) {
         stats.packetOut();
-        channel.writeAndFlush(new ServerPacket.Disconnect(reason)).addListener(ChannelFutureListener.CLOSE);
+        channel.writeAndFlush(new ServerPacket.Disconnect(reason))
+            .addListener(ChannelFutureListener.CLOSE);
     }
 
     void disconnect(String reason) {
@@ -161,11 +165,11 @@ public final class Session {
 
     /** @return whether the session has been told to close, or its connection has gone */
     public boolean isClosing() {
-        return closing || !channel.isActive();
+        return closing || ! channel.isActive();
     }
 
     public boolean isClosed() {
-        return !channel.isOpen();
+        return ! channel.isOpen();
     }
 
     @Override

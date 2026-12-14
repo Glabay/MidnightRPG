@@ -40,7 +40,11 @@ public final class TutorialRules<K> {
 
     /** Takes up a player who just logged in where they left off, or at the start. */
     public void enter(K key, long accountId, Optional<StoredTutorial> stored) {
-        players.put(key, new Holder(accountId, stored.map(StoredTutorial::restore).orElseGet(TutorialProgress::new)));
+        players.put(key, new Holder(
+                        accountId, stored.map(StoredTutorial::restore)
+                        .orElseGet(TutorialProgress::new)
+                    )
+        );
     }
 
     public void leave(K key) {
@@ -49,7 +53,8 @@ public final class TutorialRules<K> {
 
     /** @return the player's progress, to read; it changes only through these rules */
     public Optional<TutorialProgress> progress(K key) {
-        return Optional.ofNullable(players.get(key)).map(holder -> holder.progress);
+        return Optional.ofNullable(players.get(key))
+            .map(holder -> holder.progress);
     }
 
     /** Moves the player's tutorial on, if the event finishes their step. */
@@ -67,7 +72,7 @@ public final class TutorialRules<K> {
      */
     public boolean brief(K key, int npcId) {
         var holder = players.get(key);
-        if (holder == null || !holder.progress.brief(npcId)) {
+        if (holder == null || ! holder.progress.brief(npcId)) {
             return false;
         }
         holder.keep();
@@ -77,7 +82,7 @@ public final class TutorialRules<K> {
     /** Ends the player's tutorial, whatever step it was on. */
     public void finish(K key) {
         var holder = players.get(key);
-        if (holder != null && !holder.progress.isComplete()) {
+        if (holder != null && ! holder.progress.isComplete()) {
             holder.progress.finish();
             holder.keep();
         }
@@ -85,21 +90,24 @@ public final class TutorialRules<K> {
 
     /** @return where the player goes back to when they die: Highmoor once their tutorial is done, else the island */
     public int home(K key) {
-        return progress(key).filter(TutorialProgress::isComplete).isPresent() ? RegionId.HIGHMOOR : RegionId.TUTORIAL_ISLAND;
+        return progress(key).filter(TutorialProgress::isComplete)
+            .isPresent()
+            ? RegionId.HIGHMOOR
+            : RegionId.TUTORIAL_ISLAND;
     }
 
     /** @return false for a step on the island into an area the player's tutorial hasn't opened yet */
     public boolean allowsStep(K key, int regionId, TilePoint from, TilePoint to) {
         var holder = players.get(key);
-        return holder == null || regionId != RegionId.TUTORIAL_ISLAND
-            || holder.progress.lockedZoneEntered(from.x(), from.y(), to.x(), to.y()) == null;
+        return holder == null || regionId != RegionId.TUTORIAL_ISLAND ||
+               holder.progress.lockedZoneEntered(from.x(), from.y(), to.x(), to.y()) == null;
     }
 
     /** Tells each player where they are in the tutorial, when that changed since they were last told. */
     public void sync(BiConsumer<K, ServerPacket> send) {
         players.forEach((key, holder) -> {
             var now = StoredTutorial.of(holder.progress);
-            if (!now.equals(holder.sent)) {
+            if (! now.equals(holder.sent)) {
                 holder.sent = now;
                 send.accept(key, new ServerPacket.TutorialUpdate(now.step(), now.briefed(), now.complete()));
             }

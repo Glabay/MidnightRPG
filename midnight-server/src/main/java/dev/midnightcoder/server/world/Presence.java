@@ -56,7 +56,7 @@ public final class Presence {
     }
 
     public boolean isWalking() {
-        return !route.isEmpty();
+        return ! route.isEmpty();
     }
 
     void placeAt(ServerRegion region, TilePoint tile) {

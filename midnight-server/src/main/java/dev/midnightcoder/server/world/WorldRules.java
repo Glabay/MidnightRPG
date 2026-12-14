@@ -9,14 +9,7 @@ import dev.midnightcoder.shared.world.WalkGoal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.function.BiConsumer;
 
 /**
@@ -80,9 +73,11 @@ public final class WorldRules<K> {
         if (presence == null) {
             return;
         }
-        world.region(regionId).ifPresentOrElse(
-            region -> presence.placeAt(region, inside(region, tile)),
-            () -> log.debug("{} was to be placed in region {}, which doesn't exist", presence.username(), regionId));
+        world.region(regionId)
+            .ifPresentOrElse(
+                region -> presence.placeAt(region, inside(region, tile)),
+                () -> log.debug("{} was to be placed in region {}, which doesn't exist", presence.username(), regionId)
+            );
     }
 
     /**
@@ -96,22 +91,35 @@ public final class WorldRules<K> {
         }
         var region = stored.flatMap(place -> world.region(place.regionId()));
         if (region.isPresent()) {
-            presence.placeAt(region.get(), inside(region.get(), stored.get().tile()));
+            presence.placeAt(
+                region.get(), inside(
+                    region.get(), stored.get()
+                        .tile()
+                )
+            );
             return;
         }
-        world.region(RegionId.TUTORIAL_ISLAND).ifPresentOrElse(
-            island -> presence.placeAt(island, island.nearestWalkable(island.spawn())),
-            () -> log.error("There is no Tutorial Island to start {} on", presence.username()));
+        world.region(RegionId.TUTORIAL_ISLAND)
+            .ifPresentOrElse(
+                island -> presence.placeAt(island, island.nearestWalkable(island.spawn())),
+                () -> log.error("There is no Tutorial Island to start {} on", presence.username())
+            );
     }
 
     /** @return where the player stands, to be kept; nothing before they are placed */
     public Optional<StoredPlace> place(K key) {
         return presence(key).filter(Presence::isPlaced)
-            .map(presence -> new StoredPlace(presence.region().id(), presence.tile()));
+            .map(presence -> new StoredPlace(
+                presence.region()
+                    .id(), presence.tile()
+            ));
     }
 
     private static TilePoint inside(ServerRegion region, TilePoint tile) {
-        return region.collision().inBounds(tile.x(), tile.y()) ? region.nearestWalkable(tile) : region.spawn();
+        return region.collision()
+            .inBounds(tile.x(), tile.y())
+            ? region.nearestWalkable(tile)
+            : region.spawn();
     }
 
     /**
@@ -121,26 +129,30 @@ public final class WorldRules<K> {
      */
     public void walk(K key, ClientPacket.WalkRoute walk) {
         var presence = players.get(key);
-        if (presence == null || !presence.isPlaced()) {
+        if (presence == null || ! presence.isPlaced()) {
             return;
         }
         presence.acknowledge(walk.seq());
-        if (walk.regionId() != presence.region().id()) {
+        if (walk.regionId() != presence.region()
+            .id()) {
             // Sent before the game heard the server had moved the player on; the game follows the server's place.
-            log.debug("Ignored {}'s walk in region {}: they are in {}", presence.username(), walk.regionId(),
-                presence.region().id());
+            log.debug(
+                "Ignored {}'s walk in region {}: they are in {}", presence.username(), walk.regionId(), presence.region()
+                    .id()
+            );
             return;
         }
         var steps = walk.steps();
         var route = new ArrayList<TilePoint>();
-        if (!walk.start().equals(presence.tile())) {
+        if (! walk.start()
+            .equals(presence.tile())) {
             var at = steps.indexOf(presence.tile());
             if (at >= 0) {
                 steps = steps.subList(at + 1, steps.size());
-            } else {
+            }
+            else {
                 var region = presence.region();
-                route.addAll(PathFinder.find(region.collision(), region.width(), region.height(), presence.tile(),
-                    WalkGoal.tile(walk.start())));
+                route.addAll(PathFinder.find(region.collision(), region.width(), region.height(), presence.tile(), WalkGoal.tile(walk.start())));
             }
         }
         route.addAll(steps);
@@ -152,7 +164,11 @@ public final class WorldRules<K> {
         var presence = players.get(key);
         var region = world.region(regionId);
         if (presence != null && presence.isPlaced() && region.isPresent()) {
-            presence.placeAt(region.get(), region.get().nearestWalkable(region.get().spawn()));
+            presence.placeAt(
+                region.get(), region.get()
+                    .nearestWalkable(region.get()
+                                         .spawn())
+            );
         }
     }
 
@@ -160,14 +176,14 @@ public final class WorldRules<K> {
     public void tick() {
         for (var entry : players.entrySet()) {
             var presence = entry.getValue();
-            if (!presence.isPlaced()) {
+            if (! presence.isPlaced()) {
                 continue;
             }
             var next = presence.nextStep();
             if (next != null) {
                 step(entry.getKey(), presence, next);
             }
-            if (!presence.isWalking()) {
+            if (! presence.isWalking()) {
                 world.crossingFrom(presence.region(), presence.tile())
                     .ifPresent(place -> presence.placeAt(place.region(), place.tile()));
             }
@@ -176,10 +192,12 @@ public final class WorldRules<K> {
 
     private void step(K key, Presence presence, TilePoint next) {
         var tile = presence.tile();
-        if (presence.region().collision().canStep(tile.x(), tile.y(), next.x(), next.y())
-            && stepRule.allows(key, presence.region(), tile, next)) {
+        if (presence.region()
+                .collision()
+                .canStep(tile.x(), tile.y(), next.x(), next.y()) && stepRule.allows(key, presence.region(), tile, next)) {
             presence.stepTo(next);
-        } else {
+        }
+        else {
             log.debug("Stopped {} at {}: can't step to {}", presence.username(), tile, next);
             presence.stop();
         }
@@ -189,12 +207,14 @@ public final class WorldRules<K> {
     public void sync(BiConsumer<K, ServerPacket.PlayerSync> send) {
         for (var entry : players.entrySet()) {
             var presence = entry.getValue();
-            if (!presence.isPlaced()) {
+            if (! presence.isPlaced()) {
                 continue;
             }
-            var sync = new ServerPacket.PlayerSync(presence.ack(), presence.region().id(), presence.tile(),
-                presence.isWalking(), presence.skilling(), othersAround(presence));
-            if (!sync.equals(presence.lastSync())) {
+            var sync = new ServerPacket.PlayerSync(
+                presence.ack(), presence.region()
+                .id(), presence.tile(), presence.isWalking(), presence.skilling(), othersAround(presence)
+            );
+            if (! sync.equals(presence.lastSync())) {
                 presence.synced(sync);
                 send.accept(entry.getKey(), sync);
             }
@@ -203,10 +223,12 @@ public final class WorldRules<K> {
 
     /** @return the other players in the region, nearest first, as many as one sync can carry */
     private List<ServerPacket.OtherPlayer> othersAround(Presence presence) {
-        return players.values().stream()
+        return players.values()
+            .stream()
             .filter(other -> other != presence && other.isPlaced() && other.region() == presence.region())
-            .sorted(Comparator.comparingInt((Presence other) -> other.tile().chebyshevDistance(presence.tile()))
-                .thenComparingInt(Presence::index))
+            .sorted(Comparator.comparingInt((Presence other) -> other.tile()
+                    .chebyshevDistance(presence.tile()))
+                        .thenComparingInt(Presence::index))
             .limit(ServerPacket.PlayerSync.MAX_OTHERS)
             .map(Presence::asOther)
             .toList();
@@ -215,7 +237,10 @@ public final class WorldRules<K> {
     /** @return the regions with at least one player placed in them */
     public Set<ServerRegion> occupiedRegions() {
         var occupied = new HashSet<ServerRegion>();
-        players.values().stream().filter(Presence::isPlaced).forEach(presence -> occupied.add(presence.region()));
+        players.values()
+            .stream()
+            .filter(Presence::isPlaced)
+            .forEach(presence -> occupied.add(presence.region()));
         return occupied;
     }
 

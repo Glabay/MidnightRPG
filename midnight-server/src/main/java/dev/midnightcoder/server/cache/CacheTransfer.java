@@ -30,11 +30,13 @@ public final class CacheTransfer {
 
     /** @return the size of every chunk this transfer will send */
     public static long totalBytes(ServerCache cache, List<String> tables) {
-        return tables.stream().mapToLong(table -> cache.encoded(table).length).sum();
+        return tables.stream()
+            .mapToLong(table -> cache.encoded(table).length)
+            .sum();
     }
 
     public boolean hasNext() {
-        return bytes != null || !tables.isEmpty();
+        return bytes != null || ! tables.isEmpty();
     }
 
     public ServerPacket.CacheChunk next() {

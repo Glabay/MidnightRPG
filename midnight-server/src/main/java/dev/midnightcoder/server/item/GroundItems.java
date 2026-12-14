@@ -29,7 +29,15 @@ public final class GroundItems {
      * @param ownerId   the account that dropped or won it
      * @param droppedAt the tick it landed on
      */
-    public record Pile(int uid, int regionId, TilePoint tile, int itemId, int amount, long ownerId, long droppedAt) {
+    public record Pile(
+        int uid,
+        int regionId,
+        TilePoint tile,
+        int itemId,
+        int amount,
+        long ownerId,
+        long droppedAt
+    ) {
 
         boolean visibleTo(long accountId, long now) {
             return ownerId == accountId || now - droppedAt >= PRIVATE_TICKS;
@@ -53,7 +61,8 @@ public final class GroundItems {
     /** Moves time on a tick, and clears away what has lain long enough. */
     public void tick() {
         now++;
-        piles.values().removeIf(pile -> now - pile.droppedAt() >= LIFETIME_TICKS);
+        piles.values()
+            .removeIf(pile -> now - pile.droppedAt() >= LIFETIME_TICKS);
     }
 
     /** @return the pile, if it's in that region and the account can see it */
@@ -64,7 +73,8 @@ public final class GroundItems {
 
     /** @return the piles in the region the account can see, oldest first, as many as one update carries */
     public List<Pile> visibleIn(int regionId, long accountId) {
-        return piles.values().stream()
+        return piles.values()
+            .stream()
             .filter(pile -> pile.regionId() == regionId && pile.visibleTo(accountId, now))
             .limit(ServerPacket.MAX_GROUND_ITEMS)
             .toList();

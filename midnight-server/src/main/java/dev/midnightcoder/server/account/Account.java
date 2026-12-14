@@ -10,8 +10,15 @@ package dev.midnightcoder.server.account;
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-11
  */
-public record Account(long id, String username, byte[] passwordHash, byte[] salt, int iterations, boolean banned,
-                      boolean muted) {
+public record Account(
+    long id,
+    String username,
+    byte[] passwordHash,
+    byte[] salt,
+    int iterations,
+    boolean banned,
+    boolean muted
+) {
 
     @Override
     public String toString() {

@@ -31,9 +31,19 @@ public sealed interface LoginOutcome {
      * @param muted    whether the account may not chat
      * @param friends  the accounts on its friends list
      */
-    record LoggedIn(long accountId, String username, boolean newAccount, byte[] save, List<StoredItem> items,
-                    List<StoredSkill> skills, OptionalInt health, Optional<StoredTutorial> tutorial,
-                    Optional<StoredPlace> place, boolean muted, List<Friend> friends) implements LoginOutcome {
+    record LoggedIn(
+        long accountId,
+        String username,
+        boolean newAccount,
+        byte[] save,
+        List<StoredItem> items,
+        List<StoredSkill> skills,
+        OptionalInt health,
+        Optional<StoredTutorial> tutorial,
+        Optional<StoredPlace> place,
+        boolean muted,
+        List<Friend> friends
+    ) implements LoginOutcome {
         public LoggedIn {
             items = List.copyOf(items);
             skills = List.copyOf(skills);
@@ -46,10 +56,8 @@ public sealed interface LoginOutcome {
     }
 
     /** The name or password didn't match an account; counted against the name, to slow down guessing. */
-    record WrongDetails(String usernameKey) implements LoginOutcome {
-    }
+    record WrongDetails(String usernameKey) implements LoginOutcome {}
 
     /** Refused for a reason the player can act on, such as a taken name. */
-    record Refused(String reason) implements LoginOutcome {
-    }
+    record Refused(String reason) implements LoginOutcome {}
 }

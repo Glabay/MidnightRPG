@@ -30,7 +30,8 @@ final class ResumeTokens<K> {
         forget(key);
         var token = new byte[ServerPacket.ResumeToken.TOKEN_BYTES];
         random.nextBytes(token);
-        var text = HexFormat.of().formatHex(token);
+        var text = HexFormat.of()
+            .formatHex(token);
         players.put(text, key);
         tokens.put(key, text);
         return token;
@@ -38,7 +39,8 @@ final class ResumeTokens<K> {
 
     /** @return the player the token was given to, if they still have it */
     Optional<K> find(byte[] token) {
-        return Optional.ofNullable(players.get(HexFormat.of().formatHex(token)));
+        return Optional.ofNullable(players.get(HexFormat.of()
+                                                   .formatHex(token)));
     }
 
     /** The player has left for good, or has been given back their character: their token no longer works. */

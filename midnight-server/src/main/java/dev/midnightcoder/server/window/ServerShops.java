@@ -32,11 +32,21 @@ public final class ServerShops {
     /** Shops whose items or coins aren't all in the cache are left out, with a warning. */
     public ServerShops(List<ShopDefinition> definitions, ItemDefinitions items) {
         for (var definition : definitions) {
-            var missing = definition.parseStock().stream().map(ShopDefinition.StockEntry::itemId)
-                .filter(itemId -> items.definition(itemId).isEmpty()).toList();
-            if (missing.isEmpty() && items.definition(ItemId.COINS).isPresent()) {
-                byNpc.put(definition.getNpcId(), new Shop(definition, itemId -> items.definition(itemId).orElseThrow()));
-            } else {
+            var missing = definition.parseStock()
+                .stream()
+                .map(ShopDefinition.StockEntry::itemId)
+                .filter(itemId -> items.definition(itemId)
+                    .isEmpty())
+                .toList();
+            if (missing.isEmpty() && items.definition(ItemId.COINS)
+                .isPresent()) {
+                byNpc.put(definition.getNpcId(), new Shop(
+                              definition, itemId -> items.definition(itemId)
+                              .orElseThrow()
+                          )
+                );
+            }
+            else {
                 log.warn("Left out shop {}: items {} or coins aren't in the cache", definition.getId(), missing);
             }
         }
@@ -50,10 +60,11 @@ public final class ServerShops {
 
     /** Restocks every shop now and then. */
     public void tick() {
-        if (--restockTimer > 0) {
+        if (-- restockTimer > 0) {
             return;
         }
         restockTimer = RESTOCK_TICKS;
-        byNpc.values().forEach(Shop::restock);
+        byNpc.values()
+            .forEach(Shop::restock);
     }
 }

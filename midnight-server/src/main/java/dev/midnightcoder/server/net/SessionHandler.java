@@ -50,8 +50,10 @@ final class SessionHandler extends SimpleChannelInboundHandler<ClientPacket> {
             if (idle.state() == IdleState.READER_IDLE) {
                 log.debug("{} went quiet; closing it", session);
                 context.close();
-            } else if (idle.state() == IdleState.WRITER_IDLE) {
-                loop.stats().packetOut();
+            }
+            else if (idle.state() == IdleState.WRITER_IDLE) {
+                loop.stats()
+                    .packetOut();
                 context.writeAndFlush(new ServerPacket.Heartbeat());
             }
             return;
@@ -64,7 +66,8 @@ final class SessionHandler extends SimpleChannelInboundHandler<ClientPacket> {
         // Broken frames and failed TLS handshakes are the client's doing, and common; anything else is ours.
         if (cause instanceof DecoderException) {
             log.debug("Closing {}: {}", session, cause.toString());
-        } else {
+        }
+        else {
             log.warn("Closing {} after an error", session, cause);
         }
         context.close();

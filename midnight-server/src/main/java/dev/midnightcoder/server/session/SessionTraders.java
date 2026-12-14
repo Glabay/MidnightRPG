@@ -22,8 +22,12 @@ import java.util.function.Supplier;
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-12
  */
-record SessionTraders(WorldRules<Session> world, ItemRules<Session> items, TutorialRules<Session> tutorial,
-                      Supplier<DialogueRules<Session>> dialogues) implements WindowRules.Players<Session> {
+record SessionTraders(
+    WorldRules<Session> world,
+    ItemRules<Session> items,
+    TutorialRules<Session> tutorial,
+    Supplier<DialogueRules<Session>> dialogues
+) implements WindowRules.Players<Session> {
 
     @Override
     public Optional<Presence> presence(Session key) {
@@ -32,7 +36,8 @@ record SessionTraders(WorldRules<Session> world, ItemRules<Session> items, Tutor
 
     @Override
     public Optional<PlayerItems> items(Session key) {
-        return items.owned(key).map(ItemRules.Owned::items);
+        return items.owned(key)
+            .map(ItemRules.Owned::items);
     }
 
     @Override
@@ -42,6 +47,7 @@ record SessionTraders(WorldRules<Session> world, ItemRules<Session> items, Tutor
 
     @Override
     public void talkTo(Session key, ServerNpc npc) {
-        dialogues.get().talkTo(key, npc);
+        dialogues.get()
+            .talkTo(key, npc);
     }
 }

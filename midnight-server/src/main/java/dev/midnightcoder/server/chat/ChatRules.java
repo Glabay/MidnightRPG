@@ -8,11 +8,7 @@ import dev.midnightcoder.shared.net.ServerPacket;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.function.BiConsumer;
 
 /**
@@ -59,7 +55,9 @@ public final class ChatRules<K> {
 
     /** The player says the text aloud, if they may. */
     public void say(K key, String text, long nowNanos) {
-        var speaker = world.presence(key).filter(Presence::isPlaced).orElse(null);
+        var speaker = world.presence(key)
+            .filter(Presence::isPlaced)
+            .orElse(null);
         if (speaker == null) {
             return;
         }
@@ -69,7 +67,8 @@ public final class ChatRules<K> {
         }
         var message = new ServerPacket.PublicChatMessage(speaker.username(), cleaned.get());
         world.forEachPlaced((listener, presence) -> {
-            if (presence.region().equals(speaker.region()) && players.finishedTutorial(listener)) {
+            if (presence.region()
+                    .equals(speaker.region()) && players.finishedTutorial(listener)) {
                 chatter(listener).outbox.add(message);
             }
         });
@@ -77,7 +76,8 @@ public final class ChatRules<K> {
 
     /** The player sends the text to the player of that username, matched as names are, ignoring case and _. */
     public void whisper(K key, String to, String text, long nowNanos) {
-        var sender = world.presence(key).orElse(null);
+        var sender = world.presence(key)
+            .orElse(null);
         if (sender == null) {
             return;
         }
@@ -86,23 +86,31 @@ public final class ChatRules<K> {
             return;
         }
         var wanted = Usernames.key(to);
-        var recipient = world.players().stream()
+        var recipient = world.players()
+            .stream()
             .filter(other -> players.finishedTutorial(other))
-            .flatMap(other -> world.presence(other).filter(found -> Usernames.key(found.username()).equals(wanted))
-                .map(found -> Map.entry(other, found.username())).stream())
+            .flatMap(other -> world.presence(other)
+                .filter(found -> Usernames.key(found.username())
+                    .equals(wanted))
+                .map(found -> Map.entry(other, found.username()))
+                .stream())
             .findFirst();
         if (recipient.isEmpty()) {
             chatter(key).tell(OFFLINE);
             return;
         }
-        chatter(recipient.get().getKey()).outbox.add(new ServerPacket.PrivateMessageReceived(sender.username(), cleaned.get()));
-        chatter(key).outbox.add(new ServerPacket.PrivateMessageSent(recipient.get().getValue(), cleaned.get()));
+        chatter(recipient.get()
+                    .getKey()).outbox.add(new ServerPacket.PrivateMessageReceived(sender.username(), cleaned.get()));
+        chatter(key).outbox.add(new ServerPacket.PrivateMessageSent(
+            recipient.get()
+                .getValue(), cleaned.get()
+        ));
     }
 
     /** @return the text to pass on, cleaned; empty, with the sender told why where they should be, if it may not */
     private Optional<String> allowed(K key, Presence sender, String text, long nowNanos) {
         var chatter = chatter(key);
-        if (!players.finishedTutorial(key)) {
+        if (! players.finishedTutorial(key)) {
             chatter.tell(ON_ISLAND);
             return Optional.empty();
         }
@@ -115,7 +123,7 @@ public final class ChatRules<K> {
             log.debug("{} sent a chat message that isn't allowed", sender.username());
             return Optional.empty();
         }
-        if (!chatter.limit.allow(nowNanos)) {
+        if (! chatter.limit.allow(nowNanos)) {
             log.debug("{} is chatting too fast", sender.username());
             chatter.tell(TOO_FAST);
             return Optional.empty();

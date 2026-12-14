@@ -25,20 +25,27 @@ final class ConnectionLimit {
     /** @return whether the address may open another connection, which is then counted until {@link #release} */
     boolean take(InetAddress address) {
         var taken = new AtomicBoolean();
-        open.compute(address, (_, count) -> {
-            var now = count == null ? 0 : count;
-            if (now >= perAddress) {
-                return now;
+        open.compute(
+            address, (_, count) -> {
+                var now = count == null
+                    ? 0
+                    : count;
+                if (now >= perAddress) {
+                    return now;
+                }
+                taken.set(true);
+                return now + 1;
             }
-            taken.set(true);
-            return now + 1;
-        });
+        );
         return taken.get();
     }
 
     /** One of the address's connections has closed. */
     void release(InetAddress address) {
-        open.computeIfPresent(address, (_, count) -> count <= 1 ? null : count - 1);
+        open.computeIfPresent(address, (_, count) -> count <= 1
+            ? null
+            : count - 1
+        );
     }
 
     int openFrom(InetAddress address) {

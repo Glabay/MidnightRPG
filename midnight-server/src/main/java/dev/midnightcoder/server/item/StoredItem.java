@@ -11,5 +11,9 @@ import dev.midnightcoder.shared.inventory.ContainerKind;
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-12
  */
-public record StoredItem(ContainerKind container, int slot, int itemId, int amount) {
-}
+public record StoredItem(
+    ContainerKind container,
+    int slot,
+    int itemId,
+    int amount
+) {}

@@ -27,9 +27,17 @@ import java.util.stream.Collectors;
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-12
  */
-public record GameData(ServerWorld world, ItemDefinitions items, NpcLoot loot,
-                       List<NPCDefinition> npcs, List<NpcSpawnDefinition> npcSpawns, CombatDefinitions combat,
-                       SkillingDefinitions skilling, ServerShops shops, ServerDialogues dialogues) {
+public record GameData(
+    ServerWorld world,
+    ItemDefinitions items,
+    NpcLoot loot,
+    List<NPCDefinition> npcs,
+    List<NpcSpawnDefinition> npcSpawns,
+    CombatDefinitions combat,
+    SkillingDefinitions skilling,
+    ServerShops shops,
+    ServerDialogues dialogues
+) {
 
     public GameData {
         npcs = List.copyOf(npcs);
@@ -38,15 +46,17 @@ public record GameData(ServerWorld world, ItemDefinitions items, NpcLoot loot,
 
     /** @return each NPC's name, by NPC id */
     public Map<Integer, String> npcNames() {
-        return npcs.stream().collect(Collectors.toMap(NPCDefinition::getId, NPCDefinition::getName, (first, _) -> first));
+        return npcs.stream()
+            .collect(Collectors.toMap(NPCDefinition::getId, NPCDefinition::getName, (first, _) -> first));
     }
 
     public static GameData load(Path cacheFile) throws IOException, SQLException {
         var cache = DatabaseManager.readOnly(cacheFile);
         var items = ItemDefinitions.load(cacheFile);
-        return new GameData(ServerWorld.load(cacheFile), items, NpcLoot.load(cacheFile),
-            cache.loadNpcs(), cache.loadNpcSpawns(), CombatDefinitions.load(cacheFile, items),
-            SkillingDefinitions.load(cacheFile), new ServerShops(cache.loadShops(), items),
-            new ServerDialogues(cache.loadDialogues()));
+        return new GameData(
+            ServerWorld.load(cacheFile), items, NpcLoot.load(cacheFile), cache.loadNpcs(), cache.loadNpcSpawns(),
+            CombatDefinitions.load(cacheFile, items), SkillingDefinitions.load(cacheFile), new ServerShops(cache.loadShops(), items),
+            new ServerDialogues(cache.loadDialogues())
+        );
     }
 }

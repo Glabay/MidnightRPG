@@ -50,11 +50,14 @@ final class Lingering<K> {
      */
     void gone(K key, Duration grace) {
         var inCombat = secondsInCombat.applyAsInt(key) > 0;
-        if (grace.isZero() && !inCombat) {
+        if (grace.isZero() && ! inCombat) {
             leave.accept(key);
             return;
         }
-        log.info("{} dropped out{}, and stays in the world for now", key, inCombat ? " during a fight" : "");
+        log.info("{} dropped out{}, and stays in the world for now", key, inCombat
+            ? " during a fight"
+            : ""
+        );
         stayUntil.put(key, clock.getAsLong() + grace.toNanos());
     }
 
@@ -65,7 +68,10 @@ final class Lingering<K> {
 
     /** @return a waiting player who matches */
     Optional<K> find(Predicate<K> wanted) {
-        return stayUntil.keySet().stream().filter(wanted).findFirst();
+        return stayUntil.keySet()
+            .stream()
+            .filter(wanted)
+            .findFirst();
     }
 
     /** Takes the waiting player out of the world now, as they come back to it. */
@@ -78,18 +84,20 @@ final class Lingering<K> {
     /** Lets each player whose grace and fight are now both over leave. Called once a tick. */
     void release() {
         var now = clock.getAsLong();
-        stayUntil.entrySet().removeIf(entry -> {
-            if (now - entry.getValue() < 0 || secondsInCombat.applyAsInt(entry.getKey()) > 0) {
-                return false;
-            }
-            leave.accept(entry.getKey());
-            return true;
-        });
+        stayUntil.entrySet()
+            .removeIf(entry -> {
+                if (now - entry.getValue() < 0 || secondsInCombat.applyAsInt(entry.getKey()) > 0) {
+                    return false;
+                }
+                leave.accept(entry.getKey());
+                return true;
+            });
     }
 
     /** Lets every player still lingering leave at once, as the server shuts down. */
     void releaseAll() {
-        stayUntil.keySet().forEach(leave);
+        stayUntil.keySet()
+            .forEach(leave);
         stayUntil.clear();
     }
 }

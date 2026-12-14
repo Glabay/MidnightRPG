@@ -30,14 +30,17 @@ public final class CombatDefinitions {
     private final Map<Integer, AmmunitionDefinition> ammunition;
     private final Map<Integer, SpellDefinition> spells;
 
-    public CombatDefinitions(ItemDefinitions items, List<WeaponDefinition> weapons, List<AmmunitionDefinition> ammunition,
-                             List<SpellDefinition> spells) {
+    public CombatDefinitions(
+        ItemDefinitions items, List<WeaponDefinition> weapons, List<AmmunitionDefinition> ammunition,
+        List<SpellDefinition> spells
+    ) {
         this.items = items;
-        this.weapons = weapons.stream().collect(Collectors.toUnmodifiableMap(WeaponDefinition::getItemId,
-            Function.identity(), (first, _) -> first));
-        this.ammunition = ammunition.stream().collect(Collectors.toUnmodifiableMap(AmmunitionDefinition::getItemId,
-            Function.identity(), (first, _) -> first));
-        this.spells = spells.stream().collect(Collectors.toUnmodifiableMap(SpellDefinition::getId, Function.identity()));
+        this.weapons = weapons.stream()
+            .collect(Collectors.toUnmodifiableMap(WeaponDefinition::getItemId, Function.identity(), (first, _) -> first));
+        this.ammunition = ammunition.stream()
+            .collect(Collectors.toUnmodifiableMap(AmmunitionDefinition::getItemId, Function.identity(), (first, _) -> first));
+        this.spells = spells.stream()
+            .collect(Collectors.toUnmodifiableMap(SpellDefinition::getId, Function.identity()));
     }
 
     public static CombatDefinitions load(Path cacheFile, ItemDefinitions items) throws IOException, SQLException {
@@ -47,7 +50,9 @@ public final class CombatDefinitions {
 
     /** @return how many ticks the item takes between attacks, if it says */
     public Optional<Integer> attackSpeed(int itemId) {
-        return items.definition(itemId).map(definition -> definition.getAtkSpeed()).filter(ticks -> ticks > 0);
+        return items.definition(itemId)
+            .map(definition -> definition.getAtkSpeed())
+            .filter(ticks -> ticks > 0);
     }
 
     public Optional<WeaponDefinition> weapon(int itemId) {

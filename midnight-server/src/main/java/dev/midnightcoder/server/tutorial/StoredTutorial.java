@@ -12,7 +12,11 @@ import dev.midnightcoder.shared.tutorial.TutorialStep;
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-12
  */
-public record StoredTutorial(TutorialStep step, boolean briefed, boolean complete) {
+public record StoredTutorial(
+    TutorialStep step,
+    boolean briefed,
+    boolean complete
+) {
 
     public static StoredTutorial of(TutorialProgress progress) {
         return new StoredTutorial(progress.getStep(), progress.isBriefed(), progress.isComplete());

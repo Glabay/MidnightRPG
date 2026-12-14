@@ -18,11 +18,15 @@ record SessionChatters(TutorialRules<Session> tutorial) implements ChatRules.Pla
 
     @Override
     public boolean finishedTutorial(Session key) {
-        return tutorial.progress(key).map(TutorialProgress::isComplete).orElse(false);
+        return tutorial.progress(key)
+            .map(TutorialProgress::isComplete)
+            .orElse(false);
     }
 
     @Override
     public boolean muted(Session key) {
-        return key.account().map(LoginOutcome.LoggedIn::muted).orElse(true);
+        return key.account()
+            .map(LoginOutcome.LoggedIn::muted)
+            .orElse(true);
     }
 }

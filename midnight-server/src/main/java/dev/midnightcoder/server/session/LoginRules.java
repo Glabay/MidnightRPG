@@ -70,8 +70,7 @@ final class LoginRules {
         refuse(session, reason);
     }
 
-    private void start(Session session, String username, long nowNanos,
-                       Supplier<CompletableFuture<LoginOutcome>> attempt) {
+    private void start(Session session, String username, long nowNanos, Supplier<CompletableFuture<LoginOutcome>> attempt) {
         var refusal = guard.attempt(session.address(), Usernames.key(username), nowNanos);
         if (refusal != null) {
             refuse(session, refusal);
@@ -83,24 +82,27 @@ final class LoginRules {
 
     /** Acts on a login or registration once the accounts thread has finished with it. */
     void collect(Session session, long nowNanos) {
-        session.login().filter(CompletableFuture::isDone).ifPresent(future -> {
-            session.endLogin();
-            session.moveTo(SessionState.LOGIN, nowNanos);
-            switch (outcome(future)) {
-                case LoginOutcome.LoggedIn loggedIn -> enter(session, loggedIn, nowNanos);
-                case LoginOutcome.WrongDetails(var usernameKey) -> {
-                    guard.wrongPassword(usernameKey, nowNanos);
-                    refuse(session, LoginOutcome.WRONG_DETAILS);
+        session.login()
+            .filter(CompletableFuture::isDone)
+            .ifPresent(future -> {
+                session.endLogin();
+                session.moveTo(SessionState.LOGIN, nowNanos);
+                switch (outcome(future)) {
+                    case LoginOutcome.LoggedIn loggedIn -> enter(session, loggedIn, nowNanos);
+                    case LoginOutcome.WrongDetails(var usernameKey) -> {
+                        guard.wrongPassword(usernameKey, nowNanos);
+                        refuse(session, LoginOutcome.WRONG_DETAILS);
+                    }
+                    case LoginOutcome.Refused(var reason) -> refuse(session, reason);
                 }
-                case LoginOutcome.Refused(var reason) -> refuse(session, reason);
-            }
-        });
+            });
     }
 
     private static LoginOutcome outcome(CompletableFuture<LoginOutcome> future) {
         try {
             return future.join();
-        } catch (CompletionException e) {
+        }
+        catch (CompletionException e) {
             log.error("A login failed", e.getCause());
             return new LoginOutcome.Refused("Something went wrong on the server. Please try again.");
         }
@@ -108,7 +110,7 @@ final class LoginRules {
 
     private void enter(Session session, LoginOutcome.LoggedIn loggedIn, long nowNanos) {
         if (guard.isOnline(loggedIn.accountId())) {
-            if (!takeBack.takeBack(session, loggedIn, nowNanos)) {
+            if (! takeBack.takeBack(session, loggedIn, nowNanos)) {
                 refuse(session, LoginGuard.ALREADY_ONLINE);
             }
             return;
@@ -129,23 +131,26 @@ final class LoginRules {
     }
 
     void save(Session session, ClientPacket.SaveGame save) {
-        session.account().ifPresent(account -> accounts.save(account.accountId(), save.data()));
+        session.account()
+            .ifPresent(account -> accounts.save(account.accountId(), save.data()));
     }
 
     void logout(Session session, long nowNanos) {
-        session.account().ifPresent(account -> {
-            log.info("{} logged out", session);
-            guard.loggedOut(account.accountId());
-            session.setAccount(null);
-        });
+        session.account()
+            .ifPresent(account -> {
+                log.info("{} logged out", session);
+                guard.loggedOut(account.accountId());
+                session.setAccount(null);
+            });
         session.moveTo(SessionState.LOGIN, nowNanos);
     }
 
     /** Frees the session's account once its connection has gone. */
     void forget(Session session) {
-        session.account().ifPresent(account -> {
-            log.info("{} left", session);
-            guard.loggedOut(account.accountId());
-        });
+        session.account()
+            .ifPresent(account -> {
+                log.info("{} left", session);
+                guard.loggedOut(account.accountId());
+            });
     }
 }

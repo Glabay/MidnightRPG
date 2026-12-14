@@ -43,6 +43,8 @@ public final class NpcLoot {
     /** @return what the NPC dropped this time; nothing for an NPC without a drop table */
     public List<ItemAmount> roll(int npcId, Random random) {
         var table = tables.get(npcId);
-        return table == null ? List.of() : table.rollDrops(random);
+        return table == null
+            ? List.of()
+            : table.rollDrops(random);
     }
 }

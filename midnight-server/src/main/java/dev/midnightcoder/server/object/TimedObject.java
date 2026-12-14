@@ -49,6 +49,6 @@ public final class TimedObject {
 
     /** @return whether its time ran out */
     boolean tick() {
-        return --remainingTicks <= 0;
+        return -- remainingTicks <= 0;
     }
 }

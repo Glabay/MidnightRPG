@@ -27,9 +27,12 @@ import java.util.Optional;
  * @website <a href="https://midnightcoder.dev">Midnight Coder</a>
  * @since 2026-12-12
  */
-record SessionFighters(WorldRules<Session> world, ItemRules<Session> items, SkillRules<Session> skills,
-                       TutorialRules<Session> tutorial)
-    implements CombatRules.Players<Session> {
+record SessionFighters(
+    WorldRules<Session> world,
+    ItemRules<Session> items,
+    SkillRules<Session> skills,
+    TutorialRules<Session> tutorial
+) implements CombatRules.Players<Session> {
 
     @Override
     public Optional<Presence> presence(Session key) {
@@ -38,36 +41,50 @@ record SessionFighters(WorldRules<Session> world, ItemRules<Session> items, Skil
 
     @Override
     public int level(Session key, SkillType skill) {
-        return skills.owned(key).map(owned -> owned.skills().level(skill)).orElse(1);
+        return skills.owned(key)
+            .map(owned -> owned.skills()
+                .level(skill))
+            .orElse(1);
     }
 
     @Override
     public void addExperience(Session key, SkillType skill, int amount) {
-        skills.owned(key).ifPresent(owned -> owned.skills().addExperience(skill, amount));
+        skills.owned(key)
+            .ifPresent(owned -> owned.skills()
+                .addExperience(skill, amount));
     }
 
     @Override
     public CombatBonuses bonuses(Session key) {
-        return equipment(key).map(Equipment::getBonuses).orElse(CombatBonuses.NONE);
+        return equipment(key).map(Equipment::getBonuses)
+            .orElse(CombatBonuses.NONE);
     }
 
     @Override
     public int worn(Session key, EquipmentSlot slot) {
-        return equipment(key).map(equipment -> equipment.getEquippedItem(slot)).map(item -> item.getId()).orElse(-1);
+        return equipment(key).map(equipment -> equipment.getEquippedItem(slot))
+            .map(item -> item.getId())
+            .orElse(- 1);
     }
 
     @Override
     public boolean useAmmunition(Session key) {
-        return equipment(key).map(equipment -> equipment.consume(EquipmentSlot.QUIVER, 1)).orElse(false);
+        return equipment(key).map(equipment -> equipment.consume(EquipmentSlot.QUIVER, 1))
+            .orElse(false);
     }
 
     @Override
     public boolean useRunes(Session key, List<SpellDefinition.RuneCost> runes) {
-        var backpack = items.owned(key).map(owned -> owned.items().backpack());
-        if (backpack.isEmpty() || !runes.stream().allMatch(rune -> backpack.get().contains(rune.itemId(), rune.amount()))) {
+        var backpack = items.owned(key)
+            .map(owned -> owned.items()
+                .backpack());
+        if (backpack.isEmpty() || ! runes.stream()
+            .allMatch(rune -> backpack.get()
+                .contains(rune.itemId(), rune.amount()))) {
             return false;
         }
-        runes.forEach(rune -> backpack.get().remove(rune.itemId(), rune.amount()));
+        runes.forEach(rune -> backpack.get()
+            .remove(rune.itemId(), rune.amount()));
         return true;
     }
 
@@ -90,6 +107,8 @@ record SessionFighters(WorldRules<Session> world, ItemRules<Session> items, Skil
     }
 
     private Optional<Equipment> equipment(Session key) {
-        return items.owned(key).map(owned -> owned.items().equipment());
+        return items.owned(key)
+            .map(owned -> owned.items()
+                .equipment());
     }
 }
