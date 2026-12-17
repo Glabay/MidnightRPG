@@ -2,6 +2,7 @@ package dev.midnightcoder.server.combat;
 
 import dev.midnightcoder.cache.DatabaseManager;
 import dev.midnightcoder.cache.model.AmmunitionDefinition;
+import dev.midnightcoder.cache.model.ItemDefinition;
 import dev.midnightcoder.cache.model.SpellDefinition;
 import dev.midnightcoder.cache.model.WeaponDefinition;
 import dev.midnightcoder.server.item.ItemDefinitions;
@@ -51,7 +52,7 @@ public final class CombatDefinitions {
     /** @return how many ticks the item takes between attacks, if it says */
     public Optional<Integer> attackSpeed(int itemId) {
         return items.definition(itemId)
-            .map(definition -> definition.getAtkSpeed())
+            .map(ItemDefinition::getAtkSpeed)
             .filter(ticks -> ticks > 0);
     }
 

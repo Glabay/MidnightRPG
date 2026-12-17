@@ -248,13 +248,13 @@ public final class CombatRules<K> {
         }
         var style = fighter.ranged;
         var maxHit = maxHit(
-            players.level(key, SkillType.RANGED), style.getStrengthBoost(), ammo.map(definition -> definition.getRangedStrength())
+            players.level(key, SkillType.RANGED), style.getStrengthBoost(), ammo.map(AmmunitionDefinition::getRangedStrength)
                 .orElse(0)
         );
         var damage = roll(key, target, CombatType.RANGED, SkillType.RANGED, style.getAttackBoost(), maxHit);
         styleExperience(key, style, damage);
         launch(
-            presence, target, ammo.map(definition -> definition.getProjectileTextureId())
+            presence, target, ammo.map(AmmunitionDefinition::getProjectileTextureId)
                 .orElse(- 1)
         );
         hitNpc(key, presence, target, damage);
@@ -495,7 +495,7 @@ public final class CombatRules<K> {
             case MAGIC -> fighter.spell.getAttackRange();
             case RANGED -> weapon.orElseThrow()
                                .getAttackRange() + fighter.ranged.getRangeModifier();
-            case MELEE -> weapon.map(definition -> definition.getAttackRange())
+            case MELEE -> weapon.map(WeaponDefinition::getAttackRange)
                 .orElse(DEFAULT_REACH);
         };
     }

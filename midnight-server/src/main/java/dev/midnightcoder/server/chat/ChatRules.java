@@ -88,7 +88,7 @@ public final class ChatRules<K> {
         var wanted = Usernames.key(to);
         var recipient = world.players()
             .stream()
-            .filter(other -> players.finishedTutorial(other))
+            .filter(players::finishedTutorial)
             .flatMap(other -> world.presence(other)
                 .filter(found -> Usernames.key(found.username())
                     .equals(wanted))
