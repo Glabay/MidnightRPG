@@ -1,6 +1,8 @@
 package dev.midnightcoder.server.combat;
 
+import dev.midnightcoder.cache.model.AmmunitionDefinition;
 import dev.midnightcoder.cache.model.SpellDefinition;
+import dev.midnightcoder.cache.model.WeaponDefinition;
 import dev.midnightcoder.server.npc.NpcRules;
 import dev.midnightcoder.server.npc.ServerNpc;
 import dev.midnightcoder.server.world.Presence;
@@ -400,18 +402,9 @@ public final class CombatRules<K> {
         var collision = npc.region()
             .collision();
         for (var step : new int[][] {
-            {
-                dx,
-                dy
-            },
-            {
-                dx,
-                0
-            },
-            {
-                0,
-                dy
-            }
+            { dx, dy },
+            { dx, 0 },
+            { 0, dy }
         }) {
             var next = from.step(step[0], step[1]);
             if ((step[0] != 0 || step[1] != 0) && collision.canStep(from.x(), from.y(), next.x(), next.y())) {
@@ -501,7 +494,7 @@ public final class CombatRules<K> {
     }
 
     private int attackTicks(K key, Fighter fighter) {
-        var ticks = definitions.attackSpeed(players.worn(key, EquipmentSlot.WEAPON))
+        int ticks = definitions.attackSpeed(players.worn(key, EquipmentSlot.WEAPON))
             .orElse(DEFAULT_ATTACK_TICKS);
         if (type(key, fighter) == CombatType.RANGED) {
             ticks += fighter.ranged.getSpeedModifierTicks();
